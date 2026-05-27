@@ -40,7 +40,8 @@ func ReadNetSamples() ([]NetSample, error) {
 			continue
 		}
 		iface := strings.TrimSpace(line[:colonIdx])
-		if iface == "lo" {
+		if iface == "lo" || strings.HasPrefix(iface, "docker") ||
+			strings.HasPrefix(iface, "veth") || strings.HasPrefix(iface, "br-") {
 			continue
 		}
 		fields := strings.Fields(line[colonIdx+1:])

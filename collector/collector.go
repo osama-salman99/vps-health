@@ -23,11 +23,11 @@ type MemMetric struct {
 }
 
 type Snapshot struct {
-	Timestamp int64                `json:"ts"`
-	CPU       CPUMetric            `json:"cpu"`
-	Mem       MemMetric            `json:"mem"`
-	Disks     []metrics.DiskMetric `json:"disks"`
-	Nets      []metrics.NetMetric  `json:"nets"`
+	Timestamp int64                    `json:"ts"`
+	CPU       CPUMetric                `json:"cpu"`
+	Mem       MemMetric                `json:"mem"`
+	Disks     []metrics.DiskCapacity   `json:"disks"`
+	Nets      []metrics.NetMetric      `json:"nets"`
 }
 
 var latest atomic.Value
@@ -41,9 +41,7 @@ func Latest() (Snapshot, bool) {
 }
 
 func Run() {
-	// prime samples before first diff
 	prevCPU, _ := metrics.ReadCPU()
-	prevDisk, _ := metrics.ReadDiskSamples()
 	prevNet, _ := metrics.ReadNetSamples()
 	prevTime := time.Now()
 
@@ -56,10 +54,9 @@ func Run() {
 
 		currCPU, _ := metrics.ReadCPU()
 		mem, _ := metrics.ReadMemory()
-		currDisk, _ := metrics.ReadDiskSamples()
+		disks, _ := metrics.ReadDiskCapacity()
 		currNet, _ := metrics.ReadNetSamples()
 
-		// CPU
 		overall := metrics.CPUPercent(prevCPU.Overall, currCPU.Overall)
 		cores := make([]float64, len(currCPU.Cores))
 		for i, c := range currCPU.Cores {
@@ -83,14 +80,13 @@ func Run() {
 				SwapTotalMB: mem.SwapTotalMB,
 				SwapUsedMB:  mem.SwapUsedMB,
 			},
-			Disks: metrics.DiskMetrics(prevDisk, currDisk, elapsed),
+			Disks: disks,
 			Nets:  metrics.NetMetrics(prevNet, currNet, elapsed),
 		}
 
 		latest.Store(snap)
 
 		prevCPU = currCPU
-		prevDisk = currDisk
 		prevNet = currNet
 		prevTime = now
 	}

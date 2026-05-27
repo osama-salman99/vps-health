@@ -57,7 +57,6 @@
   .grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto auto;
     gap: 16px;
   }
 
@@ -122,28 +121,67 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .disk-row {
+  /* Disk capacity card */
+  .disk-list {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    gap: 18px;
+    padding-top: 4px;
+  }
+
+  .disk-entry {}
+
+  .disk-entry-header {
+    display: flex;
     justify-content: space-between;
-    margin-top: 8px;
+    align-items: baseline;
+    margin-bottom: 6px;
+  }
+
+  .disk-mount {
+    font-size: 14px;
+    font-weight: 600;
+    color: #e6edf3;
+  }
+
+  .disk-device {
+    font-size: 11px;
+    color: #484f58;
+    margin-left: 6px;
+  }
+
+  .disk-size-text {
     font-size: 12px;
     color: #8b949e;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .disk-size-text strong {
+    color: #e6edf3;
   }
 
   .disk-bar-wrap {
-    flex: 1;
-    height: 6px;
+    height: 8px;
     background: #21262d;
-    border-radius: 3px;
-    margin: 0 10px;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 4px;
   }
 
   .disk-bar {
     height: 100%;
-    border-radius: 3px;
-    background: #58a6ff;
-    transition: width 0.5s ease;
+    border-radius: 4px;
+    transition: width 1s ease, background-color 1s ease;
+  }
+
+  .disk-bar.ok     { background: #3fb950; }
+  .disk-bar.warn   { background: #d29922; }
+  .disk-bar.danger { background: #f85149; }
+
+  .disk-pct {
+    font-size: 11px;
+    color: #8b949e;
+    font-variant-numeric: tabular-nums;
   }
 </style>
 </head>
@@ -189,13 +227,12 @@
     </div>
   </div>
 
-  <!-- Disk -->
+  <!-- Disk Capacity -->
   <div class="card">
     <div class="card-header">
-      <span class="card-title">Disk I/O</span>
+      <span class="card-title">Disk</span>
     </div>
-    <div class="chart-wrap"><canvas id="disk-chart"></canvas></div>
-    <div id="disk-usage"></div>
+    <div class="disk-list" id="disk-list"></div>
   </div>
 
   <!-- Network -->
@@ -213,9 +250,7 @@
 const WINDOW = 60;
 const PALETTE = ['#58a6ff','#3fb950','#f78166','#d2a8ff','#ffa657','#79c0ff'];
 
-function makeLabels() {
-  return Array(WINDOW).fill('');
-}
+function makeLabels() { return Array(WINDOW).fill(''); }
 
 function pushRoll(arr, val) {
   arr.push(val);
@@ -224,10 +259,17 @@ function pushRoll(arr, val) {
 
 function fmt1(n) { return (Math.round(n * 10) / 10).toFixed(1); }
 function fmtInt(n) { return Math.round(n).toString(); }
+function fmtGB(n) { return n >= 1 ? fmt1(n) + ' GB' : fmt1(n * 1024) + ' MB'; }
+
+function barClass(pct) {
+  if (pct >= 90) return 'danger';
+  if (pct >= 75) return 'warn';
+  return 'ok';
+}
 
 // ── CPU chart ────────────────────────────────────────────
 const cpuOverallData = [];
-const cpuCoreData = [];  // populated on first message
+const cpuCoreData = [];
 
 const cpuChart = new Chart(document.getElementById('cpu-chart'), {
   type: 'line',
@@ -257,14 +299,14 @@ const cpuChart = new Chart(document.getElementById('cpu-chart'), {
 });
 
 // ── Memory chart ─────────────────────────────────────────
-const memUsed = [], memCached = [], memBuffers = [], memFree = [];
+const memUsed = [], memCached = [], memBuffers = [];
 
 const memChart = new Chart(document.getElementById('mem-chart'), {
   type: 'line',
   data: {
     labels: makeLabels(),
     datasets: [
-      { label: 'Used',    data: memUsed,    borderColor: '#f78166', borderWidth: 2, pointRadius: 0, tension: 0.3, fill: true, backgroundColor: 'rgba(247,129,102,0.15)' },
+      { label: 'Used',    data: memUsed,    borderColor: '#f78166', borderWidth: 2,   pointRadius: 0, tension: 0.3, fill: true, backgroundColor: 'rgba(247,129,102,0.15)' },
       { label: 'Cached',  data: memCached,  borderColor: '#3fb950', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
       { label: 'Buffers', data: memBuffers, borderColor: '#d2a8ff', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
     ]
@@ -282,29 +324,8 @@ const memChart = new Chart(document.getElementById('mem-chart'), {
   }
 });
 
-// ── Disk chart ───────────────────────────────────────────
-const diskReadData = {}, diskWriteData = {};
-let diskChartInitialized = false;
-
-const diskChart = new Chart(document.getElementById('disk-chart'), {
-  type: 'line',
-  data: { labels: makeLabels(), datasets: [] },
-  options: {
-    animation: false,
-    responsive: true,
-    maintainAspectRatio: false,
-    scales: {
-      x: { display: false },
-      y: { min: 0, grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => v + ' MB/s' } }
-    },
-    plugins: { legend: { labels: { color: '#8b949e', boxWidth: 12, padding: 8 }, position: 'bottom' } },
-    interaction: { mode: 'none' }
-  }
-});
-
 // ── Network chart ────────────────────────────────────────
 const netRxData = {}, netTxData = {};
-let netChartInitialized = false;
 
 const netChart = new Chart(document.getElementById('net-chart'), {
   type: 'line',
@@ -325,6 +346,34 @@ const netChart = new Chart(document.getElementById('net-chart'), {
 // ── SSE ──────────────────────────────────────────────────
 let coreLabelsBuilt = false;
 
+function renderDisk(disks) {
+  const list = document.getElementById('disk-list');
+  disks.forEach(disk => {
+    let entry = document.getElementById(`disk-${disk.device}`);
+    if (!entry) {
+      entry = document.createElement('div');
+      entry.className = 'disk-entry';
+      entry.id = `disk-${disk.device}`;
+      entry.innerHTML = `
+        <div class="disk-entry-header">
+          <span class="disk-mount">${disk.mount}<span class="disk-device">${disk.device}</span></span>
+          <span class="disk-size-text"><strong id="disk-used-${disk.device}">—</strong> / <span id="disk-total-${disk.device}">—</span></span>
+        </div>
+        <div class="disk-bar-wrap"><div class="disk-bar ok" id="disk-bar-${disk.device}" style="width:0%"></div></div>
+        <div class="disk-pct"><span id="disk-pct-${disk.device}">—</span>% used &nbsp;·&nbsp; <span id="disk-free-${disk.device}">—</span> free</div>`;
+      list.appendChild(entry);
+    }
+    const pct = disk.used_pct;
+    document.getElementById(`disk-used-${disk.device}`).textContent  = fmtGB(disk.used_gb);
+    document.getElementById(`disk-total-${disk.device}`).textContent = fmtGB(disk.total_gb);
+    document.getElementById(`disk-free-${disk.device}`).textContent  = fmtGB(disk.free_gb);
+    document.getElementById(`disk-pct-${disk.device}`).textContent   = pct.toFixed(1);
+    const bar = document.getElementById(`disk-bar-${disk.device}`);
+    bar.style.width = pct.toFixed(1) + '%';
+    bar.className = `disk-bar ${barClass(pct)}`;
+  });
+}
+
 function connect() {
   const src = new EventSource('/events');
   const dot = document.getElementById('status-dot');
@@ -344,8 +393,7 @@ function connect() {
 
   src.onmessage = (e) => {
     const d = JSON.parse(e.data);
-    const ts = new Date(d.ts * 1000);
-    txt.textContent = ts.toLocaleTimeString();
+    txt.textContent = new Date(d.ts * 1000).toLocaleTimeString();
 
     // CPU
     pushRoll(cpuOverallData, d.cpu.overall);
@@ -360,7 +408,6 @@ function connect() {
         div.id = `core-${i}`;
         div.innerHTML = `Core ${i} <span>—</span>%`;
         coresEl.appendChild(div);
-
         cpuChart.data.datasets.push({
           label: `Core ${i}`,
           data: cpuCoreData[i],
@@ -388,7 +435,6 @@ function connect() {
     pushRoll(memUsed,    d.mem.used_mb);
     pushRoll(memCached,  d.mem.cached_mb);
     pushRoll(memBuffers, d.mem.buffers_mb);
-    pushRoll(memFree,    d.mem.free_mb);
     document.getElementById('mem-val').textContent    = fmtInt(d.mem.used_mb);
     document.getElementById('mem-total').textContent  = fmtInt(d.mem.total_mb);
     document.getElementById('mem-cached').textContent = fmtInt(d.mem.cached_mb);
@@ -400,46 +446,20 @@ function connect() {
     }
     memChart.update('none');
 
-    // Disk
+    // Disk capacity
     if (d.disks && d.disks.length > 0) {
-      d.disks.forEach((disk, i) => {
-        if (!diskReadData[disk.device]) {
-          diskReadData[disk.device] = [];
-          diskWriteData[disk.device] = [];
-          const ci = Object.keys(diskReadData).length - 1;
-          diskChart.data.datasets.push(
-            { label: `${disk.device} read`,  data: diskReadData[disk.device],  borderColor: PALETTE[ci*2 % PALETTE.length],   borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false },
-            { label: `${disk.device} write`, data: diskWriteData[disk.device], borderColor: PALETTE[(ci*2+1) % PALETTE.length], borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false, borderDash: [4,2] }
-          );
-        }
-        pushRoll(diskReadData[disk.device],  disk.read_mbs);
-        pushRoll(diskWriteData[disk.device], disk.write_mbs);
-      });
-
-      // usage bars
-      const usageEl = document.getElementById('disk-usage');
-      usageEl.innerHTML = '';
-      d.disks.forEach(disk => {
-        const row = document.createElement('div');
-        row.className = 'disk-row';
-        row.innerHTML = `
-          <span>${disk.mount}</span>
-          <div class="disk-bar-wrap"><div class="disk-bar" style="width:${disk.used_pct.toFixed(1)}%"></div></div>
-          <span>${disk.used_pct.toFixed(1)}%</span>`;
-        usageEl.appendChild(row);
-      });
-      diskChart.update('none');
+      renderDisk(d.disks);
     }
 
     // Network
     if (d.nets && d.nets.length > 0) {
-      d.nets.forEach((net, i) => {
+      d.nets.forEach((net) => {
         if (!netRxData[net.iface]) {
           netRxData[net.iface] = [];
           netTxData[net.iface] = [];
           const ci = Object.keys(netRxData).length - 1;
           netChart.data.datasets.push(
-            { label: `${net.iface} RX`, data: netRxData[net.iface], borderColor: PALETTE[ci*2 % PALETTE.length],   borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false },
+            { label: `${net.iface} RX`, data: netRxData[net.iface], borderColor: PALETTE[ci*2 % PALETTE.length],     borderWidth: 2,   pointRadius: 0, tension: 0.3, fill: false },
             { label: `${net.iface} TX`, data: netTxData[net.iface], borderColor: PALETTE[(ci*2+1) % PALETTE.length], borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false, borderDash: [4,2] }
           );
         }
