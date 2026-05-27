@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VPS Health</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0d1117;
+    color: #e6edf3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #21262d;
+  }
+
+  header h1 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #58a6ff;
+    letter-spacing: 0.5px;
+  }
+
+  #status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #8b949e;
+  }
+
+  #status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3fb950;
+    box-shadow: 0 0 6px #3fb950;
+  }
+
+  #status-dot.disconnected {
+    background: #f85149;
+    box-shadow: 0 0 6px #f85149;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: 16px;
+  }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 16px;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #8b949e;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+
+  .card-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: #e6edf3;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .card-unit {
+    font-size: 13px;
+    color: #8b949e;
+    margin-left: 2px;
+  }
+
+  .chart-wrap {
+    position: relative;
+    height: 180px;
+  }
+
+  .sub-metrics {
+    display: flex;
+    gap: 16px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+
+  .sub-metric {
+    font-size: 12px;
+    color: #8b949e;
+  }
+
+  .sub-metric span {
+    color: #e6edf3;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .disk-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #8b949e;
+  }
+
+  .disk-bar-wrap {
+    flex: 1;
+    height: 6px;
+    background: #21262d;
+    border-radius: 3px;
+    margin: 0 10px;
+  }
+
+  .disk-bar {
+    height: 100%;
+    border-radius: 3px;
+    background: #58a6ff;
+    transition: width 0.5s ease;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>VPS Health</h1>
+  <div id="status">
+    <div id="status-dot"></div>
+    <span id="status-text">connecting…</span>
+  </div>
+</header>
+
+<div class="grid">
+
+  <!-- CPU -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">CPU</span>
+      <div>
+        <span class="card-value" id="cpu-val">—</span><span class="card-unit">%</span>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="cpu-chart"></canvas></div>
+    <div class="sub-metrics" id="cpu-cores"></div>
+  </div>
+
+  <!-- Memory -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Memory</span>
+      <div>
+        <span class="card-value" id="mem-val">—</span><span class="card-unit">MB used</span>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="mem-chart"></canvas></div>
+    <div class="sub-metrics">
+      <div class="sub-metric">Total <span id="mem-total">—</span> MB</div>
+      <div class="sub-metric">Cached <span id="mem-cached">—</span> MB</div>
+      <div class="sub-metric">Buffers <span id="mem-buf">—</span> MB</div>
+      <div class="sub-metric">Free <span id="mem-free">—</span> MB</div>
+      <div class="sub-metric" id="swap-wrap" style="display:none">Swap <span id="swap-val">—</span> MB</div>
+    </div>
+  </div>
+
+  <!-- Disk -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Disk I/O</span>
+    </div>
+    <div class="chart-wrap"><canvas id="disk-chart"></canvas></div>
+    <div id="disk-usage"></div>
+  </div>
+
+  <!-- Network -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Network</span>
+    </div>
+    <div class="chart-wrap"><canvas id="net-chart"></canvas></div>
+    <div class="sub-metrics" id="net-vals"></div>
+  </div>
+
+</div>
+
+<script>
+const WINDOW = 60;
+const PALETTE = ['#58a6ff','#3fb950','#f78166','#d2a8ff','#ffa657','#79c0ff'];
+
+function makeLabels() {
+  return Array(WINDOW).fill('');
+}
+
+function pushRoll(arr, val) {
+  arr.push(val);
+  if (arr.length > WINDOW) arr.shift();
+}
+
+function fmt1(n) { return (Math.round(n * 10) / 10).toFixed(1); }
+function fmtInt(n) { return Math.round(n).toString(); }
+
+// ── CPU chart ────────────────────────────────────────────
+const cpuOverallData = [];
+const cpuCoreData = [];  // populated on first message
+
+const cpuChart = new Chart(document.getElementById('cpu-chart'), {
+  type: 'line',
+  data: {
+    labels: makeLabels(),
+    datasets: [{
+      label: 'Overall',
+      data: cpuOverallData,
+      borderColor: '#58a6ff',
+      borderWidth: 2.5,
+      pointRadius: 0,
+      tension: 0.3,
+      fill: false,
+    }]
+  },
+  options: {
+    animation: false,
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: {
+      x: { display: false },
+      y: { min: 0, max: 100, grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => v + '%' } }
+    },
+    plugins: { legend: { display: false } },
+    interaction: { mode: 'none' }
+  }
+});
+
+// ── Memory chart ─────────────────────────────────────────
+const memUsed = [], memCached = [], memBuffers = [], memFree = [];
+
+const memChart = new Chart(document.getElementById('mem-chart'), {
+  type: 'line',
+  data: {
+    labels: makeLabels(),
+    datasets: [
+      { label: 'Used',    data: memUsed,    borderColor: '#f78166', borderWidth: 2, pointRadius: 0, tension: 0.3, fill: true, backgroundColor: 'rgba(247,129,102,0.15)' },
+      { label: 'Cached',  data: memCached,  borderColor: '#3fb950', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
+      { label: 'Buffers', data: memBuffers, borderColor: '#d2a8ff', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
+    ]
+  },
+  options: {
+    animation: false,
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: {
+      x: { display: false },
+      y: { min: 0, grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => v + ' MB' } }
+    },
+    plugins: { legend: { labels: { color: '#8b949e', boxWidth: 12, padding: 8 }, position: 'bottom' } },
+    interaction: { mode: 'none' }
+  }
+});
+
+// ── Disk chart ───────────────────────────────────────────
+const diskReadData = {}, diskWriteData = {};
+let diskChartInitialized = false;
+
+const diskChart = new Chart(document.getElementById('disk-chart'), {
+  type: 'line',
+  data: { labels: makeLabels(), datasets: [] },
+  options: {
+    animation: false,
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: {
+      x: { display: false },
+      y: { min: 0, grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => v + ' MB/s' } }
+    },
+    plugins: { legend: { labels: { color: '#8b949e', boxWidth: 12, padding: 8 }, position: 'bottom' } },
+    interaction: { mode: 'none' }
+  }
+});
+
+// ── Network chart ────────────────────────────────────────
+const netRxData = {}, netTxData = {};
+let netChartInitialized = false;
+
+const netChart = new Chart(document.getElementById('net-chart'), {
+  type: 'line',
+  data: { labels: makeLabels(), datasets: [] },
+  options: {
+    animation: false,
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: {
+      x: { display: false },
+      y: { min: 0, grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => v + ' MB/s' } }
+    },
+    plugins: { legend: { labels: { color: '#8b949e', boxWidth: 12, padding: 8 }, position: 'bottom' } },
+    interaction: { mode: 'none' }
+  }
+});
+
+// ── SSE ──────────────────────────────────────────────────
+let coreLabelsBuilt = false;
+
+function connect() {
+  const src = new EventSource('/events');
+  const dot = document.getElementById('status-dot');
+  const txt = document.getElementById('status-text');
+
+  src.onopen = () => {
+    dot.classList.remove('disconnected');
+    txt.textContent = 'live';
+  };
+
+  src.onerror = () => {
+    dot.classList.add('disconnected');
+    txt.textContent = 'reconnecting…';
+    src.close();
+    setTimeout(connect, 3000);
+  };
+
+  src.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    const ts = new Date(d.ts * 1000);
+    txt.textContent = ts.toLocaleTimeString();
+
+    // CPU
+    pushRoll(cpuOverallData, d.cpu.overall);
+    document.getElementById('cpu-val').textContent = fmt1(d.cpu.overall);
+
+    if (!coreLabelsBuilt && d.cpu.cores && d.cpu.cores.length > 0) {
+      const coresEl = document.getElementById('cpu-cores');
+      d.cpu.cores.forEach((_, i) => {
+        cpuCoreData.push([]);
+        const div = document.createElement('div');
+        div.className = 'sub-metric';
+        div.id = `core-${i}`;
+        div.innerHTML = `Core ${i} <span>—</span>%`;
+        coresEl.appendChild(div);
+
+        cpuChart.data.datasets.push({
+          label: `Core ${i}`,
+          data: cpuCoreData[i],
+          borderColor: PALETTE[i + 1] || '#8b949e',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3,
+          fill: false,
+          borderDash: [4, 2],
+        });
+      });
+      coreLabelsBuilt = true;
+    }
+
+    if (d.cpu.cores) {
+      d.cpu.cores.forEach((c, i) => {
+        if (cpuCoreData[i]) pushRoll(cpuCoreData[i], c);
+        const el = document.getElementById(`core-${i}`);
+        if (el) el.querySelector('span').textContent = fmt1(c);
+      });
+    }
+    cpuChart.update('none');
+
+    // Memory
+    pushRoll(memUsed,    d.mem.used_mb);
+    pushRoll(memCached,  d.mem.cached_mb);
+    pushRoll(memBuffers, d.mem.buffers_mb);
+    pushRoll(memFree,    d.mem.free_mb);
+    document.getElementById('mem-val').textContent    = fmtInt(d.mem.used_mb);
+    document.getElementById('mem-total').textContent  = fmtInt(d.mem.total_mb);
+    document.getElementById('mem-cached').textContent = fmtInt(d.mem.cached_mb);
+    document.getElementById('mem-buf').textContent    = fmtInt(d.mem.buffers_mb);
+    document.getElementById('mem-free').textContent   = fmtInt(d.mem.free_mb);
+    if (d.mem.swap_total_mb > 0) {
+      document.getElementById('swap-wrap').style.display = '';
+      document.getElementById('swap-val').textContent = `${fmtInt(d.mem.swap_used_mb)} / ${fmtInt(d.mem.swap_total_mb)}`;
+    }
+    memChart.update('none');
+
+    // Disk
+    if (d.disks && d.disks.length > 0) {
+      d.disks.forEach((disk, i) => {
+        if (!diskReadData[disk.device]) {
+          diskReadData[disk.device] = [];
+          diskWriteData[disk.device] = [];
+          const ci = Object.keys(diskReadData).length - 1;
+          diskChart.data.datasets.push(
+            { label: `${disk.device} read`,  data: diskReadData[disk.device],  borderColor: PALETTE[ci*2 % PALETTE.length],   borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false },
+            { label: `${disk.device} write`, data: diskWriteData[disk.device], borderColor: PALETTE[(ci*2+1) % PALETTE.length], borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false, borderDash: [4,2] }
+          );
+        }
+        pushRoll(diskReadData[disk.device],  disk.read_mbs);
+        pushRoll(diskWriteData[disk.device], disk.write_mbs);
+      });
+
+      // usage bars
+      const usageEl = document.getElementById('disk-usage');
+      usageEl.innerHTML = '';
+      d.disks.forEach(disk => {
+        const row = document.createElement('div');
+        row.className = 'disk-row';
+        row.innerHTML = `
+          <span>${disk.mount}</span>
+          <div class="disk-bar-wrap"><div class="disk-bar" style="width:${disk.used_pct.toFixed(1)}%"></div></div>
+          <span>${disk.used_pct.toFixed(1)}%</span>`;
+        usageEl.appendChild(row);
+      });
+      diskChart.update('none');
+    }
+
+    // Network
+    if (d.nets && d.nets.length > 0) {
+      d.nets.forEach((net, i) => {
+        if (!netRxData[net.iface]) {
+          netRxData[net.iface] = [];
+          netTxData[net.iface] = [];
+          const ci = Object.keys(netRxData).length - 1;
+          netChart.data.datasets.push(
+            { label: `${net.iface} RX`, data: netRxData[net.iface], borderColor: PALETTE[ci*2 % PALETTE.length],   borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false },
+            { label: `${net.iface} TX`, data: netTxData[net.iface], borderColor: PALETTE[(ci*2+1) % PALETTE.length], borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false, borderDash: [4,2] }
+          );
+        }
+        pushRoll(netRxData[net.iface], net.rx_mbs);
+        pushRoll(netTxData[net.iface], net.tx_mbs);
+      });
+
+      const valsEl = document.getElementById('net-vals');
+      valsEl.innerHTML = '';
+      d.nets.forEach(net => {
+        const div = document.createElement('div');
+        div.className = 'sub-metric';
+        div.innerHTML = `${net.iface} &nbsp; RX <span>${fmt1(net.rx_mbs)}</span> &nbsp; TX <span>${fmt1(net.tx_mbs)}</span> MB/s`;
+        valsEl.appendChild(div);
+      });
+      netChart.update('none');
+    }
+  };
+}
+
+connect();
+</script>
+</body>
+</html>
