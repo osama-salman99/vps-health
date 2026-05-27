@@ -215,9 +215,14 @@
       <span class="card-title">Memory</span>
       <div>
         <span class="card-value" id="mem-val">—</span><span class="card-unit">MB used</span>
+        <span class="card-unit" style="margin-left:8px">·</span>
+        <span class="card-value" id="mem-pct" style="margin-left:8px;font-size:18px">—</span><span class="card-unit">%</span>
       </div>
     </div>
     <div class="chart-wrap"><canvas id="mem-chart"></canvas></div>
+    <div class="disk-bar-wrap" style="margin-top:10px">
+      <div class="disk-bar ok" id="mem-bar" style="width:0%"></div>
+    </div>
     <div class="sub-metrics">
       <div class="sub-metric">Total <span id="mem-total">—</span> MB</div>
       <div class="sub-metric">Cached <span id="mem-cached">—</span> MB</div>
@@ -435,11 +440,16 @@ function connect() {
     pushRoll(memUsed,    d.mem.used_mb);
     pushRoll(memCached,  d.mem.cached_mb);
     pushRoll(memBuffers, d.mem.buffers_mb);
+    const memPct = d.mem.total_mb > 0 ? 100 * d.mem.used_mb / d.mem.total_mb : 0;
     document.getElementById('mem-val').textContent    = fmtInt(d.mem.used_mb);
+    document.getElementById('mem-pct').textContent    = fmt1(memPct);
     document.getElementById('mem-total').textContent  = fmtInt(d.mem.total_mb);
     document.getElementById('mem-cached').textContent = fmtInt(d.mem.cached_mb);
     document.getElementById('mem-buf').textContent    = fmtInt(d.mem.buffers_mb);
     document.getElementById('mem-free').textContent   = fmtInt(d.mem.free_mb);
+    const memBar = document.getElementById('mem-bar');
+    memBar.style.width = memPct.toFixed(1) + '%';
+    memBar.className = `disk-bar ${barClass(memPct)}`;
     if (d.mem.swap_total_mb > 0) {
       document.getElementById('swap-wrap').style.display = '';
       document.getElementById('swap-val').textContent = `${fmtInt(d.mem.swap_used_mb)} / ${fmtInt(d.mem.swap_total_mb)}`;
