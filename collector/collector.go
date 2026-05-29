@@ -28,9 +28,11 @@ type Snapshot struct {
 	Mem       MemMetric                `json:"mem"`
 	Disks     []metrics.DiskCapacity   `json:"disks"`
 	Nets      []metrics.NetMetric      `json:"nets"`
+	Services  []metrics.ServiceStatus  `json:"services"`
 }
 
 var latest atomic.Value
+var latestServices atomic.Value
 
 func Latest() (Snapshot, bool) {
 	v := latest.Load()
@@ -40,7 +42,21 @@ func Latest() (Snapshot, bool) {
 	return v.(Snapshot), true
 }
 
+func runServices() {
+	update := func() {
+		latestServices.Store(metrics.ReadServiceStatuses())
+	}
+	update()
+	ticker := time.NewTicker(10 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		update()
+	}
+}
+
 func Run() {
+	go runServices()
+
 	prevCPU, _ := metrics.ReadCPU()
 	prevNet, _ := metrics.ReadNetSamples()
 	prevTime := time.Now()
@@ -65,6 +81,11 @@ func Run() {
 			}
 		}
 
+		var services []metrics.ServiceStatus
+		if v := latestServices.Load(); v != nil {
+			services = v.([]metrics.ServiceStatus)
+		}
+
 		snap := Snapshot{
 			Timestamp: now.Unix(),
 			CPU: CPUMetric{
@@ -80,8 +101,9 @@ func Run() {
 				SwapTotalMB: mem.SwapTotalMB,
 				SwapUsedMB:  mem.SwapUsedMB,
 			},
-			Disks: disks,
-			Nets:  metrics.NetMetrics(prevNet, currNet, elapsed),
+			Disks:    disks,
+			Nets:     metrics.NetMetrics(prevNet, currNet, elapsed),
+			Services: services,
 		}
 
 		latest.Store(snap)

@@ -121,6 +121,66 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Services card */
+  .services-card {
+    grid-column: 1 / -1;
+  }
+
+  .services-list {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .service-item {
+    flex: 1;
+    min-width: 200px;
+    background: #0d1117;
+    border: 1px solid #21262d;
+    border-radius: 6px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .service-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #e6edf3;
+  }
+
+  .service-indicators {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .service-badge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: #8b949e;
+  }
+
+  .service-badge span {
+    color: #c9d1d9;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .svc-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .svc-dot.active   { background: #3fb950; box-shadow: 0 0 5px #3fb95080; }
+  .svc-dot.inactive { background: #f85149; box-shadow: 0 0 5px #f8514980; }
+  .svc-dot.warn     { background: #d29922; box-shadow: 0 0 5px #d2992280; }
+  .svc-dot.unknown  { background: #484f58; }
+
   /* Disk capacity card */
   .disk-list {
     display: flex;
@@ -196,6 +256,14 @@
 </header>
 
 <div class="grid">
+
+  <!-- Services -->
+  <div class="card services-card">
+    <div class="card-header">
+      <span class="card-title">Services</span>
+    </div>
+    <div class="services-list" id="services-list"></div>
+  </div>
 
   <!-- CPU -->
   <div class="card">
@@ -348,6 +416,44 @@ const netChart = new Chart(document.getElementById('net-chart'), {
   }
 });
 
+// ── Services ─────────────────────────────────────────────
+function dotClass(svc) {
+  if (svc.active) return 'active';
+  if (svc.state === 'activating') return 'warn';
+  if (svc.state === 'unknown') return 'unknown';
+  return 'inactive';
+}
+
+function renderServices(services) {
+  const list = document.getElementById('services-list');
+  services.forEach(svc => {
+    const id = 'svc-' + svc.name;
+    let item = document.getElementById(id);
+    if (!item) {
+      item = document.createElement('div');
+      item.className = 'service-item';
+      item.id = id;
+      item.innerHTML = `
+        <div class="service-name">${svc.name}</div>
+        <div class="service-indicators">
+          <div class="service-badge">
+            <div class="svc-dot" id="${id}-sdot"></div>
+            <span id="${id}-state">—</span>
+          </div>
+          <div class="service-badge">
+            <div class="svc-dot" id="${id}-hdot"></div>
+            <span id="${id}-http">health</span>
+          </div>
+        </div>`;
+      list.appendChild(item);
+    }
+    document.getElementById(`${id}-sdot`).className = `svc-dot ${dotClass(svc)}`;
+    document.getElementById(`${id}-state`).textContent = svc.state;
+    document.getElementById(`${id}-hdot`).className = `svc-dot ${svc.http_ok ? 'active' : 'inactive'}`;
+    document.getElementById(`${id}-http`).textContent = svc.http_ok ? 'healthy' : 'unhealthy';
+  });
+}
+
 // ── SSE ──────────────────────────────────────────────────
 let coreLabelsBuilt = false;
 
@@ -459,6 +565,11 @@ function connect() {
     // Disk capacity
     if (d.disks && d.disks.length > 0) {
       renderDisk(d.disks);
+    }
+
+    // Services
+    if (d.services && d.services.length > 0) {
+      renderServices(d.services);
     }
 
     // Network
