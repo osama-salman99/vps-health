@@ -11,7 +11,7 @@ import (
 	"github.com/osama-salman99/vps-health/collector"
 )
 
-//go:embed static/index.html
+//go:embed static
 var staticFS embed.FS
 
 func main() {
@@ -19,6 +19,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", serveIndex)
+	mux.HandleFunc("/favicon.svg", serveFavicon)
 	mux.HandleFunc("/events", serveSSE)
 
 	log.Println("vps-health listening on :8200")
@@ -32,6 +33,17 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(data)
+}
+
+func serveFavicon(w http.ResponseWriter, r *http.Request) {
+	data, err := staticFS.ReadFile("static/favicon.svg")
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
 	w.Write(data)
 }
 
