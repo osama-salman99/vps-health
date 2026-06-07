@@ -29,12 +29,27 @@ func main() {
 }
 
 func serveIndex(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" {
+		serve404(w)
+		return
+	}
 	data, err := staticFS.ReadFile("static/index.html")
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(data)
+}
+
+func serve404(w http.ResponseWriter) {
+	data, err := staticFS.ReadFile("static/404.html")
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusNotFound)
 	w.Write(data)
 }
 
