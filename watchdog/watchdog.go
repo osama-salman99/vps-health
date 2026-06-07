@@ -1,0 +1,108 @@
+package watchdog
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"log"
+	"net/http"
+	"os/exec"
+	"time"
+
+	"github.com/osama-salman99/vps-health/collector"
+	"github.com/osama-salman99/vps-health/metrics"
+)
+
+const (
+	ntfyURL       = "REDACTED"
+	restartAfter  = 30 * time.Second
+	notifyAfter   = 60 * time.Second
+	checkInterval = 10 * time.Second
+)
+
+type serviceState struct {
+	downSince        time.Time
+	restartAttempted bool
+	notifiedDown     bool
+}
+
+func Run() {
+	states := make(map[string]*serviceState)
+
+	ticker := time.NewTicker(checkInterval)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		snap, ok := collector.Latest()
+		if !ok {
+			continue
+		}
+		for _, svc := range snap.Services {
+			check(svc, states)
+		}
+	}
+}
+
+func check(svc metrics.ServiceStatus, states map[string]*serviceState) {
+	st, ok := states[svc.Name]
+	if !ok {
+		st = &serviceState{}
+		states[svc.Name] = st
+	}
+
+	if svc.Active {
+		if st.notifiedDown {
+			log.Printf("watchdog: %s recovered, sending notification", svc.Name)
+			notify(fmt.Sprintf("%s is back up", svc.Name), "white_check_mark", "default")
+			st.notifiedDown = false
+		}
+		st.downSince = time.Time{}
+		st.restartAttempted = false
+		return
+	}
+
+	if st.downSince.IsZero() {
+		st.downSince = time.Now()
+		log.Printf("watchdog: %s went down", svc.Name)
+		return
+	}
+
+	down := time.Since(st.downSince)
+
+	if down >= restartAfter && !st.restartAttempted {
+		log.Printf("watchdog: restarting %s (down %v)", svc.Name, down.Round(time.Second))
+		restart(svc.Unit)
+		st.restartAttempted = true
+	}
+
+	if down >= notifyAfter && !st.notifiedDown {
+		log.Printf("watchdog: notifying %s down (down %v)", svc.Name, down.Round(time.Second))
+		notify(fmt.Sprintf("%s has been down for over 1 minute", svc.Name), "rotating_light", "high")
+		st.notifiedDown = true
+	}
+}
+
+func restart(unit string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := exec.CommandContext(ctx, "systemctl", "restart", unit).Run(); err != nil {
+		log.Printf("watchdog: failed to restart %s: %v", unit, err)
+	}
+}
+
+func notify(message, tag, priority string) {
+	req, err := http.NewRequest("POST", ntfyURL, bytes.NewBufferString(message))
+	if err != nil {
+		log.Printf("watchdog: ntfy request error: %v", err)
+		return
+	}
+	req.Header.Set("Tags", tag)
+	req.Header.Set("Priority", priority)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Printf("watchdog: ntfy send error: %v", err)
+		return
+	}
+	resp.Body.Close()
+}

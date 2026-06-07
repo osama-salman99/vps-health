@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/osama-salman99/vps-health/collector"
+	"github.com/osama-salman99/vps-health/watchdog"
 )
 
 //go:embed static
@@ -16,6 +17,7 @@ var staticFS embed.FS
 
 func main() {
 	go collector.Run()
+	go watchdog.Run()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", serveIndex)
