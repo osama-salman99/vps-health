@@ -53,7 +53,7 @@ func check(svc metrics.ServiceStatus, states map[string]*serviceState) {
 	if svc.Active {
 		if st.notifiedDown {
 			log.Printf("watchdog: %s recovered, sending notification", svc.Name)
-			notify(fmt.Sprintf("%s is back up", svc.Name), "white_check_mark", "default")
+			notify("Service Recovered", fmt.Sprintf("%s is back up", svc.Name), "white_check_mark", "default")
 			st.notifiedDown = false
 		}
 		st.downSince = time.Time{}
@@ -77,7 +77,7 @@ func check(svc metrics.ServiceStatus, states map[string]*serviceState) {
 
 	if down >= notifyAfter && !st.notifiedDown {
 		log.Printf("watchdog: notifying %s down (down %v)", svc.Name, down.Round(time.Second))
-		notify(fmt.Sprintf("%s has been down for over 1 minute", svc.Name), "rotating_light", "high")
+		notify("Service Down", fmt.Sprintf("%s has been down for over 1 minute", svc.Name), "rotating_light", "high")
 		st.notifiedDown = true
 	}
 }
@@ -90,12 +90,13 @@ func restart(unit string) {
 	}
 }
 
-func notify(message, tag, priority string) {
+func notify(title, message, tag, priority string) {
 	req, err := http.NewRequest("POST", ntfyURL, bytes.NewBufferString(message))
 	if err != nil {
 		log.Printf("watchdog: ntfy request error: %v", err)
 		return
 	}
+	req.Header.Set("Title", title)
 	req.Header.Set("Tags", tag)
 	req.Header.Set("Priority", priority)
 
