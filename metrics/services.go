@@ -25,6 +25,7 @@ var trackedServices = []struct {
 	{"feed-a-crawler", "feed-a-crawler.service", "http://localhost:8080/"},
 	{"feed-b-crawler", "feed-b-crawler.service", "http://localhost:8100/"},
 	{"feed-c-crawler", "feed-c-crawler.service", "http://localhost:8120/"},
+	{"coder", "coder.service", "http://localhost:3000/"},
 }
 
 func ReadServiceStatuses() []ServiceStatus {
