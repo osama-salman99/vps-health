@@ -22,6 +22,8 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", serveIndex)
 	mux.HandleFunc("/favicon.svg", serveFavicon)
+	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
+	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
 	mux.HandleFunc("/events", serveSSE)
 
 	log.Println("vps-health listening on :8200")
@@ -61,6 +63,18 @@ func serveFavicon(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/svg+xml")
 	w.Write(data)
+}
+
+func serveStaticFile(path, contentType string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		data, err := staticFS.ReadFile(path)
+		if err != nil {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Write(data)
+	}
 }
 
 func serveSSE(w http.ResponseWriter, r *http.Request) {
