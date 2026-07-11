@@ -517,26 +517,34 @@ func httpOK(url string) bool {
 
 // ---------- poller (safety net) ----------
 
-// Poll catches releases whose webhook never arrived.
+// Poll catches releases whose webhook never arrived. It runs once at startup so
+// a freshly booted box converges immediately instead of idling for an interval.
 func Poll() {
+	pollOnce()
+
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
-
 	for range ticker.C {
-		for _, s := range Get().Services {
-			if !s.Enabled {
-				continue
-			}
-			rel, err := fetchRelease(s.Repo, "")
-			if err != nil {
-				continue // repo may simply have no releases yet
-			}
-			if rel.TagName != "" && rel.TagName != deployedTag(s) {
-				log.Printf("deployer: poller found %s %s (have %q)", s.Name, rel.TagName, deployedTag(s))
-				if err := Deploy(s, rel.TagName); err != nil {
-					log.Printf("deployer: %s failed: %v", s.Name, err)
-				}
-			}
+		pollOnce()
+	}
+}
+
+func pollOnce() {
+	for _, s := range Get().Services {
+		if !s.Enabled {
+			continue
+		}
+		rel, err := fetchRelease(s.Repo, "")
+		if err != nil {
+			log.Printf("deployer: cannot read releases for %s: %v", s.Name, err)
+			continue
+		}
+		if rel.TagName == "" || rel.TagName == deployedTag(s) {
+			continue
+		}
+		log.Printf("deployer: %s has %s, deployed %q", s.Name, rel.TagName, deployedTag(s))
+		if err := Deploy(s, rel.TagName); err != nil {
+			log.Printf("deployer: %s failed: %v", s.Name, err)
 		}
 	}
 }
