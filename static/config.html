@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy Config — VPS Health</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #0d1117;
+    color: #e6edf3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 64px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 26px; }
+  h1 { font-size: 1.6rem; margin: 0; }
+  h1 span { color: #8b949e; font-weight: 400; font-size: 1rem; }
+  a.back { color: #58a6ff; text-decoration: none; font-size: 0.9rem; }
+  a.back:hover { text-decoration: underline; }
+
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px; margin-bottom: 18px; }
+  .card-title { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: #8b949e; font-weight: 600; margin: 0 0 16px; }
+
+  label { display: block; font-size: 0.82rem; color: #8b949e; margin-bottom: 5px; }
+  input[type=text], input[type=password] {
+    width: 100%; background: #0d1117; border: 1px solid #30363d; color: #e6edf3;
+    border-radius: 6px; padding: 8px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem;
+  }
+  input:focus { outline: 2px solid #58a6ff; outline-offset: -1px; border-color: #58a6ff; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .field { min-width: 0; }
+  .hint { font-size: 0.75rem; color: #6e7681; margin-top: 5px; }
+
+  .toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.88rem; color: #e6edf3; }
+  .toggle input { width: 16px; height: 16px; accent-color: #3fb950; }
+
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 900px; }
+  th {
+    text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em;
+    color: #8b949e; font-weight: 600; padding: 8px; border-bottom: 1px solid #30363d;
+  }
+  td { padding: 7px 8px; border-bottom: 1px solid #21262d; vertical-align: middle; }
+  td input[type=text] { padding: 6px 8px; font-size: 0.8rem; }
+  .svc-name { font-family: ui-monospace, monospace; font-weight: 600; white-space: nowrap; }
+  .tag { font-family: ui-monospace, monospace; font-size: 0.78rem; color: #3fb950; white-space: nowrap; }
+  .tag.none { color: #6e7681; }
+
+  button {
+    background: #238636; border: 1px solid #2ea043; color: #fff; border-radius: 6px;
+    padding: 9px 18px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+  }
+  button:hover { background: #2ea043; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  button.ghost { background: transparent; border-color: #30363d; color: #c9d1d9; padding: 5px 11px; font-size: 0.78rem; font-weight: 500; }
+  button.ghost:hover { background: #21262d; border-color: #8b949e; }
+
+  .actions { display: flex; align-items: center; gap: 14px; }
+  .msg { font-size: 0.86rem; }
+  .msg.ok { color: #3fb950; }
+  .msg.err { color: #f85149; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Deploy Config <span>— auto-deploy settings</span></h1>
+    <a class="back" href="/">← Back to dashboard</a>
+  </header>
+
+  <div class="card">
+    <p class="card-title">Credentials</p>
+    <div class="row">
+      <div class="field">
+        <label for="token">GitHub token (read-only)</label>
+        <input type="password" id="token" placeholder="ghp_… / github_pat_…" autocomplete="off">
+        <p class="hint">Needed to download release assets from private repos. Scope: contents&nbsp;read.</p>
+      </div>
+      <div class="field">
+        <label for="secret">Webhook secret</label>
+        <input type="password" id="secret" placeholder="shared secret" autocomplete="off">
+        <p class="hint">Must match the secret set on each repo's GitHub webhook.
+          <button type="button" class="ghost" id="gen">Generate</button>
+        </p>
+      </div>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" id="watchdog"> Build-failure watchdog enabled
+    </label>
+  </div>
+
+  <div class="card">
+    <p class="card-title">Services</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>On</th><th>Service</th><th>Repo</th><th>Unit</th><th>Kind</th>
+            <th>Target</th><th>Asset pattern</th><th>Health URL</th><th>Deployed</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="save">Save changes</button>
+    <span class="msg" id="msg"></span>
+  </div>
+</div>
+
+<script>
+  let cfg = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function cell(value, onInput, mono = true) {
+    const td = document.createElement('td');
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.value = value ?? '';
+    if (!mono) inp.style.fontFamily = 'inherit';
+    inp.addEventListener('input', () => onInput(inp.value));
+    td.appendChild(inp);
+    return td;
+  }
+
+  function render(status) {
+    const tbody = $('rows');
+    tbody.innerHTML = '';
+    const tags = Object.fromEntries((status || []).map(s => [s.name, s.tag]));
+
+    cfg.services.forEach((svc) => {
+      const tr = document.createElement('tr');
+
+      const tdOn = document.createElement('td');
+      const on = document.createElement('input');
+      on.type = 'checkbox';
+      on.checked = svc.enabled;
+      on.style.accentColor = '#3fb950';
+      on.addEventListener('change', () => { svc.enabled = on.checked; });
+      tdOn.appendChild(on);
+      tr.appendChild(tdOn);
+
+      const tdName = document.createElement('td');
+      tdName.className = 'svc-name';
+      tdName.textContent = svc.name;
+      tr.appendChild(tdName);
+
+      tr.appendChild(cell(svc.repo, v => svc.repo = v));
+      tr.appendChild(cell(svc.unit, v => svc.unit = v));
+      tr.appendChild(cell(svc.kind, v => svc.kind = v));
+      tr.appendChild(cell(svc.target, v => svc.target = v));
+      tr.appendChild(cell(svc.asset_pattern, v => svc.asset_pattern = v));
+      tr.appendChild(cell(svc.health_url, v => svc.health_url = v));
+
+      const tdTag = document.createElement('td');
+      const tag = tags[svc.name];
+      tdTag.className = 'tag' + (tag ? '' : ' none');
+      tdTag.textContent = tag || '—';
+      tr.appendChild(tdTag);
+
+      const tdAct = document.createElement('td');
+      const btn = document.createElement('button');
+      btn.className = 'ghost';
+      btn.textContent = 'Redeploy';
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        btn.textContent = '…';
+        const r = await fetch('/api/redeploy/' + encodeURIComponent(svc.name), { method: 'POST' });
+        show(r.ok ? `Redeploying ${svc.name}…` : `Redeploy failed for ${svc.name}`, r.ok);
+        btn.disabled = false;
+        btn.textContent = 'Redeploy';
+      });
+      tdAct.appendChild(btn);
+      tr.appendChild(tdAct);
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function show(text, ok) {
+    const m = $('msg');
+    m.textContent = text;
+    m.className = 'msg ' + (ok ? 'ok' : 'err');
+    setTimeout(() => { m.textContent = ''; }, 4000);
+  }
+
+  $('gen').addEventListener('click', () => {
+    const b = new Uint8Array(24);
+    crypto.getRandomValues(b);
+    $('secret').value = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  });
+
+  $('save').addEventListener('click', async () => {
+    cfg.github_token = $('token').value;
+    cfg.webhook_secret = $('secret').value;
+    cfg.watchdog_enabled = $('watchdog').checked;
+
+    const r = await fetch('/api/config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cfg),
+    });
+    show(r.ok ? 'Saved.' : 'Save failed: ' + await r.text(), r.ok);
+  });
+
+  (async function load() {
+    const [c, s] = await Promise.all([
+      fetch('/api/config').then(r => r.json()),
+      fetch('/api/status').then(r => r.json()).catch(() => []),
+    ]);
+    cfg = c;
+    cfg.services = cfg.services || [];
+    $('token').value = cfg.github_token || '';
+    $('secret').value = cfg.webhook_secret || '';
+    $('watchdog').checked = !!cfg.watchdog_enabled;
+    render(s);
+  })();
+</script>
+</body>
+</html>

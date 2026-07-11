@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/osama-salman99/vps-health/collector"
+	"github.com/osama-salman99/vps-health/deployer"
 	"github.com/osama-salman99/vps-health/watchdog"
 )
 
@@ -19,12 +20,24 @@ func main() {
 	go collector.Run()
 	go watchdog.Run()
 
+	deployer.Load()
+	go deployer.Poll()
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", serveIndex)
 	mux.HandleFunc("/favicon.svg", serveFavicon)
 	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
 	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
 	mux.HandleFunc("/events", serveSSE)
+
+	// GitHub calls this; it authenticates with an HMAC signature, not Basic Auth.
+	mux.HandleFunc("/hooks/github", deployer.HandleWebhook)
+
+	// Config tab and its API — Basic Auth, credentials from the systemd drop-in.
+	mux.HandleFunc("/config", deployer.BasicAuth(serveStaticFile("static/config.html", "text/html; charset=utf-8")))
+	mux.HandleFunc("/api/config", deployer.BasicAuth(deployer.HandleConfig))
+	mux.HandleFunc("/api/status", deployer.BasicAuth(deployer.HandleStatus))
+	mux.HandleFunc("/api/redeploy/", deployer.BasicAuth(deployer.HandleRedeploy))
 
 	log.Println("vps-health listening on :8200")
 	log.Fatal(http.ListenAndServe(":8200", mux))
