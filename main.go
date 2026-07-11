@@ -30,14 +30,18 @@ func main() {
 	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
 	mux.HandleFunc("/events", serveSSE)
 
-	// GitHub calls this; it authenticates with an HMAC signature, not Basic Auth.
+	// GitHub calls this; it authenticates with an HMAC signature, not a session.
 	mux.HandleFunc("/hooks/github", deployer.HandleWebhook)
 
-	// Config tab and its API — Basic Auth, credentials from the systemd drop-in.
-	mux.HandleFunc("/config", deployer.BasicAuth(serveStaticFile("static/config.html", "text/html; charset=utf-8")))
-	mux.HandleFunc("/api/config", deployer.BasicAuth(deployer.HandleConfig))
-	mux.HandleFunc("/api/status", deployer.BasicAuth(deployer.HandleStatus))
-	mux.HandleFunc("/api/redeploy/", deployer.BasicAuth(deployer.HandleRedeploy))
+	// Sign-in form + session cookie (same shape as the crawlers' login).
+	mux.HandleFunc("/login", deployer.HandleLogin(serveStaticFile("static/login.html", "text/html; charset=utf-8")))
+	mux.HandleFunc("/logout", deployer.HandleLogout)
+
+	// Config tab and its API — require a signed-in session.
+	mux.HandleFunc("/config", deployer.RequireAuth(serveStaticFile("static/config.html", "text/html; charset=utf-8")))
+	mux.HandleFunc("/api/config", deployer.RequireAuth(deployer.HandleConfig))
+	mux.HandleFunc("/api/status", deployer.RequireAuth(deployer.HandleStatus))
+	mux.HandleFunc("/api/redeploy/", deployer.RequireAuth(deployer.HandleRedeploy))
 
 	log.Println("vps-health listening on :8200")
 	log.Fatal(http.ListenAndServe(":8200", mux))

@@ -3,42 +3,14 @@ package deployer
 import (
 	"crypto/hmac"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 )
-
-// Admin credentials come from the systemd drop-in, never from the config file.
-var (
-	adminUser = os.Getenv("HEALTH_ADMIN_USER")
-	adminPass = os.Getenv("HEALTH_ADMIN_PASSWORD")
-)
-
-// BasicAuth guards the config tab and its API. If no credentials are configured
-// the routes are refused outright rather than left open.
-func BasicAuth(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if adminUser == "" || adminPass == "" {
-			http.Error(w, "admin credentials not configured on this server", http.StatusServiceUnavailable)
-			return
-		}
-		u, p, ok := r.BasicAuth()
-		userOK := subtle.ConstantTimeCompare([]byte(u), []byte(adminUser)) == 1
-		passOK := subtle.ConstantTimeCompare([]byte(p), []byte(adminPass)) == 1
-		if !ok || !userOK || !passOK {
-			w.Header().Set("WWW-Authenticate", `Basic realm="vps-health config"`)
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		next(w, r)
-	}
-}
 
 // HandleConfig serves GET (read) and PUT (replace) of the deployer config.
 func HandleConfig(w http.ResponseWriter, r *http.Request) {
