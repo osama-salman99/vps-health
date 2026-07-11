@@ -9,13 +9,22 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
-// Admin credentials come from the systemd drop-in, never from the config file.
+// Admin credentials come from the systemd environment file, never from the
+// config file. The password is a BCrypt hash — the same hash the crawlers use,
+// so one password signs you in to every service.
 var (
 	adminUser = os.Getenv("HEALTH_ADMIN_USER")
-	adminPass = os.Getenv("HEALTH_ADMIN_PASSWORD")
+	adminHash = os.Getenv("HEALTH_ADMIN_PASSWORD_HASH")
 )
+
+// checkPassword compares a submitted password against the configured BCrypt hash.
+func checkPassword(p string) bool {
+	return bcrypt.CompareHashAndPassword([]byte(adminHash), []byte(p)) == nil
+}
 
 const (
 	sessionCookie = "vpshealth_session"
@@ -88,7 +97,7 @@ func isTLS(r *http.Request) bool {
 // the login page; API calls get a clean 401 instead of an HTML redirect.
 func RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if adminUser == "" || adminPass == "" {
+		if adminUser == "" || adminHash == "" {
 			http.Error(w, "admin credentials are not configured on this server", http.StatusServiceUnavailable)
 			return
 		}
@@ -128,7 +137,7 @@ func HandleLogin(page http.HandlerFunc) http.HandlerFunc {
 			p := r.PostFormValue("password")
 
 			userOK := subtle.ConstantTimeCompare([]byte(u), []byte(adminUser)) == 1
-			passOK := subtle.ConstantTimeCompare([]byte(p), []byte(adminPass)) == 1
+			passOK := checkPassword(p)
 			if !userOK || !passOK {
 				log.Printf("auth: failed sign-in for %q from %s", u, r.RemoteAddr)
 				http.Redirect(w, r, "/login?error=1", http.StatusSeeOther)
