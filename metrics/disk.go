@@ -30,17 +30,22 @@ func ReadDiskCapacity() ([]DiskCapacity, error) {
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		fields := strings.Fields(scanner.Text())
-		if len(fields) < 2 {
+		if len(fields) < 3 {
 			continue
 		}
 		dev := fields[0]
 		mount := fields[1]
+		fstype := fields[2]
 
 		if !strings.HasPrefix(dev, "/dev/") {
 			continue
 		}
 		// skip EFI and boot partitions
 		if strings.HasPrefix(mount, "/boot") {
+			continue
+		}
+		// skip snap loop mounts (read-only squashfs images, always 100% used)
+		if fstype == "squashfs" {
 			continue
 		}
 
