@@ -4,643 +4,840 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VPS Health</title>
+<meta name="color-scheme" content="dark">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 <style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c2129;
+    --line: #30363d;
+    --line-soft: #21262d;
+    --ink: #e6edf3;
+    --ink-soft: #9aa5b1;
+    --ink-faint: #6e7681;
+    --blue: #58a6ff;
+    --green: #3fb950;
+    --green-bg: rgba(63,185,80,.13);
+    --amber: #d29922;
+    --amber-bg: rgba(210,153,34,.14);
+    --red: #f85149;
+    --red-bg: rgba(248,81,73,.13);
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   body {
-    background: #0d1117;
-    color: #e6edf3;
+    background: var(--bg);
+    color: var(--ink);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-    font-size: 14px;
-    min-height: 100vh;
-    padding: 20px;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
   }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 18px 64px; }
+  .mono { font-family: var(--mono); }
+  .num { font-variant-numeric: tabular-nums; }
 
+  /* ---------- header ---------- */
   header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 20px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid #21262d;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap; margin-bottom: 20px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .brand h1 { font-size: 1.35rem; font-weight: 650; letter-spacing: -0.01em; }
+  .brand .host { color: var(--ink-faint); font-size: 0.85rem; font-family: var(--mono); }
+  .hactions { display: flex; align-items: center; gap: 10px; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel);
+    font-size: 0.78rem; color: var(--ink-soft); white-space: nowrap;
+  }
+  .pill .lamp { width: 7px; height: 7px; }
+  .pill.live .lamp { background: var(--green); animation: pulse 2s ease-in-out infinite; }
+  .pill.stale { border-color: var(--amber); color: var(--amber); }
+  .pill.stale .lamp { background: var(--amber); animation: none; }
+
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--panel);
+    color: var(--ink-soft); font-size: 0.83rem; font-weight: 550;
+    text-decoration: none; white-space: nowrap;
+    transition: background-color .15s, border-color .15s, color .15s;
+  }
+  .btn:hover { background: var(--panel-2); border-color: #8b949e; color: var(--ink); }
+  a:focus-visible, .btn:focus-visible, .card:focus-visible {
+    outline: 2px solid var(--blue); outline-offset: 2px;
   }
 
-  header h1 {
-    font-size: 18px;
-    font-weight: 600;
-    color: #58a6ff;
-    letter-spacing: 0.5px;
+  /* ---------- verdict ---------- */
+  .verdict {
+    display: flex; align-items: center; gap: 14px;
+    padding: 16px 18px; margin-bottom: 18px;
+    border: 1px solid var(--line); border-left-width: 4px;
+    border-radius: 10px; background: var(--panel);
   }
-
-  .header-right {
-    display: flex;
-    align-items: center;
-    gap: 16px;
+  .verdict .glyph {
+    width: 30px; height: 30px; flex: none; border-radius: 50%;
+    display: grid; place-items: center; font-size: 15px; font-weight: 700;
   }
+  .verdict h2 { font-size: 1.05rem; font-weight: 650; line-height: 1.3; }
+  .verdict p { font-size: 0.85rem; color: var(--ink-faint); margin-top: 1px; }
 
-  .config-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    font-size: 12px;
-    font-weight: 500;
-    color: #c9d1d9;
-    background: #161b22;
-    border: 1px solid #30363d;
-    border-radius: 6px;
-    text-decoration: none;
-    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  .verdict.ok    { border-left-color: var(--green); }
+  .verdict.ok .glyph    { background: var(--green-bg); color: var(--green); }
+  .verdict.ok h2        { color: var(--green); }
+  .verdict.warn  { border-left-color: var(--amber); }
+  .verdict.warn .glyph  { background: var(--amber-bg); color: var(--amber); }
+  .verdict.warn h2      { color: var(--amber); }
+  .verdict.bad   { border-left-color: var(--red); }
+  .verdict.bad .glyph   { background: var(--red-bg); color: var(--red); }
+  .verdict.bad h2       { color: var(--red); }
+  .verdict.idle { border-left-color: var(--line); }
+  .verdict.idle .glyph  { background: var(--panel-2); color: var(--ink-faint); }
+
+  /* ---------- KPI tiles ---------- */
+  .kpis {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px; margin-bottom: 26px;
   }
-
-  .config-btn:hover {
-    background: #21262d;
-    border-color: #8b949e;
-    color: #e6edf3;
+  .kpi {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px;
   }
-
-  #status {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: #8b949e;
+  .kpi .l {
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--ink-faint); font-weight: 600;
   }
+  .kpi .v { font-size: 1.45rem; font-weight: 700; line-height: 1.25; margin-top: 2px; }
+  .kpi .v small { font-size: 0.8rem; font-weight: 600; color: var(--ink-faint); margin-left: 2px; }
+  .kpi .s { font-size: 0.75rem; color: var(--ink-faint); }
+  .kpi.warn .v { color: var(--amber); }
+  .kpi.bad  .v { color: var(--red); }
 
-  #status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #3fb950;
-    box-shadow: 0 0 6px #3fb950;
+  /* ---------- sections ---------- */
+  section { margin-bottom: 26px; }
+  .sec-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 10px; margin-bottom: 11px;
   }
-
-  #status-dot.disconnected {
-    background: #f85149;
-    box-shadow: 0 0 6px #f85149;
+  h3 {
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: .07em;
+    color: var(--ink-faint); font-weight: 650;
   }
+  .sec-note { font-size: 0.75rem; color: var(--ink-faint); }
 
-  .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-
-  @media (max-width: 900px) {
-    .grid { grid-template-columns: 1fr; }
-  }
-
+  /* ---------- app cards ---------- */
+  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 10px; }
   .card {
-    background: #161b22;
-    border: 1px solid #21262d;
-    border-radius: 8px;
-    padding: 16px;
+    display: block; text-decoration: none; color: inherit;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 13px 15px;
+    transition: border-color .15s, background-color .15s, transform .15s;
   }
+  a.card:hover { border-color: #8b949e; background: var(--panel-2); transform: translateY(-1px); }
+  .card.down { border-color: rgba(248,81,73,.5); background: linear-gradient(var(--red-bg), var(--red-bg)) , var(--panel); }
 
-  .card-header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-bottom: 12px;
+  .card-top { display: flex; align-items: center; gap: 8px; }
+  .lamp { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--ink-faint); }
+  .lamp.up   { background: var(--green); box-shadow: 0 0 7px rgba(63,185,80,.6); }
+  .lamp.down { background: var(--red);   box-shadow: 0 0 7px rgba(248,81,73,.6); }
+  .lamp.warn { background: var(--amber); box-shadow: 0 0 7px rgba(210,153,34,.6); }
+  .lamp.na   { background: var(--ink-faint); }
+
+  .card-name { font-weight: 600; font-size: 0.95rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge {
+    font-size: 0.66rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
   }
+  .badge.up   { color: var(--green); background: var(--green-bg); }
+  .badge.down { color: var(--red);   background: var(--red-bg); }
+  .badge.warn { color: var(--amber); background: var(--amber-bg); }
+  .badge.na   { color: var(--ink-faint); background: var(--panel-2); }
 
-  .card-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: #8b949e;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
+  .card-meta {
+    margin-top: 9px; display: flex; flex-wrap: wrap; gap: 4px 9px;
+    font-size: 0.78rem; color: var(--ink-faint);
   }
+  .card-meta > span { white-space: nowrap; }   /* never split "health ok" across lines */
+  .card-meta .sep { color: var(--line); }
+  .card-meta b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .card-ver { margin-top: 7px; font-size: 0.74rem; font-family: var(--mono); color: var(--ink-faint); }
+  .card-ver .old { color: var(--amber); }
 
-  .card-value {
-    font-size: 22px;
-    font-weight: 700;
-    color: #e6edf3;
-    font-variant-numeric: tabular-nums;
+  /* ---------- infra rows ---------- */
+  .infra {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 1px;
+    background: var(--line-soft); border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden;
   }
-
-  .card-unit {
-    font-size: 13px;
-    color: #8b949e;
-    margin-left: 2px;
+  .irow {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 13px; background: var(--panel);
+    text-decoration: none; color: inherit; font-size: 0.85rem;
   }
+  a.irow:hover { background: var(--panel-2); }
+  .irow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .irow .up { font-size: 0.74rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 
-  .chart-wrap {
-    position: relative;
-    height: 180px;
+  /* ---------- charts ---------- */
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px 16px 12px;
   }
-
-  .sub-metrics {
-    display: flex;
-    gap: 16px;
-    margin-top: 10px;
-    flex-wrap: wrap;
+  .panel-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 10px; margin-bottom: 10px;
   }
+  .panel-head .t { font-size: 0.78rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); }
+  .panel-head .v { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .panel-head .v small { font-size: 0.75rem; color: var(--ink-faint); font-weight: 600; }
+  .chart { position: relative; height: 132px; }
+  .chart canvas { width: 100%; height: 100%; display: block; }
 
-  .sub-metric {
-    font-size: 12px;
-    color: #8b949e;
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 9px; font-size: 0.74rem; color: var(--ink-faint); }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+  .legend b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* per-core strip — one bar per core, so a single pegged core is visible even
+     when the overall line looks calm */
+  .cores-wrap {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line-soft);
   }
-
-  .sub-metric span {
-    color: #e6edf3;
-    font-variant-numeric: tabular-nums;
+  .cores-label {
+    font-size: 0.66rem; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--ink-faint); font-weight: 650; flex: none;
   }
+  .cores { display: flex; gap: 10px; flex: 1; min-width: 0; }
+  .core { flex: 1; min-width: 0; }
+  .core-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .core-bar i { display: block; height: 100%; background: var(--blue); border-radius: 3px; transition: width .5s linear, background-color .5s linear; }
+  .core-bar i.warn { background: var(--amber); }
+  .core-bar i.bad  { background: var(--red); }
+  .core-l { font-size: 0.68rem; color: var(--ink-faint); margin-top: 5px; text-align: center; font-variant-numeric: tabular-nums; }
 
-  /* Services card */
-  .services-card {
-    grid-column: 1 / -1;
+  /* meters (memory + disk) */
+  .meter { height: 7px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
+  .meter i { display: block; height: 100%; border-radius: 4px; background: var(--green); transition: width .8s ease, background-color .8s ease; }
+  .meter i.warn { background: var(--amber); }
+  .meter i.bad  { background: var(--red); }
+
+  .disks { display: flex; flex-direction: column; gap: 15px; }
+  .disk-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .disk-m { font-size: 0.9rem; font-weight: 600; }
+  .disk-d { font-size: 0.72rem; color: var(--ink-faint); font-family: var(--mono); margin-left: 6px; }
+  .disk-s { font-size: 0.78rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .disk-f { font-size: 0.72rem; color: var(--ink-faint); margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  .empty { color: var(--ink-faint); font-size: 0.85rem; padding: 16px; text-align: center; }
+  .foot { margin-top: 22px; font-size: 0.72rem; color: var(--ink-faint); text-align: center; }
+
+  @media (max-width: 860px) {
+    .charts { grid-template-columns: 1fr; }
+    .wrap { padding: 18px 13px 48px; }
+    .verdict { padding: 14px; }
   }
-
-  .services-list {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-
-  .service-item {
-    flex: 1;
-    min-width: 200px;
-    background: #0d1117;
-    border: 1px solid #21262d;
-    border-radius: 6px;
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .service-name {
-    font-size: 13px;
-    font-weight: 600;
-    color: #e6edf3;
-  }
-
-  .service-indicators {
-    display: flex;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-
-  .service-badge {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11px;
-    color: #8b949e;
-  }
-
-  .service-badge span {
-    color: #c9d1d9;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .svc-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  .svc-dot.active   { background: #3fb950; box-shadow: 0 0 5px #3fb95080; }
-  .svc-dot.inactive { background: #f85149; box-shadow: 0 0 5px #f8514980; }
-  .svc-dot.warn     { background: #d29922; box-shadow: 0 0 5px #d2992280; }
-  .svc-dot.unknown  { background: #484f58; }
-
-  /* Disk capacity card */
-  .disk-list {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    padding-top: 4px;
-  }
-
-  .disk-entry {}
-
-  .disk-entry-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 6px;
-  }
-
-  .disk-mount {
-    font-size: 14px;
-    font-weight: 600;
-    color: #e6edf3;
-  }
-
-  .disk-device {
-    font-size: 11px;
-    color: #484f58;
-    margin-left: 6px;
-  }
-
-  .disk-size-text {
-    font-size: 12px;
-    color: #8b949e;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .disk-size-text strong {
-    color: #e6edf3;
-  }
-
-  .disk-bar-wrap {
-    height: 8px;
-    background: #21262d;
-    border-radius: 4px;
-    overflow: hidden;
-    margin-bottom: 4px;
-  }
-
-  .disk-bar {
-    height: 100%;
-    border-radius: 4px;
-    transition: width 1s ease, background-color 1s ease;
-  }
-
-  .disk-bar.ok     { background: #3fb950; }
-  .disk-bar.warn   { background: #d29922; }
-  .disk-bar.danger { background: #f85149; }
-
-  .disk-pct {
-    font-size: 11px;
-    color: #8b949e;
-    font-variant-numeric: tabular-nums;
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 </style>
 </head>
 <body>
+<div class="wrap">
 
-<header>
-  <h1>VPS Health</h1>
-  <div class="header-right">
-    <a class="config-btn" href="/config" title="Deployments &amp; settings">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="3"></circle>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-      </svg>
-      Config
-    </a>
-    <div id="status">
-      <div id="status-dot"></div>
-      <span id="status-text">connecting…</span>
+  <header>
+    <div class="brand">
+      <h1>VPS Health</h1>
+      <span class="host mono" id="hostname"></span>
+    </div>
+    <div class="hactions">
+      <span class="pill" id="conn"><span class="lamp na"></span><span id="conn-text">connecting…</span></span>
+      <a class="btn" href="/config">Deployments</a>
+    </div>
+  </header>
+
+  <div class="verdict idle" id="verdict" role="status" aria-live="polite">
+    <div class="glyph" id="verdict-glyph">•</div>
+    <div>
+      <h2 id="verdict-title">Waiting for the first reading…</h2>
+      <p id="verdict-sub">Connecting to the metrics stream.</p>
     </div>
   </div>
-</header>
 
-<div class="grid">
-
-  <!-- Services -->
-  <div class="card services-card">
-    <div class="card-header">
-      <span class="card-title">Services</span>
+  <div class="kpis">
+    <div class="kpi" id="kpi-cpu">
+      <div class="l">CPU</div>
+      <div class="v num"><span id="k-cpu">—</span><small>%</small></div>
+      <div class="s" id="k-cpu-sub">—</div>
     </div>
-    <div class="services-list" id="services-list"></div>
+    <div class="kpi" id="kpi-mem">
+      <div class="l">Memory</div>
+      <div class="v num"><span id="k-mem">—</span><small>%</small></div>
+      <div class="s" id="k-mem-sub">—</div>
+    </div>
+    <div class="kpi" id="kpi-disk">
+      <div class="l">Disk</div>
+      <div class="v num"><span id="k-disk">—</span><small>%</small></div>
+      <div class="s" id="k-disk-sub">—</div>
+    </div>
+    <div class="kpi" id="kpi-load">
+      <div class="l">Load</div>
+      <div class="v num" id="k-load">—</div>
+      <div class="s" id="k-load-sub">—</div>
+    </div>
+    <div class="kpi" id="kpi-up">
+      <div class="l">Uptime</div>
+      <div class="v num" id="k-up">—</div>
+      <div class="s" id="k-up-sub">—</div>
+    </div>
   </div>
 
-  <!-- CPU -->
-  <div class="card">
-    <div class="card-header">
-      <span class="card-title">CPU</span>
-      <div>
-        <span class="card-value" id="cpu-val">—</span><span class="card-unit">%</span>
+  <section>
+    <div class="sec-head">
+      <h3>Services</h3>
+      <span class="sec-note" id="apps-note"></span>
+    </div>
+    <div class="apps" id="apps"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h3>Infrastructure</h3>
+      <span class="sec-note">Keeps the box serving</span>
+    </div>
+    <div class="infra" id="infra"></div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h3>Resources</h3>
+      <span class="sec-note">Last 60 seconds</span>
+    </div>
+    <div class="charts">
+
+      <div class="panel">
+        <div class="panel-head">
+          <span class="t">CPU</span>
+          <span class="v num"><span id="cpu-val">—</span><small>%</small></span>
+        </div>
+        <div class="chart"><canvas id="cpu-chart"></canvas></div>
+        <div class="cores-wrap"><span class="cores-label">Cores</span><div class="cores" id="cores"></div></div>
       </div>
-    </div>
-    <div class="chart-wrap"><canvas id="cpu-chart"></canvas></div>
-    <div class="sub-metrics" id="cpu-cores"></div>
-  </div>
 
-  <!-- Memory -->
-  <div class="card">
-    <div class="card-header">
-      <span class="card-title">Memory</span>
-      <div>
-        <span class="card-value" id="mem-val">—</span><span class="card-unit">MB used</span>
-        <span class="card-unit" style="margin-left:8px">·</span>
-        <span class="card-value" id="mem-pct" style="margin-left:8px;font-size:18px">—</span><span class="card-unit">%</span>
+      <div class="panel">
+        <div class="panel-head">
+          <span class="t">Memory</span>
+          <span class="v num"><span id="mem-val">—</span><small id="mem-of"></small></span>
+        </div>
+        <div class="chart"><canvas id="mem-chart"></canvas></div>
+        <div class="meter" style="margin-top:10px"><i id="mem-bar" style="width:0%"></i></div>
+        <div class="legend">
+          <span><i style="background:#f78166"></i>Used <b id="l-used">—</b></span>
+          <span><i style="background:#3fb950"></i>Cached <b id="l-cached">—</b></span>
+          <span><i style="background:#d2a8ff"></i>Buffers <b id="l-buf">—</b></span>
+          <span id="l-swap-wrap" hidden>Swap <b id="l-swap">—</b></span>
+        </div>
       </div>
-    </div>
-    <div class="chart-wrap"><canvas id="mem-chart"></canvas></div>
-    <div class="disk-bar-wrap" style="margin-top:10px">
-      <div class="disk-bar ok" id="mem-bar" style="width:0%"></div>
-    </div>
-    <div class="sub-metrics">
-      <div class="sub-metric">Total <span id="mem-total">—</span> MB</div>
-      <div class="sub-metric">Cached <span id="mem-cached">—</span> MB</div>
-      <div class="sub-metric">Buffers <span id="mem-buf">—</span> MB</div>
-      <div class="sub-metric">Free <span id="mem-free">—</span> MB</div>
-      <div class="sub-metric" id="swap-wrap" style="display:none">Swap <span id="swap-val">—</span> MB</div>
-    </div>
-  </div>
 
-  <!-- Disk Capacity -->
-  <div class="card">
-    <div class="card-header">
-      <span class="card-title">Disk</span>
-    </div>
-    <div class="disk-list" id="disk-list"></div>
-  </div>
+      <div class="panel">
+        <div class="panel-head">
+          <span class="t">Network</span>
+          <span class="v num" id="net-val">—</span>
+        </div>
+        <div class="chart"><canvas id="net-chart"></canvas></div>
+        <div class="legend" id="net-legend"></div>
+      </div>
 
-  <!-- Network -->
-  <div class="card">
-    <div class="card-header">
-      <span class="card-title">Network</span>
-    </div>
-    <div class="chart-wrap"><canvas id="net-chart"></canvas></div>
-    <div class="sub-metrics" id="net-vals"></div>
-  </div>
+      <div class="panel">
+        <div class="panel-head"><span class="t">Disk</span></div>
+        <div class="disks" id="disks"></div>
+      </div>
 
+    </div>
+  </section>
+
+  <p class="foot" id="foot">—</p>
 </div>
 
 <script>
-const WINDOW = 60;
-const PALETTE = ['#58a6ff','#3fb950','#f78166','#d2a8ff','#ffa657','#79c0ff'];
+"use strict";
 
-function makeLabels() { return Array(WINDOW).fill(''); }
+const WINDOW = 60;                       // samples kept per series (1/s → one minute)
+const $ = (id) => document.getElementById(id);
 
-function pushRoll(arr, val) {
-  arr.push(val);
-  if (arr.length > WINDOW) arr.shift();
+/* ── formatting ─────────────────────────────────────────── */
+const fmt1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
+const fmtInt = (n) => Math.round(n).toLocaleString();
+
+function fmtBytesMB(mb) {                // memory: MB in, human out
+  if (mb >= 1024) return (mb / 1024).toFixed(1) + ' GB';
+  return Math.round(mb) + ' MB';
 }
-
-function fmt1(n) { return (Math.round(n * 10) / 10).toFixed(1); }
-function fmtInt(n) { return Math.round(n).toString(); }
-function fmtGB(n) { return n >= 1 ? fmt1(n) + ' GB' : fmt1(n * 1024) + ' MB'; }
-
-function barClass(pct) {
-  if (pct >= 90) return 'danger';
-  if (pct >= 75) return 'warn';
-  return 'ok';
+function fmtGB(gb) {
+  if (gb >= 1000) return (gb / 1000).toFixed(2) + ' TB';
+  if (gb >= 1) return gb.toFixed(1) + ' GB';
+  return Math.round(gb * 1024) + ' MB';
 }
-
-// ── CPU chart ────────────────────────────────────────────
-const cpuOverallData = [];
-const cpuCoreData = [];
-
-const cpuChart = new Chart(document.getElementById('cpu-chart'), {
-  type: 'line',
-  data: {
-    labels: makeLabels(),
-    datasets: [{
-      label: 'Overall',
-      data: cpuOverallData,
-      borderColor: '#58a6ff',
-      borderWidth: 2.5,
-      pointRadius: 0,
-      tension: 0.3,
-      fill: false,
-    }]
-  },
-  options: {
-    animation: false,
-    responsive: true,
-    maintainAspectRatio: false,
-    scales: {
-      x: { display: false },
-      y: { min: 0, max: 100, grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => v + '%' } }
-    },
-    plugins: { legend: { display: false } },
-    interaction: { mode: 'none' }
-  }
-});
-
-// ── Memory chart ─────────────────────────────────────────
-const memUsed = [], memCached = [], memBuffers = [];
-
-const memChart = new Chart(document.getElementById('mem-chart'), {
-  type: 'line',
-  data: {
-    labels: makeLabels(),
-    datasets: [
-      { label: 'Used',    data: memUsed,    borderColor: '#f78166', borderWidth: 2,   pointRadius: 0, tension: 0.3, fill: true, backgroundColor: 'rgba(247,129,102,0.15)' },
-      { label: 'Cached',  data: memCached,  borderColor: '#3fb950', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
-      { label: 'Buffers', data: memBuffers, borderColor: '#d2a8ff', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
-    ]
-  },
-  options: {
-    animation: false,
-    responsive: true,
-    maintainAspectRatio: false,
-    scales: {
-      x: { display: false },
-      y: { min: 0, grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => v + ' MB' } }
-    },
-    plugins: { legend: { labels: { color: '#8b949e', boxWidth: 12, padding: 8 }, position: 'bottom' } },
-    interaction: { mode: 'none' }
-  }
-});
-
-// ── Network chart ────────────────────────────────────────
-const netRxData = {}, netTxData = {};
-
-const netChart = new Chart(document.getElementById('net-chart'), {
-  type: 'line',
-  data: { labels: makeLabels(), datasets: [] },
-  options: {
-    animation: false,
-    responsive: true,
-    maintainAspectRatio: false,
-    scales: {
-      x: { display: false },
-      y: { min: 0, grid: { color: '#21262d' }, ticks: { color: '#8b949e', callback: v => v + ' MB/s' } }
-    },
-    plugins: { legend: { labels: { color: '#8b949e', boxWidth: 12, padding: 8 }, position: 'bottom' } },
-    interaction: { mode: 'none' }
-  }
-});
-
-// ── Services ─────────────────────────────────────────────
-function dotClass(svc) {
-  if (svc.active) return 'active';
-  if (svc.state === 'activating') return 'warn';
-  if (svc.state === 'unknown') return 'unknown';
-  return 'inactive';
+// The box idles at a few KB/s, which reads as a flat "0.0 MB/s" — scale the unit
+// to the traffic instead of forcing everything into megabytes.
+function fmtRate(mbs) {
+  const kbs = mbs * 1024;
+  if (kbs < 1) return Math.round(kbs * 1024) + ' B/s';
+  if (kbs < 1024) return (kbs < 10 ? kbs.toFixed(1) : Math.round(kbs)) + ' KB/s';
+  return fmt1(mbs) + ' MB/s';
 }
+function fmtDuration(sec) {
+  if (!sec || sec < 0) return '—';
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m`;
+  return `${Math.floor(sec)}s`;
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function renderServices(services) {
-  const list = document.getElementById('services-list');
-  services.forEach(svc => {
-    const id = 'svc-' + svc.name;
-    let item = document.getElementById(id);
-    if (!item) {
-      item = document.createElement('div');
-      item.className = 'service-item';
-      item.id = id;
-      item.innerHTML = `
-        <div class="service-name">${svc.name}</div>
-        <div class="service-indicators">
-          <div class="service-badge">
-            <div class="svc-dot" id="${id}-sdot"></div>
-            <span id="${id}-state">—</span>
-          </div>
-          <div class="service-badge">
-            <div class="svc-dot" id="${id}-hdot"></div>
-            <span id="${id}-http">health</span>
-          </div>
-        </div>`;
-      list.appendChild(item);
+const level = (pct) => pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '';
+
+/* ── series + canvas charts ─────────────────────────────────
+   Prefilled with nulls so the newest sample always sits on the right edge and
+   history drains off the left, instead of a line that grows out of the corner.
+   Hand-drawn on a canvas: a health page should not need a CDN to render.      */
+const series = () => new Array(WINDOW).fill(null);
+function push(arr, v) { arr.push(v); if (arr.length > WINDOW) arr.shift(); }
+
+const GRID = '#21262d';
+const AXIS = '#6e7681';
+
+function drawChart(canvas, opts) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const padL = opts.padL ?? 44, padR = 2, padT = 6, padB = 4;
+  const plotW = w - padL - padR, plotH = h - padT - padB;
+  if (plotW <= 0 || plotH <= 0) return;
+
+  const max = Math.max(opts.max, 1e-9);
+  const x = (i) => padL + (plotW * i) / (WINDOW - 1);
+  const y = (v) => padT + plotH * (1 - Math.min(v, max) / max);
+
+  // horizontal grid + labels
+  ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  const ticks = 4;
+  for (let t = 0; t <= ticks; t++) {
+    const v = (max * t) / ticks;
+    const yy = Math.round(y(v)) + 0.5;
+    ctx.strokeStyle = GRID;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL, yy);
+    ctx.lineTo(w - padR, yy);
+    ctx.stroke();
+    if (t % 2 === 0) {
+      ctx.fillStyle = AXIS;
+      ctx.fillText(opts.tick(v), padL - 7, yy);
     }
-    document.getElementById(`${id}-sdot`).className = `svc-dot ${dotClass(svc)}`;
-    document.getElementById(`${id}-state`).textContent = svc.state;
-    document.getElementById(`${id}-hdot`).className = `svc-dot ${svc.http_ok ? 'active' : 'inactive'}`;
-    document.getElementById(`${id}-http`).textContent = svc.http_ok ? 'healthy' : 'unhealthy';
-  });
+  }
+
+  for (const s of opts.series) {
+    const data = s.data;
+
+    if (s.fill) {
+      const g = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+      g.addColorStop(0, s.fill);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      let started = false, firstX = 0, lastX = 0;
+      for (let i = 0; i < data.length; i++) {
+        if (data[i] == null) continue;
+        if (!started) { firstX = x(i); ctx.moveTo(x(i), y(data[i])); started = true; }
+        else ctx.lineTo(x(i), y(data[i]));
+        lastX = x(i);
+      }
+      if (started) {
+        ctx.lineTo(lastX, padT + plotH);
+        ctx.lineTo(firstX, padT + plotH);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.width ?? 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.setLineDash(s.dash || []);
+    ctx.beginPath();
+    let pen = false;
+    for (let i = 0; i < data.length; i++) {
+      if (data[i] == null) { pen = false; continue; }
+      if (!pen) { ctx.moveTo(x(i), y(data[i])); pen = true; }
+      else ctx.lineTo(x(i), y(data[i]));
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // head dot: makes "now" unmistakable on a line that is otherwise all history
+    const lastIdx = data.length - 1;
+    if (data[lastIdx] != null) {
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(x(lastIdx), y(data[lastIdx]), 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 }
 
-// ── SSE ──────────────────────────────────────────────────
-let coreLabelsBuilt = false;
+/* ── data ───────────────────────────────────────────────── */
+const cpuData = series();
+const memUsed = series(), memCached = series(), memBuffers = series();
+const netRx = {}, netTx = {};
+let memTotal = 1, netMax = 0.05;
 
-function renderDisk(disks) {
-  const list = document.getElementById('disk-list');
-  disks.forEach(disk => {
-    let entry = document.getElementById(`disk-${disk.device}`);
-    if (!entry) {
-      entry = document.createElement('div');
-      entry.className = 'disk-entry';
-      entry.id = `disk-${disk.device}`;
-      entry.innerHTML = `
-        <div class="disk-entry-header">
-          <span class="disk-mount">${disk.mount}<span class="disk-device">${disk.device}</span></span>
-          <span class="disk-size-text"><strong id="disk-used-${disk.device}">—</strong> / <span id="disk-total-${disk.device}">—</span></span>
+const charts = [];
+function redraw() { charts.forEach(fn => fn()); }
+
+charts.push(() => drawChart($('cpu-chart'), {
+  max: 100,
+  tick: (v) => Math.round(v) + '%',
+  series: [{ data: cpuData, color: '#58a6ff', width: 2, fill: 'rgba(88,166,255,.28)' }],
+}));
+
+charts.push(() => drawChart($('mem-chart'), {
+  max: memTotal,
+  tick: (v) => (memTotal >= 2048 ? (v / 1024).toFixed(1) + 'G' : Math.round(v) + 'M'),
+  series: [
+    { data: memUsed,    color: '#f78166', width: 2,   fill: 'rgba(247,129,102,.22)' },
+    { data: memCached,  color: '#3fb950', width: 1.5 },
+    { data: memBuffers, color: '#d2a8ff', width: 1.5, dash: [3, 3] },
+  ],
+}));
+
+charts.push(() => {
+  const s = [];
+  Object.keys(netRx).forEach((iface) => {
+    s.push({ data: netRx[iface], color: '#3fb950', width: 2, fill: 'rgba(63,185,80,.18)' });
+    s.push({ data: netTx[iface], color: '#58a6ff', width: 1.5, dash: [4, 3] });
+  });
+  drawChart($('net-chart'), { max: netMax, tick: (v) => fmtRate(v).replace('/s', ''), series: s, padL: 54 });
+});
+
+/* ── services ───────────────────────────────────────────── */
+let deployInfo = {};   // name -> release info, only when signed in
+
+// A unit is "down" if systemd says so, or if it is running but its own HTTP
+// endpoint refuses to answer — a hung app is not a healthy one.
+const isDown  = (s) => s.unit && (s.state === 'inactive' || s.state === 'failed' || s.state === 'unknown');
+const isSick  = (s) => !isDown(s) && s.has_health && !s.http_ok && s.state === 'active';
+const isUp    = (s) => s.active && (!s.has_health || s.http_ok);
+
+function svcLamp(s) {
+  if (isDown(s)) return 'down';
+  if (isSick(s) || s.state === 'activating') return 'warn';
+  if (isUp(s)) return 'up';
+  return 'na';
+}
+function svcBadge(s) {
+  if (isDown(s)) return '<span class="badge down">Down</span>';
+  if (s.state === 'activating') return '<span class="badge warn">Starting</span>';
+  if (isSick(s)) return '<span class="badge warn">Not answering</span>';
+  if (isUp(s)) return '<span class="badge up">Up</span>';
+  return '<span class="badge na">Static</span>';
+}
+
+function renderApps(services) {
+  const apps = services.filter(s => s.group === 'app');
+  const el = $('apps');
+  if (!apps.length) { el.innerHTML = '<div class="empty">No services configured.</div>'; return; }
+
+  // Anything broken sorts to the top: you should never have to hunt for it.
+  const rank = (s) => isDown(s) ? 0 : isSick(s) ? 1 : 2;
+  apps.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+
+  el.innerHTML = apps.map(s => {
+    const d = deployInfo[s.name] || {};
+    const stale = d.tag && d.latest && !d.up_to_date;
+
+    const meta = [];
+    if (s.uptime_sec) meta.push(`up <b>${fmtDuration(s.uptime_sec)}</b>`);
+    if (s.mem_mb)     meta.push(`<b>${fmtBytesMB(s.mem_mb)}</b>`);
+    if (s.restarts)   meta.push(`<b>${s.restarts}</b> restarts`);
+    if (!s.unit)      meta.push('static site');
+    if (s.has_health) meta.push(s.http_ok ? 'health <b>ok</b>' : 'health <b>failing</b>');
+
+    const ver = d.tag
+      ? `<div class="card-ver">${stale
+          ? `<span class="old">${esc(d.tag)}</span> → ${esc(d.latest)}`
+          : esc(d.tag)}</div>`
+      : '';
+
+    const tag = s.url ? 'a' : 'div';
+    const attrs = s.url ? ` href="${esc(s.url)}" target="_blank" rel="noopener"` : '';
+    return `<${tag} class="card${isDown(s) ? ' down' : ''}"${attrs}>
+        <div class="card-top">
+          <span class="lamp ${svcLamp(s)}"></span>
+          <span class="card-name">${esc(s.name)}</span>
+          ${svcBadge(s)}
         </div>
-        <div class="disk-bar-wrap"><div class="disk-bar ok" id="disk-bar-${disk.device}" style="width:0%"></div></div>
-        <div class="disk-pct"><span id="disk-pct-${disk.device}">—</span>% used &nbsp;·&nbsp; <span id="disk-free-${disk.device}">—</span> free</div>`;
-      list.appendChild(entry);
-    }
-    const pct = disk.used_pct;
-    document.getElementById(`disk-used-${disk.device}`).textContent  = fmtGB(disk.used_gb);
-    document.getElementById(`disk-total-${disk.device}`).textContent = fmtGB(disk.total_gb);
-    document.getElementById(`disk-free-${disk.device}`).textContent  = fmtGB(disk.free_gb);
-    document.getElementById(`disk-pct-${disk.device}`).textContent   = pct.toFixed(1);
-    const bar = document.getElementById(`disk-bar-${disk.device}`);
-    bar.style.width = pct.toFixed(1) + '%';
-    bar.className = `disk-bar ${barClass(pct)}`;
+        <div class="card-meta">${meta.map(m => `<span>${m}</span>`).join('<span class="sep">·</span>')}</div>
+        ${ver}
+      </${tag}>`;
+  }).join('');
+
+  const down = apps.filter(s => isDown(s) || isSick(s)).length;
+  $('apps-note').textContent = down
+    ? `${down} ${down === 1 ? 'needs' : 'need'} attention`
+    : `${apps.length} healthy`;
+}
+
+function renderInfra(services) {
+  const infra = services.filter(s => s.group === 'infra');
+  $('infra').innerHTML = infra.map(s => {
+    const tag = s.url ? 'a' : 'div';
+    const attrs = s.url ? ` href="${esc(s.url)}" target="_blank" rel="noopener"` : '';
+    return `<${tag} class="irow"${attrs}>
+        <span class="lamp ${svcLamp(s)}"></span>
+        <span class="nm">${esc(s.name)}</span>
+        <span class="up">${s.uptime_sec ? fmtDuration(s.uptime_sec) : (isDown(s) ? 'down' : '—')}</span>
+      </${tag}>`;
+  }).join('');
+}
+
+/* ── verdict ────────────────────────────────────────────── */
+function renderVerdict(d) {
+  const svcs = d.services || [];
+  const down = svcs.filter(isDown);
+  const sick = svcs.filter(isSick);
+  const memPct = d.mem.total_mb > 0 ? 100 * d.mem.used_mb / d.mem.total_mb : 0;
+  const fullDisk = (d.disks || []).filter(x => x.used_pct >= 90);
+
+  const v = $('verdict');
+  let cls, glyph, title, sub;
+
+  if (down.length || sick.length) {
+    const broken = [...down, ...sick];
+    cls = 'bad'; glyph = '!';
+    title = `${broken.length} service${broken.length > 1 ? 's' : ''} need${broken.length > 1 ? '' : 's'} attention`;
+    // Naming every one of them turns a headline into a paragraph; name a few and
+    // let the cards below carry the rest.
+    const named = broken.slice(0, 3).map(s => `${s.name} — ${isDown(s) ? (s.state || 'down') : 'not answering'}`);
+    if (broken.length > named.length) named.push(`and ${broken.length - named.length} more`);
+    sub = named.join(' · ');
+  } else if (fullDisk.length || memPct >= 95) {
+    cls = 'warn'; glyph = '!';
+    title = 'Running low on room';
+    sub = fullDisk.length
+      ? fullDisk.map(x => `${x.mount} is ${fmt1(x.used_pct)}% full`).join(' · ')
+      : `memory is ${fmt1(memPct)}% used`;
+  } else {
+    cls = 'ok'; glyph = '✓';
+    title = 'All systems operational';
+    const n = svcs.length;
+    sub = `${n} service${n === 1 ? '' : 's'} up · host up ${fmtDuration(d.host.uptime_sec)}`;
+  }
+
+  v.className = 'verdict ' + cls;
+  $('verdict-glyph').textContent = glyph;
+  $('verdict-title').textContent = title;
+  $('verdict-sub').textContent = sub;
+
+  const bad = down.length + sick.length;
+  document.title = bad ? `(${bad}) VPS Health` : 'VPS Health';
+}
+
+/* ── KPIs ───────────────────────────────────────────────── */
+function renderKPIs(d) {
+  const memPct = d.mem.total_mb > 0 ? 100 * d.mem.used_mb / d.mem.total_mb : 0;
+  const disks = d.disks || [];
+  const worst = disks.reduce((a, b) => (b.used_pct > (a?.used_pct ?? -1) ? b : a), null);
+  const cores = d.host.cores || 1;
+  const loadPct = 100 * d.host.load1 / cores;
+
+  $('k-cpu').textContent = fmt1(d.cpu.overall);
+  $('k-cpu-sub').textContent = `${cores} core${cores === 1 ? '' : 's'}`;
+  $('kpi-cpu').className = 'kpi ' + level(d.cpu.overall);
+
+  $('k-mem').textContent = fmt1(memPct);
+  $('k-mem-sub').textContent = `${fmtBytesMB(d.mem.used_mb)} of ${fmtBytesMB(d.mem.total_mb)}`;
+  $('kpi-mem').className = 'kpi ' + level(memPct);
+
+  if (worst) {
+    $('k-disk').textContent = fmt1(worst.used_pct);
+    $('k-disk-sub').textContent = `${fmtGB(worst.free_gb)} free on ${worst.mount}`;
+    $('kpi-disk').className = 'kpi ' + level(worst.used_pct);
+  }
+
+  $('k-load').textContent = fmt1(d.host.load1);
+  $('k-load-sub').textContent = `${fmt1(d.host.load5)} · ${fmt1(d.host.load15)} (5m · 15m)`;
+  $('kpi-load').className = 'kpi ' + level(loadPct);
+
+  $('k-up').textContent = fmtDuration(d.host.uptime_sec);
+  $('k-up-sub').textContent = d.host.kernel || '';
+}
+
+/* ── disks ──────────────────────────────────────────────── */
+function renderDisks(disks) {
+  $('disks').innerHTML = disks.map(x => `
+    <div>
+      <div class="disk-h">
+        <span class="disk-m">${esc(x.mount)}<span class="disk-d">${esc(x.device)}</span></span>
+        <span class="disk-s">${fmtGB(x.used_gb)} / ${fmtGB(x.total_gb)}</span>
+      </div>
+      <div class="meter"><i class="${level(x.used_pct)}" style="width:${x.used_pct.toFixed(1)}%"></i></div>
+      <div class="disk-f">${fmt1(x.used_pct)}% used · ${fmtGB(x.free_gb)} free</div>
+    </div>`).join('');
+}
+
+/* ── per-core strip ─────────────────────────────────────── */
+function renderCores(cores) {
+  const el = $('cores');
+  if (el.children.length !== cores.length) {
+    el.innerHTML = cores.map((_, i) =>
+      `<div class="core"><div class="core-bar"><i id="core-${i}" style="width:0%"></i></div><div class="core-l" id="core-l-${i}">${i}</div></div>`
+    ).join('');
+  }
+  cores.forEach((c, i) => {
+    const bar = $(`core-${i}`);
+    if (!bar) return;
+    bar.style.width = c.toFixed(0) + '%';
+    bar.className = level(c);
+    $(`core-l-${i}`).textContent = Math.round(c) + '%';
   });
+}
+
+/* ── stream ─────────────────────────────────────────────── */
+let lastSeen = 0;
+
+function apply(d) {
+  lastSeen = Date.now();
+
+  // CPU
+  push(cpuData, d.cpu.overall);
+  $('cpu-val').textContent = fmt1(d.cpu.overall);
+  if (d.cpu.cores) renderCores(d.cpu.cores);
+
+  // Memory
+  memTotal = d.mem.total_mb || 1;
+  push(memUsed, d.mem.used_mb);
+  push(memCached, d.mem.cached_mb);
+  push(memBuffers, d.mem.buffers_mb);
+  const memPct = 100 * d.mem.used_mb / memTotal;
+  $('mem-val').textContent = fmtBytesMB(d.mem.used_mb);
+  $('mem-of').textContent = ` of ${fmtBytesMB(d.mem.total_mb)}`;
+  const bar = $('mem-bar');
+  bar.style.width = memPct.toFixed(1) + '%';
+  bar.className = level(memPct);
+  $('l-used').textContent = fmtBytesMB(d.mem.used_mb);
+  $('l-cached').textContent = fmtBytesMB(d.mem.cached_mb);
+  $('l-buf').textContent = fmtBytesMB(d.mem.buffers_mb);
+  if (d.mem.swap_total_mb > 0) {
+    $('l-swap-wrap').hidden = false;
+    $('l-swap').textContent = `${fmtBytesMB(d.mem.swap_used_mb)} / ${fmtBytesMB(d.mem.swap_total_mb)}`;
+  }
+
+  // Network — rescale to the busiest sample in view, with a floor so an idle box
+  // does not draw noise as if it were a spike.
+  const nets = d.nets || [];
+  nets.forEach(n => {
+    if (!netRx[n.iface]) { netRx[n.iface] = series(); netTx[n.iface] = series(); }
+    push(netRx[n.iface], n.rx_mbs);
+    push(netTx[n.iface], n.tx_mbs);
+  });
+  let peak = 0;
+  Object.keys(netRx).forEach(i => {
+    for (const v of netRx[i]) if (v != null && v > peak) peak = v;
+    for (const v of netTx[i]) if (v != null && v > peak) peak = v;
+  });
+  netMax = Math.max(peak * 1.25, 0.05);
+  if (nets.length) {
+    const rx = nets.reduce((a, n) => a + n.rx_mbs, 0);
+    const tx = nets.reduce((a, n) => a + n.tx_mbs, 0);
+    $('net-val').textContent = fmtRate(rx + tx);
+    $('net-legend').innerHTML = nets.map(n =>
+      `<span><i style="background:#3fb950"></i>${esc(n.iface)} in <b>${fmtRate(n.rx_mbs)}</b></span>
+       <span><i style="background:#58a6ff"></i>${esc(n.iface)} out <b>${fmtRate(n.tx_mbs)}</b></span>`
+    ).join('');
+  }
+
+  // Host, services, verdict
+  $('hostname').textContent = d.host.hostname || '';
+  renderKPIs(d);
+  if (d.disks?.length) renderDisks(d.disks);
+  if (d.services?.length) {
+    renderApps(d.services);
+    renderInfra(d.services);
+    renderVerdict(d);
+  }
+
+  $('foot').textContent = `Updated ${new Date(d.ts * 1000).toLocaleTimeString()} · streaming once a second`;
+  redraw();
+}
+
+function setConn(live, text) {
+  const pill = $('conn');
+  pill.className = 'pill ' + (live ? 'live' : 'stale');
+  pill.querySelector('.lamp').className = 'lamp';
+  $('conn-text').textContent = text;
 }
 
 function connect() {
   const src = new EventSource('/events');
-  const dot = document.getElementById('status-dot');
-  const txt = document.getElementById('status-text');
 
-  src.onopen = () => {
-    dot.classList.remove('disconnected');
-    txt.textContent = 'live';
-  };
-
+  src.onopen = () => setConn(true, 'live');
   src.onerror = () => {
-    dot.classList.add('disconnected');
-    txt.textContent = 'reconnecting…';
+    setConn(false, 'reconnecting…');
     src.close();
     setTimeout(connect, 3000);
   };
-
   src.onmessage = (e) => {
-    const d = JSON.parse(e.data);
-    txt.textContent = new Date(d.ts * 1000).toLocaleTimeString();
-
-    // CPU
-    pushRoll(cpuOverallData, d.cpu.overall);
-    document.getElementById('cpu-val').textContent = fmt1(d.cpu.overall);
-
-    if (!coreLabelsBuilt && d.cpu.cores && d.cpu.cores.length > 0) {
-      const coresEl = document.getElementById('cpu-cores');
-      d.cpu.cores.forEach((_, i) => {
-        cpuCoreData.push([]);
-        const div = document.createElement('div');
-        div.className = 'sub-metric';
-        div.id = `core-${i}`;
-        div.innerHTML = `Core ${i} <span>—</span>%`;
-        coresEl.appendChild(div);
-        cpuChart.data.datasets.push({
-          label: `Core ${i}`,
-          data: cpuCoreData[i],
-          borderColor: PALETTE[i + 1] || '#8b949e',
-          borderWidth: 1.5,
-          pointRadius: 0,
-          tension: 0.3,
-          fill: false,
-          borderDash: [4, 2],
-        });
-      });
-      coreLabelsBuilt = true;
-    }
-
-    if (d.cpu.cores) {
-      d.cpu.cores.forEach((c, i) => {
-        if (cpuCoreData[i]) pushRoll(cpuCoreData[i], c);
-        const el = document.getElementById(`core-${i}`);
-        if (el) el.querySelector('span').textContent = fmt1(c);
-      });
-    }
-    cpuChart.update('none');
-
-    // Memory
-    pushRoll(memUsed,    d.mem.used_mb);
-    pushRoll(memCached,  d.mem.cached_mb);
-    pushRoll(memBuffers, d.mem.buffers_mb);
-    const memPct = d.mem.total_mb > 0 ? 100 * d.mem.used_mb / d.mem.total_mb : 0;
-    document.getElementById('mem-val').textContent    = fmtInt(d.mem.used_mb);
-    document.getElementById('mem-pct').textContent    = fmt1(memPct);
-    document.getElementById('mem-total').textContent  = fmtInt(d.mem.total_mb);
-    document.getElementById('mem-cached').textContent = fmtInt(d.mem.cached_mb);
-    document.getElementById('mem-buf').textContent    = fmtInt(d.mem.buffers_mb);
-    document.getElementById('mem-free').textContent   = fmtInt(d.mem.free_mb);
-    const memBar = document.getElementById('mem-bar');
-    memBar.style.width = memPct.toFixed(1) + '%';
-    memBar.className = `disk-bar ${barClass(memPct)}`;
-    if (d.mem.swap_total_mb > 0) {
-      document.getElementById('swap-wrap').style.display = '';
-      document.getElementById('swap-val').textContent = `${fmtInt(d.mem.swap_used_mb)} / ${fmtInt(d.mem.swap_total_mb)}`;
-    }
-    memChart.update('none');
-
-    // Disk capacity
-    if (d.disks && d.disks.length > 0) {
-      renderDisk(d.disks);
-    }
-
-    // Services
-    if (d.services && d.services.length > 0) {
-      renderServices(d.services);
-    }
-
-    // Network
-    if (d.nets && d.nets.length > 0) {
-      d.nets.forEach((net) => {
-        if (!netRxData[net.iface]) {
-          netRxData[net.iface] = [];
-          netTxData[net.iface] = [];
-          const ci = Object.keys(netRxData).length - 1;
-          netChart.data.datasets.push(
-            { label: `${net.iface} RX`, data: netRxData[net.iface], borderColor: PALETTE[ci*2 % PALETTE.length],     borderWidth: 2,   pointRadius: 0, tension: 0.3, fill: false },
-            { label: `${net.iface} TX`, data: netTxData[net.iface], borderColor: PALETTE[(ci*2+1) % PALETTE.length], borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false, borderDash: [4,2] }
-          );
-        }
-        pushRoll(netRxData[net.iface], net.rx_mbs);
-        pushRoll(netTxData[net.iface], net.tx_mbs);
-      });
-
-      const valsEl = document.getElementById('net-vals');
-      valsEl.innerHTML = '';
-      d.nets.forEach(net => {
-        const div = document.createElement('div');
-        div.className = 'sub-metric';
-        div.innerHTML = `${net.iface} &nbsp; RX <span>${fmt1(net.rx_mbs)}</span> &nbsp; TX <span>${fmt1(net.tx_mbs)}</span> MB/s`;
-        valsEl.appendChild(div);
-      });
-      netChart.update('none');
-    }
+    setConn(true, 'live');
+    try { apply(JSON.parse(e.data)); } catch (_) { /* skip a malformed frame */ }
   };
 }
 
+// Release versions are only for whoever can act on them; anonymous visitors get
+// a 401 here and simply see no version line.
+async function loadDeployInfo() {
+  try {
+    const r = await fetch('/api/status');
+    if (!r.ok) return;
+    const rows = await r.json();
+    deployInfo = Object.fromEntries(rows.map(x => [x.name, x]));
+  } catch (_) { /* not signed in, or the API is unhappy — the page works without it */ }
+}
+
+window.addEventListener('resize', redraw);
+loadDeployInfo();
+setInterval(loadDeployInfo, 60000);
 connect();
+
+// If the stream silently stalls (a sleeping laptop, a dropped proxy), say so
+// rather than showing a minute-old reading as if it were current.
+setInterval(() => {
+  if (lastSeen && Date.now() - lastSeen > 8000) setConn(false, 'stalled');
+}, 4000);
 </script>
 </body>
 </html>

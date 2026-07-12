@@ -17,10 +17,12 @@ import (
 var staticFS embed.FS
 
 func main() {
+	// Load first: the collector reads the deployer's service list, so an empty
+	// config here would mean a dashboard with no services on it.
+	deployer.Load()
+
 	go collector.Run()
 	go watchdog.Run()
-
-	deployer.Load()
 	go deployer.Poll()
 
 	mux := http.NewServeMux()

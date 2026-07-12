@@ -45,6 +45,7 @@ type Service struct {
 	Target       string `json:"target"`        // file path, or directory for tarball
 	AssetPattern string `json:"asset_pattern"` // regex matched against asset names
 	HealthURL    string `json:"health_url"`    // optional HTTP check after restart
+	PublicURL    string `json:"public_url"`    // where a human reaches it; shown on the dashboard
 	Enabled      bool   `json:"enabled"`
 }
 
@@ -78,6 +79,10 @@ func Load() {
 		cfg = defaultConfig()
 		saveLocked()
 		return
+	}
+	if backfillLocked() {
+		log.Print("deployer: filled in missing public URLs")
+		saveLocked()
 	}
 	log.Printf("deployer: loaded %d services", len(cfg.Services))
 }
@@ -122,27 +127,48 @@ func defaultConfig() Config {
 		Services: []Service{
 			{Name: "feed-a-crawler", Repo: "owner/feed-a-crawler", Unit: "feed-a-crawler.service",
 				Kind: KindJar, Target: "/opt/feed-a-crawler/app.jar", AssetPattern: `feed-a-crawler-.*\.jar$`,
-				HealthURL: "http://localhost:8080/", Enabled: true},
+				HealthURL: "http://localhost:8080/", PublicURL: "https://feed-a.example.test", Enabled: true},
 			{Name: "feed-b-crawler", Repo: "owner/feed-b-crawler", Unit: "feed-b-crawler.service",
 				Kind: KindJar, Target: "/opt/feed-b-crawler/app.jar", AssetPattern: `feed-b-crawler-.*\.jar$`,
-				HealthURL: "http://localhost:8100/", Enabled: true},
+				HealthURL: "http://localhost:8100/", PublicURL: "https://feed-b.example.test", Enabled: true},
 			{Name: "feed-c-crawler", Repo: "owner/feed-c-crawler", Unit: "feed-c-crawler.service",
 				Kind: KindJar, Target: "/opt/feed-c-crawler/app.jar", AssetPattern: `feed-c-crawler-.*\.jar$`,
-				HealthURL: "http://localhost:8120/", Enabled: true},
+				HealthURL: "http://localhost:8120/", PublicURL: "https://feed-c.example.test", Enabled: true},
 			{Name: "feed-d-crawler", Repo: "owner/feed-d-crawler", Unit: "feed-d-crawler.service",
 				Kind: KindJar, Target: "/opt/feed-d-crawler/app.jar", AssetPattern: `feed-d-crawler-.*\.jar$`,
-				HealthURL: "http://localhost:8130/", Enabled: true},
+				HealthURL: "http://localhost:8130/", PublicURL: "https://feed-d.example.test", Enabled: true},
 			{Name: "transport-service", Repo: "owner/transport-service", Unit: "transport-service.service",
 				Kind: KindJar, Target: "/opt/transport-service/app.jar", AssetPattern: `transport-service-.*\.jar$`,
-				HealthURL: "http://localhost:8140/", Enabled: true},
+				HealthURL: "http://localhost:8140/", PublicURL: "https://transport.example.test", Enabled: true},
 			{Name: "vps-health", Repo: "owner/vps-health", Unit: "vps-health.service",
 				Kind: KindBinary, Target: "/opt/vps-health/vps-health", AssetPattern: `^vps-health$`,
-				HealthURL: "", Enabled: true},
+				HealthURL: "", PublicURL: "https://health.example.test", Enabled: true},
 			{Name: "osmosis-index", Repo: "owner/osmosis-index", Unit: "",
 				Kind: KindTarball, Target: "/var/www/osmosis", AssetPattern: `\.tar\.gz$`,
-				HealthURL: "", Enabled: true},
+				HealthURL: "", PublicURL: "https://example.test", Enabled: true},
 		},
 	}
+}
+
+// backfill fills in fields added after a config was written. Without it, adding
+// a field would mean every existing install silently runs with it blank until
+// someone types the value in by hand.
+func backfillLocked() bool {
+	defaults := defaultConfig().Services
+	changed := false
+	for i, s := range cfg.Services {
+		if s.PublicURL != "" {
+			continue
+		}
+		for _, d := range defaults {
+			if d.Name == s.Name && d.PublicURL != "" {
+				cfg.Services[i].PublicURL = d.PublicURL
+				changed = true
+				break
+			}
+		}
+	}
+	return changed
 }
 
 func findByRepo(repo string) (Service, bool) {

@@ -4,6 +4,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/osama-salman99/vps-health/deployer"
 	"github.com/osama-salman99/vps-health/metrics"
 )
 
@@ -23,12 +24,25 @@ type MemMetric struct {
 }
 
 type Snapshot struct {
-	Timestamp int64                    `json:"ts"`
-	CPU       CPUMetric                `json:"cpu"`
-	Mem       MemMetric                `json:"mem"`
-	Disks     []metrics.DiskCapacity   `json:"disks"`
-	Nets      []metrics.NetMetric      `json:"nets"`
-	Services  []metrics.ServiceStatus  `json:"services"`
+	Timestamp int64                   `json:"ts"`
+	Host      metrics.HostInfo        `json:"host"`
+	CPU       CPUMetric               `json:"cpu"`
+	Mem       MemMetric               `json:"mem"`
+	Disks     []metrics.DiskCapacity  `json:"disks"`
+	Nets      []metrics.NetMetric     `json:"nets"`
+	Services  []metrics.ServiceStatus `json:"services"`
+}
+
+// infraServices keep the box running but are not deployed from GitHub, so the
+// deployer has never heard of them. They are still the first thing you want to
+// see when a site stops answering.
+var infraServices = []metrics.ServiceTarget{
+	{Name: "caddy", Unit: "caddy.service", Group: metrics.GroupInfra},
+	{Name: "coder", Unit: "coder.service", PublicURL: "https://coder.example.test", Group: metrics.GroupInfra},
+	{Name: "coder-favicon-proxy", Unit: "coder-favicon-proxy.service", Group: metrics.GroupInfra},
+	{Name: "timer-service", Unit: "timer-service.service", PublicURL: "https://timer.example.test", Group: metrics.GroupInfra},
+	{Name: "remote-control", Unit: "remote-control-trigger.service", PublicURL: "https://claude.example.test", Group: metrics.GroupInfra},
+	{Name: "build-watchdog", Unit: "build-watchdog.service", Group: metrics.GroupInfra},
 }
 
 var latest atomic.Value
@@ -42,9 +56,29 @@ func Latest() (Snapshot, bool) {
 	return v.(Snapshot), true
 }
 
+// serviceTargets is the deployer's list of apps plus our infrastructure. Reading
+// the apps from the deployer config means the dashboard cannot drift out of sync
+// with what actually gets deployed — add a service there and it shows up here.
+func serviceTargets() []metrics.ServiceTarget {
+	apps := deployer.Get().Services
+	targets := make([]metrics.ServiceTarget, 0, len(apps)+len(infraServices))
+	for _, s := range apps {
+		targets = append(targets, metrics.ServiceTarget{
+			Name:      s.Name,
+			Unit:      s.Unit,
+			HealthURL: s.HealthURL,
+			PublicURL: s.PublicURL,
+			Group:     metrics.GroupApp,
+		})
+	}
+	return append(targets, infraServices...)
+}
+
+// Services are polled on their own slower clock: each one costs a systemctl call
+// and an HTTP request, and none of it changes second to second.
 func runServices() {
 	update := func() {
-		latestServices.Store(metrics.ReadServiceStatuses())
+		latestServices.Store(metrics.ReadServiceStatuses(serviceTargets()))
 	}
 	update()
 	ticker := time.NewTicker(10 * time.Second)
@@ -88,6 +122,7 @@ func Run() {
 
 		snap := Snapshot{
 			Timestamp: now.Unix(),
+			Host:      metrics.ReadHost(len(cores)),
 			CPU: CPUMetric{
 				Overall: overall,
 				Cores:   cores,
