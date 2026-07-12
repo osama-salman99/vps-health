@@ -57,6 +57,7 @@
   .stat.good .n { color: var(--green); }
   .stat.bad  .n { color: var(--red); }
   .stat.off  .n { color: var(--ink-faint); }
+  .stat.warn .n { color: var(--amber); }
 
   /* ---------- section ---------- */
   h2 { font-size: 0.82rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-faint); margin: 0 0 12px; font-weight: 600; }
@@ -94,6 +95,13 @@
   .badge.down { color: var(--red);   background: var(--red-bg); }
   .badge.na   { color: var(--ink-faint); background: var(--panel-2); }
   .badge.paused { color: var(--amber); background: var(--amber-bg); }
+  .badge.stale  { color: var(--amber); background: var(--amber-bg); }
+
+  /* version freshness */
+  .ver.old { color: var(--amber); }
+  .arrow { color: var(--ink-faint); }
+  .fresh-txt { color: var(--green); }
+  .unk-txt { color: var(--ink-faint); cursor: help; border-bottom: 1px dotted var(--ink-faint); }
 
   .svc-act { display: flex; align-items: center; gap: 8px; }
 
@@ -264,6 +272,10 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const dirty = () => saved && JSON.stringify(cfg) !== JSON.stringify(saved);
 
+  // Tags and GitHub error strings land in markup and in a title="" attribute.
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
   function toast(text, ok = true) {
     const t = $('toast');
     t.textContent = text;
@@ -289,15 +301,20 @@
     return `${val} ${label}${val === 1 ? '' : 's'} ago`;
   }
 
+  // We can only call a service outdated when we know both what it runs and what
+  // the newest release is; anything else is "no opinion".
+  const isStale = (st) => !!(st.tag && st.latest && !st.up_to_date);
+
   function renderSummary() {
-    const on = status.filter(s => s.enabled);
     const up = status.filter(s => s.state === 'active' || (s.state === 'n/a' && s.tag));
     const down = status.filter(s => s.state === 'inactive' || s.state === 'unknown');
     const paused = status.filter(s => !s.enabled);
+    const stale = status.filter(isStale);
 
     $('summary').innerHTML = `
       <div class="stat good"><div class="n">${up.length}</div><div class="l">Running</div></div>
       <div class="stat ${down.length ? 'bad' : ''}"><div class="n">${down.length}</div><div class="l">Down</div></div>
+      <div class="stat ${stale.length ? 'warn' : ''}"><div class="n">${stale.length}</div><div class="l">Outdated</div></div>
       <div class="stat ${paused.length ? 'off' : ''}"><div class="n">${paused.length}</div><div class="l">Paused</div></div>
       <div class="stat"><div class="n">${status.length}</div><div class="l">Services</div></div>`;
   }
@@ -327,19 +344,36 @@
         ? `<a href="${url}" target="_blank" rel="noopener">${svc.name}</a>`
         : svc.name;
 
+      // Version: what is running, and how it compares to the newest release.
+      const stale = isStale(st);
+      const verHTML = !st.tag
+        ? '<span class="ver">no release yet</span>'
+        : stale
+          ? `<span class="ver old">${esc(st.tag)}</span><span class="arrow"> → </span><span class="ver">${esc(st.latest)}</span>`
+          : `<span class="ver">${esc(st.tag)}</span>`;
+
+      const freshness = st.up_to_date
+        ? '<span class="dot-sep">·</span><span class="fresh-txt">up to date</span>'
+        : st.latest_err
+          ? `<span class="dot-sep">·</span><span class="unk-txt" title="${esc(st.latest_err)}">latest unknown</span>`
+          : '';
+
+      const staleBadge = stale ? ' <span class="badge stale">Update available</span>' : '';
+
       card.innerHTML = `
         <div class="svc-main">
           <span class="lamp ${lamp}"></span>
           <div class="svc-id">
-            <div class="svc-name">${nameHTML} ${badge}</div>
+            <div class="svc-name">${nameHTML} ${badge}${staleBadge}</div>
             <div class="svc-sub">
-              <span class="ver">${st.tag || 'no release yet'}</span>
+              ${verHTML}
+              ${freshness}
               <span class="dot-sep">·</span>
               <span>${ago(st.deployed_at)}</span>
             </div>
           </div>
           <div class="svc-act">
-            <button data-act="redeploy">Redeploy</button>
+            <button data-act="redeploy">${stale ? 'Update' : 'Redeploy'}</button>
             <button class="link" data-act="adv">Details</button>
             <label class="sw" title="Auto-deploy">
               <input type="checkbox" ${svc.enabled ? 'checked' : ''} data-act="toggle">
@@ -378,13 +412,14 @@
       });
 
       const rb = card.querySelector('[data-act="redeploy"]');
+      const rbLabel = rb.textContent;
       rb.addEventListener('click', async () => {
         rb.disabled = true; rb.textContent = 'Deploying…';
         try {
           const r = await fetch('/api/redeploy/' + encodeURIComponent(svc.name), { method: 'POST' });
           toast(r.ok ? `Redeploying ${svc.name} — refresh in a moment` : `Could not redeploy ${svc.name}`, r.ok);
         } catch { toast('Could not reach the server', false); }
-        setTimeout(() => { rb.disabled = false; rb.textContent = 'Redeploy'; refresh(); }, 4000);
+        setTimeout(() => { rb.disabled = false; rb.textContent = rbLabel; refresh(); }, 4000);
       });
 
       list.appendChild(card);

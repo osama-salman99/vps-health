@@ -50,25 +50,34 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 		Healthy    bool   `json:"healthy"`     // HTTP check passed
 		HasHealth  bool   `json:"has_health"`  // is there a URL to check at all
 		DeployedAt string `json:"deployed_at"` // RFC3339, empty if never
+		Latest     string `json:"latest"`      // newest published release tag
+		UpToDate   bool   `json:"up_to_date"`  // running the newest release
+		LatestErr  string `json:"latest_err"`  // why we cannot tell, if we cannot
 	}
 
 	services := Get().Services
 	out := make([]row, len(services))
 
-	// Health checks are network calls; run them concurrently so the page is snappy.
+	// Health checks and release lookups are network calls; run them concurrently
+	// so the page is snappy.
 	var wg sync.WaitGroup
 	for i, s := range services {
 		wg.Add(1)
 		go func(i int, s Service) {
 			defer wg.Done()
+			tag := deployedTag(s)
+			rel := latestFor(s.Repo)
 			out[i] = row{
 				Name:       s.Name,
 				Repo:       s.Repo,
-				Tag:        deployedTag(s),
+				Tag:        tag,
 				Enabled:    s.Enabled,
 				State:      unitState(s),
 				HasHealth:  s.HealthURL != "",
 				DeployedAt: deployedAt(s),
+				Latest:     rel.Tag,
+				UpToDate:   tag != "" && rel.Tag != "" && tag == rel.Tag,
+				LatestErr:  rel.Err,
 			}
 			if s.HealthURL != "" {
 				out[i].Healthy = httpOK(s.HealthURL)

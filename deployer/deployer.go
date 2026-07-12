@@ -26,6 +26,7 @@ const (
 	ntfyURL      = "REDACTED"
 	pollInterval = 10 * time.Minute // safety net for missed webhooks
 	healthWait   = 60 * time.Second
+	latestTTL    = 5 * time.Minute // how long a fetched release tag stays good
 )
 
 // Kind describes how an artifact is installed.
@@ -199,6 +200,15 @@ func unitState(s Service) string {
 // Deploy installs the given release tag of a service. It is the single entry
 // point used by both the webhook and the poller.
 func Deploy(s Service, tag string) error {
+	// An empty tag means "whatever is newest" (a manual redeploy). Resolve it up
+	// front so the version we record is the version we actually installed.
+	if tag == "" {
+		rel := refreshLatest(s.Repo)
+		if rel.Tag == "" {
+			return fmt.Errorf("no release found for %s: %s", s.Repo, rel.Err)
+		}
+		tag = rel.Tag
+	}
 	log.Printf("deployer: %s -> %s", s.Name, tag)
 
 	asset, err := findAsset(s, tag)
@@ -230,6 +240,7 @@ func Deploy(s Service, tag string) error {
 	}
 
 	_ = os.WriteFile(deployedTagPath(s), []byte(tag), 0o644)
+	markDeployed(s.Repo, tag)
 	if backup != "" {
 		os.RemoveAll(backup)
 	}
@@ -250,6 +261,11 @@ type ghRelease struct {
 	Assets  []ghAsset `json:"assets"`
 }
 
+// Release lookups sit on the path that serves the config page, so a stalled
+// connection to GitHub must not hang it. Asset downloads keep the default
+// (unbounded) client — a jar can legitimately take a while.
+var ghClient = &http.Client{Timeout: 10 * time.Second}
+
 func fetchRelease(repo, tag string) (ghRelease, error) {
 	var rel ghRelease
 	url := fmt.Sprintf("https://api.github.com/repos/%s/releases/tags/%s", repo, tag)
@@ -266,7 +282,7 @@ func fetchRelease(repo, tag string) (ghRelease, error) {
 		req.Header.Set("Authorization", "Bearer "+t)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := ghClient.Do(req)
 	if err != nil {
 		return rel, err
 	}
@@ -276,6 +292,66 @@ func fetchRelease(repo, tag string) (ghRelease, error) {
 		return rel, fmt.Errorf("github %s: %s", resp.Status, strings.TrimSpace(string(body)))
 	}
 	return rel, json.NewDecoder(resp.Body).Decode(&rel)
+}
+
+// ---------- latest-release cache ----------
+
+// An open config page asks for the newest tag of every service every 15s. Going
+// to GitHub each time would burn the rate limit for an answer that changes a few
+// times a day, so tags are cached and refetched at most once per latestTTL.
+type latestRel struct {
+	Tag     string // newest published tag; "" if we have never got one
+	Err     string // why the last fetch failed, if it did
+	Fetched time.Time
+}
+
+var (
+	latestMu sync.Mutex
+	latest   = map[string]latestRel{} // repo -> newest release
+)
+
+// latestFor returns the newest published tag of a repo, fetching it only when
+// the cached copy has aged out.
+func latestFor(repo string) latestRel {
+	latestMu.Lock()
+	prev, ok := latest[repo]
+	latestMu.Unlock()
+
+	if ok && time.Since(prev.Fetched) < latestTTL {
+		return prev
+	}
+	return refreshLatest(repo)
+}
+
+// refreshLatest always asks GitHub. Use it where a stale answer would be wrong
+// (deploying), rather than merely out of date (drawing the page).
+func refreshLatest(repo string) latestRel {
+	rel, err := fetchRelease(repo, "")
+
+	latestMu.Lock()
+	defer latestMu.Unlock()
+
+	cur := latestRel{Tag: rel.TagName, Fetched: time.Now()}
+	if err != nil {
+		// A GitHub blip should not erase a tag we already know; report the error
+		// alongside the last good answer instead of pretending we know nothing.
+		cur.Tag = latest[repo].Tag
+		cur.Err = err.Error()
+	}
+	latest[repo] = cur
+	return cur
+}
+
+// markDeployed records a tag we just installed. It came from a real release, so
+// it is at least as new as anything cached — without this, a service would look
+// "outdated" for the rest of the TTL immediately after being updated.
+func markDeployed(repo, tag string) {
+	latestMu.Lock()
+	defer latestMu.Unlock()
+	if prev, ok := latest[repo]; ok && prev.Tag == tag {
+		return
+	}
+	latest[repo] = latestRel{Tag: tag, Fetched: time.Now()}
 }
 
 func findAsset(s Service, tag string) (ghAsset, error) {
@@ -554,19 +630,17 @@ func Poll() {
 
 func pollOnce() {
 	for _, s := range Get().Services {
-		if !s.Enabled {
+		// Look up disabled services too: they do not deploy, but the config page
+		// still shows how far behind they have drifted.
+		rel := latestFor(s.Repo)
+		if rel.Err != "" {
+			log.Printf("deployer: cannot read releases for %s: %s", s.Name, rel.Err)
+		}
+		if !s.Enabled || rel.Tag == "" || rel.Tag == deployedTag(s) {
 			continue
 		}
-		rel, err := fetchRelease(s.Repo, "")
-		if err != nil {
-			log.Printf("deployer: cannot read releases for %s: %v", s.Name, err)
-			continue
-		}
-		if rel.TagName == "" || rel.TagName == deployedTag(s) {
-			continue
-		}
-		log.Printf("deployer: %s has %s, deployed %q", s.Name, rel.TagName, deployedTag(s))
-		if err := Deploy(s, rel.TagName); err != nil {
+		log.Printf("deployer: %s has %s, deployed %q", s.Name, rel.Tag, deployedTag(s))
+		if err := Deploy(s, rel.Tag); err != nil {
 			log.Printf("deployer: %s failed: %v", s.Name, err)
 		}
 	}
