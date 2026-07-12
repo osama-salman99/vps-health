@@ -547,20 +547,29 @@ charts.push(() => {
 /* ── services ───────────────────────────────────────────── */
 let deployInfo = {};   // name -> release info, only when signed in
 
-// A unit is "down" if systemd says so, or if it is running but its own HTTP
-// endpoint refuses to answer — a hung app is not a healthy one.
-const isDown  = (s) => s.unit && (s.state === 'inactive' || s.state === 'failed' || s.state === 'unknown');
-const isSick  = (s) => !isDown(s) && s.has_health && !s.http_ok && s.state === 'active';
-const isUp    = (s) => s.active && (!s.has_health || s.http_ok);
+// Four different things can look like "not up", and conflating them is how a
+// dashboard cries wolf:
+//   off      — the unit is disabled; it is not running because you said so
+//   unknown  — systemd could not be asked; we do not know anything
+//   down     — systemd says it is stopped or failed. This is the real alarm.
+//   sick     — running, but its own HTTP endpoint will not answer.
+const isOff     = (s) => !!s.unit && !s.enabled && s.state !== 'active';
+const isUnknown = (s) => !!s.unit && s.state === 'unknown';
+const isDown    = (s) => !!s.unit && !isOff(s) && (s.state === 'inactive' || s.state === 'failed');
+const isSick    = (s) => s.state === 'active' && s.has_health && !s.http_ok;
+const isUp      = (s) => s.active && (!s.has_health || s.http_ok);
+const needsHelp = (s) => isDown(s) || isSick(s);
 
 function svcLamp(s) {
   if (isDown(s)) return 'down';
-  if (isSick(s) || s.state === 'activating') return 'warn';
+  if (isSick(s) || isUnknown(s) || s.state === 'activating') return 'warn';
   if (isUp(s)) return 'up';
   return 'na';
 }
 function svcBadge(s) {
   if (isDown(s)) return '<span class="badge down">Down</span>';
+  if (isOff(s)) return '<span class="badge na">Off</span>';
+  if (isUnknown(s)) return '<span class="badge warn">Unknown</span>';
   if (s.state === 'activating') return '<span class="badge warn">Starting</span>';
   if (isSick(s)) return '<span class="badge warn">Not answering</span>';
   if (isUp(s)) return '<span class="badge up">Up</span>';
@@ -573,7 +582,7 @@ function renderApps(services) {
   if (!apps.length) { el.innerHTML = '<div class="empty">No services configured.</div>'; return; }
 
   // Anything broken sorts to the top: you should never have to hunt for it.
-  const rank = (s) => isDown(s) ? 0 : isSick(s) ? 1 : 2;
+  const rank = (s) => isDown(s) ? 0 : isSick(s) ? 1 : isUnknown(s) ? 2 : 3;
   apps.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 
   el.innerHTML = apps.map(s => {
@@ -585,6 +594,7 @@ function renderApps(services) {
     if (s.mem_mb)     meta.push(`<b>${fmtBytesMB(s.mem_mb)}</b>`);
     if (s.restarts)   meta.push(`<b>${s.restarts}</b> restarts`);
     if (!s.unit)      meta.push('static site');
+    if (isOff(s))     meta.push('auto-start <b>disabled</b>');
     if (s.has_health) meta.push(s.http_ok ? 'health <b>ok</b>' : 'health <b>failing</b>');
 
     const ver = d.tag
@@ -606,7 +616,7 @@ function renderApps(services) {
       </${tag}>`;
   }).join('');
 
-  const down = apps.filter(s => isDown(s) || isSick(s)).length;
+  const down = apps.filter(needsHelp).length;
   $('apps-note').textContent = down
     ? `${down} ${down === 1 ? 'needs' : 'need'} attention`
     : `${apps.length} healthy`;
@@ -617,10 +627,15 @@ function renderInfra(services) {
   $('infra').innerHTML = infra.map(s => {
     const tag = s.url ? 'a' : 'div';
     const attrs = s.url ? ` href="${esc(s.url)}" target="_blank" rel="noopener"` : '';
+    const note = s.uptime_sec ? fmtDuration(s.uptime_sec)
+      : isDown(s) ? 'down'
+      : isOff(s) ? 'off'
+      : isUnknown(s) ? 'unknown'
+      : '—';
     return `<${tag} class="irow"${attrs}>
         <span class="lamp ${svcLamp(s)}"></span>
         <span class="nm">${esc(s.name)}</span>
-        <span class="up">${s.uptime_sec ? fmtDuration(s.uptime_sec) : (isDown(s) ? 'down' : '—')}</span>
+        <span class="up">${note}</span>
       </${tag}>`;
   }).join('');
 }
@@ -628,16 +643,16 @@ function renderInfra(services) {
 /* ── verdict ────────────────────────────────────────────── */
 function renderVerdict(d) {
   const svcs = d.services || [];
-  const down = svcs.filter(isDown);
-  const sick = svcs.filter(isSick);
+  const broken = svcs.filter(needsHelp);
+  const unknown = svcs.filter(isUnknown);
+  const off = svcs.filter(isOff);
   const memPct = d.mem.total_mb > 0 ? 100 * d.mem.used_mb / d.mem.total_mb : 0;
   const fullDisk = (d.disks || []).filter(x => x.used_pct >= 90);
 
   const v = $('verdict');
   let cls, glyph, title, sub;
 
-  if (down.length || sick.length) {
-    const broken = [...down, ...sick];
+  if (broken.length) {
     cls = 'bad'; glyph = '!';
     title = `${broken.length} service${broken.length > 1 ? 's' : ''} need${broken.length > 1 ? '' : 's'} attention`;
     // Naming every one of them turns a headline into a paragraph; name a few and
@@ -645,6 +660,10 @@ function renderVerdict(d) {
     const named = broken.slice(0, 3).map(s => `${s.name} — ${isDown(s) ? (s.state || 'down') : 'not answering'}`);
     if (broken.length > named.length) named.push(`and ${broken.length - named.length} more`);
     sub = named.join(' · ');
+  } else if (unknown.length) {
+    cls = 'warn'; glyph = '?';
+    title = `Cannot read ${unknown.length} service${unknown.length > 1 ? 's' : ''}`;
+    sub = `systemd did not answer for ${unknown.map(s => s.name).join(', ')}`;
   } else if (fullDisk.length || memPct >= 95) {
     cls = 'warn'; glyph = '!';
     title = 'Running low on room';
@@ -654,8 +673,10 @@ function renderVerdict(d) {
   } else {
     cls = 'ok'; glyph = '✓';
     title = 'All systems operational';
-    const n = svcs.length;
-    sub = `${n} service${n === 1 ? '' : 's'} up · host up ${fmtDuration(d.host.uptime_sec)}`;
+    const up = svcs.length - off.length;
+    sub = `${up} service${up === 1 ? '' : 's'} up`
+      + (off.length ? ` · ${off.length} switched off` : '')
+      + ` · host up ${fmtDuration(d.host.uptime_sec)}`;
   }
 
   v.className = 'verdict ' + cls;
@@ -663,8 +684,7 @@ function renderVerdict(d) {
   $('verdict-title').textContent = title;
   $('verdict-sub').textContent = sub;
 
-  const bad = down.length + sick.length;
-  document.title = bad ? `(${bad}) VPS Health` : 'VPS Health';
+  document.title = broken.length ? `(${broken.length}) VPS Health` : 'VPS Health';
 }
 
 /* ── KPIs ───────────────────────────────────────────────── */

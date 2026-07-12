@@ -2,6 +2,7 @@ package metrics
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"os/exec"
 	"strconv"
@@ -37,34 +38,57 @@ type ServiceStatus struct {
 	State     string  `json:"state"` // active / inactive / failed / activating / unknown / n/a
 	Sub       string  `json:"sub"`   // running / exited / dead / …
 	Active    bool    `json:"active"`
-	UptimeSec float64 `json:"uptime_sec"` // 0 when unknown
-	MemMB     float64 `json:"mem_mb"`     // 0 when unknown
+	Enabled   bool    `json:"enabled"` // systemd starts it at boot; false = switched off on purpose
+	UptimeSec float64 `json:"uptime_sec"`
+	MemMB     float64 `json:"mem_mb"`
 	Restarts  int     `json:"restarts"`
 	HasHealth bool    `json:"has_health"`
 	HTTPOk    bool    `json:"http_ok"`
 	PublicURL string  `json:"url"`
 }
 
-// ReadServiceStatuses probes every target. systemctl and HTTP are both slow
-// enough that a dozen services done in series would blow past the refresh
-// interval, so they run concurrently.
+// Down is a definitive outage: systemd was asked, and it says the unit is not
+// running. "unknown" (we could not ask) and "activating" (it is on its way) are
+// deliberately not outages — acting on those restarts healthy services.
+func (s ServiceStatus) Down() bool {
+	return s.Unit != "" && (s.State == "inactive" || s.State == "failed")
+}
+
+// ReadServiceStatuses probes every target.
+//
+// The unit properties come from a single systemctl call rather than one per
+// service: this process runs under a 128 MB cgroup, and forking a dozen
+// systemctl children at once got some of them killed — which read back as
+// "unknown", which looked exactly like an outage. HTTP checks stay concurrent;
+// they are goroutines, not processes.
 func ReadServiceStatuses(targets []ServiceTarget) []ServiceStatus {
-	out := make([]ServiceStatus, len(targets))
+	units := make([]string, 0, len(targets))
+	for _, t := range targets {
+		if t.Unit != "" {
+			units = append(units, t.Unit)
+		}
+	}
+	props := showUnits(units)
 	bootUptime := uptimeSeconds()
 
+	out := make([]ServiceStatus, len(targets))
 	var wg sync.WaitGroup
 	for i, t := range targets {
+		out[i] = describe(t, props[t.Unit], bootUptime)
+		if t.HealthURL == "" {
+			continue
+		}
 		wg.Add(1)
-		go func(i int, t ServiceTarget) {
+		go func(i int, url string) {
 			defer wg.Done()
-			out[i] = probe(t, bootUptime)
-		}(i, t)
+			out[i].HTTPOk = checkHTTP(url)
+		}(i, t.HealthURL)
 	}
 	wg.Wait()
 	return out
 }
 
-func probe(t ServiceTarget, bootUptime float64) ServiceStatus {
+func describe(t ServiceTarget, props map[string]string, bootUptime float64) ServiceStatus {
 	s := ServiceStatus{
 		Name:      t.Name,
 		Unit:      t.Unit,
@@ -76,62 +100,90 @@ func probe(t ServiceTarget, bootUptime float64) ServiceStatus {
 	if s.Group == "" {
 		s.Group = GroupApp
 	}
-
-	if t.Unit != "" {
-		props := showUnit(t.Unit)
-		s.State = props["ActiveState"]
-		s.Sub = props["SubState"]
-		if s.State == "" {
-			s.State = "unknown"
-		}
-		s.Active = s.State == "active"
-		s.Restarts, _ = strconv.Atoi(props["NRestarts"])
-
-		// MemoryCurrent is "[not set]" for units without a cgroup accounting
-		// controller, and a huge sentinel on older systemd; both parse to junk.
-		if mem, err := strconv.ParseUint(props["MemoryCurrent"], 10, 64); err == nil && mem < 1<<62 {
-			s.MemMB = float64(mem) / 1024 / 1024
-		}
-
-		// systemd reports when the unit went active as microseconds on the same
-		// monotonic clock as /proc/uptime, so the difference is its uptime — no
-		// timezone parsing, no clock skew.
-		if us, err := strconv.ParseUint(props["ActiveEnterTimestampMonotonic"], 10, 64); err == nil && us > 0 && s.Active {
-			if up := bootUptime - float64(us)/1e6; up > 0 {
-				s.UptimeSec = up
-			}
-		}
+	if t.Unit == "" {
+		return s
 	}
 
-	if t.HealthURL != "" {
-		s.HTTPOk = checkHTTP(t.HealthURL)
+	s.State = props["ActiveState"]
+	s.Sub = props["SubState"]
+	if s.State == "" {
+		s.State = "unknown"
+	}
+	s.Active = s.State == "active"
+	s.Enabled = unitShouldRun(props["UnitFileState"])
+	s.Restarts, _ = strconv.Atoi(props["NRestarts"])
+
+	// MemoryCurrent is "[not set]" for units without memory accounting, and a
+	// huge sentinel on older systemd; both parse to junk.
+	if mem, err := strconv.ParseUint(props["MemoryCurrent"], 10, 64); err == nil && mem < 1<<62 {
+		s.MemMB = float64(mem) / 1024 / 1024
+	}
+
+	// systemd reports when the unit went active as microseconds on the same
+	// monotonic clock as /proc/uptime, so the difference is its uptime — no
+	// timezone parsing, no clock skew.
+	if us, err := strconv.ParseUint(props["ActiveEnterTimestampMonotonic"], 10, 64); err == nil && us > 0 && s.Active {
+		if up := bootUptime - float64(us)/1e6; up > 0 {
+			s.UptimeSec = up
+		}
 	}
 	return s
 }
 
-func showUnit(unit string) map[string]string {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+// unitShouldRun reports whether systemd would start this unit at boot. A unit
+// that is disabled or masked is off because someone meant it to be off, and
+// nothing here should drag it back up.
+func unitShouldRun(fileState string) bool {
+	switch fileState {
+	case "enabled", "enabled-runtime", "static", "indirect", "generated", "alias":
+		return true
+	default: // disabled, masked, masked-runtime, bad, or unreadable
+		return false
+	}
+}
+
+// showUnits asks systemd about every unit in one call. Output is one block of
+// key=value lines per unit, in the order requested, separated by a blank line.
+func showUnits(units []string) map[string]map[string]string {
+	result := make(map[string]map[string]string, len(units))
+	if len(units) == 0 {
+		return result
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 
-	out, err := exec.CommandContext(ctx, "systemctl", "show", unit,
+	args := append([]string{"show"}, units...)
+	args = append(args,
+		"-p", "Id", // keyed on, so a block can never be attributed to the wrong unit
 		"-p", "ActiveState",
 		"-p", "SubState",
+		"-p", "UnitFileState",
 		"-p", "ActiveEnterTimestampMonotonic",
 		"-p", "MemoryCurrent",
 		"-p", "NRestarts",
-	).Output()
+	)
+
+	out, err := exec.CommandContext(ctx, "systemctl", args...).Output()
 	if err != nil {
-		return nil
+		// Every service will read as "unknown" — say why once, rather than
+		// leaving a dashboard full of question marks with no explanation.
+		log.Printf("metrics: systemctl show failed: %v", err)
+		return result
 	}
 
-	props := make(map[string]string, 5)
-	for _, line := range strings.Split(string(out), "\n") {
-		k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
-		if ok {
-			props[k] = v
+	for _, block := range strings.Split(strings.TrimSpace(string(out)), "\n\n") {
+		props := make(map[string]string, 7)
+		for _, line := range strings.Split(block, "\n") {
+			if k, v, ok := strings.Cut(strings.TrimSpace(line), "="); ok {
+				props[k] = v
+			}
+		}
+		if id := props["Id"]; id != "" {
+			result[id] = props
 		}
 	}
-	return props
+	return result
 }
 
 func checkHTTP(url string) bool {

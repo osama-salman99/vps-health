@@ -21,6 +21,11 @@ func main() {
 	// config here would mean a dashboard with no services on it.
 	deployer.Load()
 
+	// The build-failure watchdog is a systemd unit, so the config toggle only
+	// means anything if something reconciles it — at boot, and on every save.
+	deployer.OnSave = func(c deployer.Config) { watchdog.SetBuildWatchdog(c.WatchdogEnabled) }
+	go watchdog.SetBuildWatchdog(deployer.Get().WatchdogEnabled)
+
 	go collector.Run()
 	go watchdog.Run()
 	go deployer.Poll()

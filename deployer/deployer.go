@@ -62,6 +62,11 @@ var (
 	cfg Config
 )
 
+// OnSave runs after the config changes, so whatever the config controls can be
+// brought in line with it. main wires this up; the deployer itself must not
+// import the packages it would otherwise need to call.
+var OnSave func(Config)
+
 // Load reads config from disk, seeding defaults on first run.
 func Load() {
 	mu.Lock()
@@ -98,13 +103,19 @@ func Get() Config {
 // previous config stays in effect, so what is running always matches what is saved.
 func Put(c Config) error {
 	mu.Lock()
-	defer mu.Unlock()
-
 	prev := cfg
 	cfg = c
 	if err := saveLocked(); err != nil {
 		cfg = prev
+		mu.Unlock()
 		return err
+	}
+	mu.Unlock()
+
+	// Outside the lock: the hook shells out to systemctl, and holding the config
+	// lock while doing that would stall every page that reads it.
+	if OnSave != nil {
+		OnSave(c)
 	}
 	return nil
 }

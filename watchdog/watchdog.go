@@ -44,13 +44,24 @@ func Run() {
 }
 
 func check(svc metrics.ServiceStatus, states map[string]*serviceState) {
+	// Three things that look like an outage but are not, and restarting or
+	// paging for any of them is worse than doing nothing:
+	//   - a static site has no unit to restart
+	//   - "unknown" means we could not ask systemd, not that the unit is gone
+	//   - a disabled unit is off because someone switched it off
+	if svc.Unit == "" || svc.State == "unknown" || !svc.Enabled {
+		delete(states, svc.Name)
+		return
+	}
+
 	st, ok := states[svc.Name]
 	if !ok {
 		st = &serviceState{}
 		states[svc.Name] = st
 	}
 
-	if svc.Active {
+	// "activating" is on its way up; only a definitive stop counts as down.
+	if !svc.Down() {
 		if st.notifiedDown {
 			log.Printf("watchdog: %s recovered, sending notification", svc.Name)
 			notify("Service Recovered", fmt.Sprintf("%s is back up", svc.Name), "white_check_mark", "default")
