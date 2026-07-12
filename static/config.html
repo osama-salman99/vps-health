@@ -18,6 +18,7 @@
     --ink-soft: #9aa5b1;
     --ink-faint: #6e7681;
     --blue: #58a6ff;
+    --blue-bg: rgba(88,166,255,.13);
     --green: #3fb950;
     --green-bg: rgba(63,185,80,.13);
     --amber: #d29922;
@@ -78,6 +79,9 @@
   .lamp.up   { background: var(--green); box-shadow: 0 0 7px rgba(63,185,80,.65); }
   .lamp.down { background: var(--red);   box-shadow: 0 0 7px rgba(248,81,73,.6); }
   .lamp.na   { background: var(--ink-faint); }
+  .lamp.busy { background: var(--blue); box-shadow: 0 0 7px rgba(88,166,255,.6); animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .lamp.busy { animation: none; } }
 
   .svc-id { min-width: 0; }
   .svc-name { font-weight: 650; font-size: 1rem; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
@@ -96,9 +100,11 @@
   .badge.na   { color: var(--ink-faint); background: var(--panel-2); }
   .badge.paused { color: var(--amber); background: var(--amber-bg); }
   .badge.stale  { color: var(--amber); background: var(--amber-bg); }
+  .badge.busy   { color: var(--blue);  background: var(--blue-bg); }
 
   /* version freshness */
   .ver.old { color: var(--amber); }
+  .ver.new { color: var(--blue); }
   .arrow { color: var(--ink-faint); }
   .fresh-txt { color: var(--green); }
   .unk-txt { color: var(--ink-faint); cursor: help; border-bottom: 1px dotted var(--ink-faint); }
@@ -307,7 +313,9 @@
 
   function renderSummary() {
     const up = status.filter(s => s.state === 'active' || (s.state === 'n/a' && s.tag));
-    const down = status.filter(s => s.state === 'inactive' || s.state === 'unknown');
+    // A service being installed is stopped for a moment by design; counting it as
+    // Down turns every deploy into a red number on your own dashboard.
+    const down = status.filter(s => !s.deploying && (s.state === 'inactive' || s.state === 'unknown'));
     const paused = status.filter(s => !s.enabled);
     const stale = status.filter(isStale);
 
@@ -326,14 +334,19 @@
     cfg.services.forEach((svc, i) => {
       const st = status.find(s => s.name === svc.name) || {};
       const isStatic = !svc.unit;
+      const busy = !!st.deploying;
       const up = st.state === 'active' || (isStatic && st.tag);
-      const down = st.state === 'inactive' || st.state === 'unknown';
+      const down = !busy && (st.state === 'inactive' || st.state === 'unknown');
 
       const card = document.createElement('div');
       card.className = 'svc' + (svc.enabled ? '' : ' off');
 
-      const lamp = !svc.enabled ? 'na' : up ? 'up' : down ? 'down' : 'na';
-      const badge = !svc.enabled
+      // Deploying wins over everything: it explains the state, and it is the state
+      // the other labels would otherwise be guessing wrong about.
+      const lamp = busy ? 'busy' : !svc.enabled ? 'na' : up ? 'up' : down ? 'down' : 'na';
+      const badge = busy
+        ? '<span class="badge busy">Deploying</span>'
+        : !svc.enabled
         ? '<span class="badge paused">Paused</span>'
         : up ? '<span class="badge up">Running</span>'
         : down ? '<span class="badge down">Down</span>'
@@ -344,9 +357,12 @@
         ? `<a href="${url}" target="_blank" rel="noopener">${svc.name}</a>`
         : svc.name;
 
-      // Version: what is running, and how it compares to the newest release.
+      // Version: what is running, and how it compares to the newest release —
+      // except mid-deploy, when what matters is the one coming in.
       const stale = isStale(st);
-      const verHTML = !st.tag
+      const verHTML = busy && st.deploy_tag
+        ? `<span class="ver">${st.tag ? esc(st.tag) : 'nothing'}</span><span class="arrow"> → </span><span class="ver new">${esc(st.deploy_tag)}</span>`
+        : !st.tag
         ? '<span class="ver">no release yet</span>'
         : stale
           ? `<span class="ver old">${esc(st.tag)}</span><span class="arrow"> → </span><span class="ver">${esc(st.latest)}</span>`
@@ -373,7 +389,7 @@
             </div>
           </div>
           <div class="svc-act">
-            <button data-act="redeploy">${stale ? 'Update' : 'Redeploy'}</button>
+            <button data-act="redeploy" ${busy ? 'disabled' : ''}>${busy ? 'Deploying…' : stale ? 'Update' : 'Redeploy'}</button>
             <button class="link" data-act="adv">Details</button>
             <label class="sw" title="Auto-deploy">
               <input type="checkbox" ${svc.enabled ? 'checked' : ''} data-act="toggle">

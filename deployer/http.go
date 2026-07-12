@@ -53,6 +53,8 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 		Latest     string `json:"latest"`      // newest published release tag
 		UpToDate   bool   `json:"up_to_date"`  // running the newest release
 		LatestErr  string `json:"latest_err"`  // why we cannot tell, if we cannot
+		Deploying  bool   `json:"deploying"`   // being installed right now
+		DeployTag  string `json:"deploy_tag"`  // the version going in
 	}
 
 	services := Get().Services
@@ -81,6 +83,13 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 			}
 			if s.HealthURL != "" {
 				out[i].Healthy = httpOK(s.HealthURL)
+			}
+			// Last, so it also covers a deploy that started while we were probing:
+			// the state and health above would then be readings of a unit being
+			// restarted underneath us, not of a service that is actually broken.
+			if d, ok := Deploying(s.Name); ok {
+				out[i].Deploying = true
+				out[i].DeployTag = d.Tag
 			}
 		}(i, s)
 	}

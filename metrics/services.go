@@ -45,13 +45,21 @@ type ServiceStatus struct {
 	HasHealth bool    `json:"has_health"`
 	HTTPOk    bool    `json:"http_ok"`
 	PublicURL string  `json:"url"`
+
+	// A deploy is being installed right now. Stamped by the collector, which is
+	// the only place that can see both systemd and the deployer; this package
+	// probes the box and must not know that deploying is a thing.
+	Deploying bool   `json:"deploying"`
+	DeployTag string `json:"deploy_tag,omitempty"` // the version going in
 }
 
 // Down is a definitive outage: systemd was asked, and it says the unit is not
-// running. "unknown" (we could not ask) and "activating" (it is on its way) are
-// deliberately not outages — acting on those restarts healthy services.
+// running, and nothing is expected to be putting it back. "unknown" (we could
+// not ask), "activating" (it is on its way) and a unit in the middle of a deploy
+// (someone is already restarting it) are deliberately not outages — acting on
+// any of them means restarting a service that was never broken.
 func (s ServiceStatus) Down() bool {
-	return s.Unit != "" && (s.State == "inactive" || s.State == "failed")
+	return s.Unit != "" && !s.Deploying && (s.State == "inactive" || s.State == "failed")
 }
 
 // ReadServiceStatuses probes every target.

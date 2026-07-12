@@ -74,11 +74,35 @@ func serviceTargets() []metrics.ServiceTarget {
 	return append(targets, infraServices...)
 }
 
+// markDeploying flags the services the deployer is installing, so the restart in
+// the middle of a deploy is not read as an outage by the dashboard or acted on by
+// the watchdog.
+//
+// A probe is not instant — it shells out to systemd and waits on HTTP — so a
+// deploy that was running at either end of it could have restarted the unit while
+// it was being read. Both ends count; requiring the deploy to still be running
+// when the probe returns would let a short one land a red card anyway.
+func markDeploying(statuses []metrics.ServiceStatus, atStart map[string]deployer.InFlight) {
+	for i := range statuses {
+		d, ok := deployer.Deploying(statuses[i].Name)
+		if !ok {
+			d, ok = atStart[statuses[i].Name]
+		}
+		if ok {
+			statuses[i].Deploying = true
+			statuses[i].DeployTag = d.Tag
+		}
+	}
+}
+
 // Services are polled on their own slower clock: each one costs a systemctl call
 // and an HTTP request, and none of it changes second to second.
 func runServices() {
 	update := func() {
-		latestServices.Store(metrics.ReadServiceStatuses(serviceTargets()))
+		atStart := deployer.DeployingAll()
+		statuses := metrics.ReadServiceStatuses(serviceTargets())
+		markDeploying(statuses, atStart)
+		latestServices.Store(statuses)
 	}
 	update()
 	ticker := time.NewTicker(10 * time.Second)

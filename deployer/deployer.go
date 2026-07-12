@@ -248,6 +248,11 @@ func Deploy(s Service, tag string) error {
 	}
 	log.Printf("deployer: %s -> %s", s.Name, tag)
 
+	// Published for the whole deploy, rollback included: the restart it does on
+	// the way out looks just as much like an outage as the one on the way in.
+	beginDeploy(s.Name, tag)
+	defer endDeploy(s.Name)
+
 	asset, err := findAsset(s, tag)
 	if err != nil {
 		return fmt.Errorf("locate asset: %w", err)

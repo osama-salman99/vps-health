@@ -54,6 +54,14 @@ func check(svc metrics.ServiceStatus, states map[string]*serviceState) {
 		return
 	}
 
+	// A deploy is already restarting this unit on purpose. Stand back entirely —
+	// and without touching the state, because a deploy is not a recovery: if the
+	// service was down before it started, it is still down, and clearing the
+	// timers here would page "recovered" for a service nobody has fixed yet.
+	if svc.Deploying {
+		return
+	}
+
 	st, ok := states[svc.Name]
 	if !ok {
 		st = &serviceState{}
