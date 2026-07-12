@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"sync"
 )
 
 // HandleConfig serves GET (read) and PUT (replace) of the deployer config.
@@ -37,18 +38,45 @@ func HandleConfig(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// HandleStatus reports what is currently deployed for each service.
+// HandleStatus reports, for each service, everything the config page shows:
+// what is deployed, whether it is actually up, and when it last changed.
 func HandleStatus(w http.ResponseWriter, r *http.Request) {
 	type row struct {
-		Name    string `json:"name"`
-		Repo    string `json:"repo"`
-		Tag     string `json:"tag"`
-		Enabled bool   `json:"enabled"`
+		Name       string `json:"name"`
+		Repo       string `json:"repo"`
+		Tag        string `json:"tag"`
+		Enabled    bool   `json:"enabled"`
+		State      string `json:"state"`       // active / inactive / n/a
+		Healthy    bool   `json:"healthy"`     // HTTP check passed
+		HasHealth  bool   `json:"has_health"`  // is there a URL to check at all
+		DeployedAt string `json:"deployed_at"` // RFC3339, empty if never
 	}
-	out := []row{}
-	for _, s := range Get().Services {
-		out = append(out, row{Name: s.Name, Repo: s.Repo, Tag: deployedTag(s), Enabled: s.Enabled})
+
+	services := Get().Services
+	out := make([]row, len(services))
+
+	// Health checks are network calls; run them concurrently so the page is snappy.
+	var wg sync.WaitGroup
+	for i, s := range services {
+		wg.Add(1)
+		go func(i int, s Service) {
+			defer wg.Done()
+			out[i] = row{
+				Name:       s.Name,
+				Repo:       s.Repo,
+				Tag:        deployedTag(s),
+				Enabled:    s.Enabled,
+				State:      unitState(s),
+				HasHealth:  s.HealthURL != "",
+				DeployedAt: deployedAt(s),
+			}
+			if s.HealthURL != "" {
+				out[i].Healthy = httpOK(s.HealthURL)
+			}
+		}(i, s)
 	}
+	wg.Wait()
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(out)
 }

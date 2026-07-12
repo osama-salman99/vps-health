@@ -3,224 +3,481 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deploy Config — VPS Health</title>
+<title>Deployments — VPS Health</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c2129;
+    --line: #30363d;
+    --line-soft: #21262d;
+    --ink: #e6edf3;
+    --ink-soft: #9aa5b1;
+    --ink-faint: #6e7681;
+    --blue: #58a6ff;
+    --green: #3fb950;
+    --green-bg: rgba(63,185,80,.13);
+    --amber: #d29922;
+    --amber-bg: rgba(210,153,34,.14);
+    --red: #f85149;
+    --red-bg: rgba(248,81,73,.13);
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
   * { box-sizing: border-box; }
   body {
-    margin: 0;
-    background: #0d1117;
-    color: #e6edf3;
+    margin: 0; background: var(--bg); color: var(--ink);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-    line-height: 1.5;
+    font-size: 15px; line-height: 1.55;
   }
-  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 64px; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 26px; }
-  h1 { font-size: 1.6rem; margin: 0; }
-  h1 span { color: #8b949e; font-weight: 400; font-size: 1rem; }
-  a.back { color: #58a6ff; text-decoration: none; font-size: 0.9rem; }
-  a.back:hover { text-decoration: underline; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 26px 18px 80px; }
+  .mono { font-family: var(--mono); }
 
-  .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px; margin-bottom: 18px; }
-  .card-title { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: #8b949e; font-weight: 600; margin: 0 0 16px; }
+  /* ---------- header ---------- */
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+  h1 { font-size: 1.55rem; margin: 0 0 3px; }
+  .tagline { color: var(--ink-faint); font-size: 0.9rem; margin: 0; }
+  .hlinks { display: flex; gap: 14px; font-size: 0.88rem; }
+  .hlinks a { color: var(--blue); text-decoration: none; }
+  .hlinks a:hover { text-decoration: underline; }
 
-  label { display: block; font-size: 0.82rem; color: #8b949e; margin-bottom: 5px; }
-  input[type=text], input[type=password] {
-    width: 100%; background: #0d1117; border: 1px solid #30363d; color: #e6edf3;
-    border-radius: 6px; padding: 8px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem;
+  /* ---------- summary strip ---------- */
+  .summary {
+    display: flex; gap: 10px; flex-wrap: wrap;
+    margin: 22px 0 26px;
   }
-  input:focus { outline: 2px solid #58a6ff; outline-offset: -1px; border-color: #58a6ff; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
-  .field { min-width: 0; }
-  .hint { font-size: 0.75rem; color: #6e7681; margin-top: 5px; }
-
-  .toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.88rem; color: #e6edf3; }
-  .toggle input { width: 16px; height: 16px; accent-color: #3fb950; }
-
-  .table-scroll { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; min-width: 900px; }
-  th {
-    text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em;
-    color: #8b949e; font-weight: 600; padding: 8px; border-bottom: 1px solid #30363d;
+  .stat {
+    flex: 1 1 130px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 13px 15px;
   }
-  td { padding: 7px 8px; border-bottom: 1px solid #21262d; vertical-align: middle; }
-  td input[type=text] { padding: 6px 8px; font-size: 0.8rem; }
-  .svc-name { font-family: ui-monospace, monospace; font-weight: 600; white-space: nowrap; }
-  .tag { font-family: ui-monospace, monospace; font-size: 0.78rem; color: #3fb950; white-space: nowrap; }
-  .tag.none { color: #6e7681; }
+  .stat .n { font-size: 1.5rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .stat .l { font-size: 0.78rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
+  .stat.good .n { color: var(--green); }
+  .stat.bad  .n { color: var(--red); }
+  .stat.off  .n { color: var(--ink-faint); }
+
+  /* ---------- section ---------- */
+  h2 { font-size: 0.82rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-faint); margin: 0 0 12px; font-weight: 600; }
+
+  /* ---------- service card ---------- */
+  .svc {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; margin-bottom: 10px; overflow: hidden;
+  }
+  .svc.off { opacity: .62; }
+  .svc-main {
+    display: grid;
+    grid-template-columns: 10px 1fr auto;
+    gap: 14px; align-items: center;
+    padding: 15px 17px;
+  }
+  .lamp { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-faint); }
+  .lamp.up   { background: var(--green); box-shadow: 0 0 7px rgba(63,185,80,.65); }
+  .lamp.down { background: var(--red);   box-shadow: 0 0 7px rgba(248,81,73,.6); }
+  .lamp.na   { background: var(--ink-faint); }
+
+  .svc-id { min-width: 0; }
+  .svc-name { font-weight: 650; font-size: 1rem; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .svc-name a { color: inherit; text-decoration: none; }
+  .svc-name a:hover { color: var(--blue); }
+  .svc-sub { font-size: 0.83rem; color: var(--ink-faint); margin-top: 3px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .ver { font-family: var(--mono); color: var(--ink-soft); }
+  .dot-sep { color: var(--line); }
+
+  .badge {
+    font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
+  }
+  .badge.up   { color: var(--green); background: var(--green-bg); }
+  .badge.down { color: var(--red);   background: var(--red-bg); }
+  .badge.na   { color: var(--ink-faint); background: var(--panel-2); }
+  .badge.paused { color: var(--amber); background: var(--amber-bg); }
+
+  .svc-act { display: flex; align-items: center; gap: 8px; }
+
+  /* toggle */
+  .sw { position: relative; width: 38px; height: 21px; flex: none; }
+  .sw input { opacity: 0; width: 0; height: 0; }
+  .sw span {
+    position: absolute; inset: 0; background: #30363d; border-radius: 999px;
+    cursor: pointer; transition: background .15s;
+  }
+  .sw span::before {
+    content: ""; position: absolute; width: 15px; height: 15px; left: 3px; top: 3px;
+    background: #8b949e; border-radius: 50%; transition: transform .15s, background .15s;
+  }
+  .sw input:checked + span { background: rgba(63,185,80,.35); }
+  .sw input:checked + span::before { transform: translateX(17px); background: var(--green); }
+  .sw input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
 
   button {
-    background: #238636; border: 1px solid #2ea043; color: #fff; border-radius: 6px;
-    padding: 9px 18px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--ink);
+    border-radius: 6px; padding: 6px 12px; font-size: 0.83rem; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
   }
-  button:hover { background: #2ea043; }
-  button:disabled { opacity: 0.6; cursor: default; }
-  button.ghost { background: transparent; border-color: #30363d; color: #c9d1d9; padding: 5px 11px; font-size: 0.78rem; font-weight: 500; }
-  button.ghost:hover { background: #21262d; border-color: #8b949e; }
+  button:hover:not(:disabled) { background: #262c36; border-color: #8b949e; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: #238636; border-color: #2ea043; color: #fff; }
+  button.primary:hover:not(:disabled) { background: #2ea043; }
+  button.link {
+    background: none; border: none; color: var(--ink-faint); padding: 4px 6px;
+    font-size: 0.8rem; font-weight: 500;
+  }
+  button.link:hover { color: var(--blue); background: none; }
 
-  .actions { display: flex; align-items: center; gap: 14px; }
+  /* advanced drawer */
+  .adv { border-top: 1px solid var(--line-soft); padding: 14px 17px 16px; background: var(--panel-2); }
+  .adv[hidden] { display: none; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .f label { display: block; font-size: 0.75rem; color: var(--ink-faint); margin-bottom: 4px; }
+  .f input {
+    width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--ink);
+    border-radius: 6px; padding: 7px 9px; font-family: var(--mono); font-size: 0.8rem;
+  }
+  .f input:focus { outline: 2px solid var(--blue); outline-offset: -1px; border-color: var(--blue); }
+
+  /* settings */
+  details.settings {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-top: 26px;
+  }
+  details.settings > summary {
+    padding: 15px 17px; cursor: pointer; font-weight: 600; font-size: 0.95rem;
+    list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  details.settings > summary::-webkit-details-marker { display: none; }
+  details.settings > summary::after { content: "▾"; color: var(--ink-faint); transition: transform .15s; }
+  details.settings[open] > summary::after { transform: rotate(180deg); }
+  .settings-body { padding: 4px 17px 18px; border-top: 1px solid var(--line-soft); }
+  .set-row { margin-top: 16px; }
+  .set-row .hint { font-size: 0.79rem; color: var(--ink-faint); margin-top: 5px; }
+  .inline { display: flex; gap: 8px; align-items: center; }
+  .inline input { flex: 1; min-width: 0; }
+  .ok-chip { font-size: 0.75rem; color: var(--green); background: var(--green-bg); padding: 2px 8px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+  .no-chip { font-size: 0.75rem; color: var(--red); background: var(--red-bg); padding: 2px 8px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+
+  /* save bar */
+  .savebar {
+    position: sticky; bottom: 0; margin-top: 24px;
+    background: rgba(13,17,23,.92); backdrop-filter: blur(8px);
+    border-top: 1px solid var(--line); padding: 13px 0;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .savebar[hidden] { display: none; }
   .msg { font-size: 0.86rem; }
-  .msg.ok { color: #3fb950; }
-  .msg.err { color: #f85149; }
+  .msg.ok { color: var(--green); }
+  .msg.err { color: var(--red); }
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 11px 18px; font-size: 0.88rem; box-shadow: 0 8px 28px rgba(0,0,0,.5); z-index: 20;
+  }
+  .toast[hidden] { display: none; }
+  .toast.ok { border-color: var(--green); }
+  .toast.err { border-color: var(--red); }
+
+  .empty { color: var(--ink-faint); font-size: 0.9rem; padding: 20px; text-align: center; }
+
+  @media (max-width: 620px) {
+    .grid2 { grid-template-columns: 1fr; }
+    .svc-main { grid-template-columns: 10px 1fr; }
+    .svc-act { grid-column: 2; justify-content: flex-start; margin-top: 4px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
+
   <header>
-    <h1>Deploy Config <span>— auto-deploy settings</span></h1>
-    <span><a class="back" href="/">← Dashboard</a> &nbsp;·&nbsp; <a class="back" href="/logout">Sign out</a></span>
+    <div>
+      <h1>Deployments</h1>
+      <p class="tagline">Push to <span class="mono">master</span> and it ships itself. This is where you watch it.</p>
+    </div>
+    <div class="hlinks">
+      <a href="/">Dashboard</a>
+      <a href="/logout">Sign out</a>
+    </div>
   </header>
 
-  <div class="card">
-    <p class="card-title">Credentials</p>
-    <div class="row">
-      <div class="field">
-        <label for="token">GitHub token (read-only)</label>
-        <input type="password" id="token" placeholder="ghp_… / github_pat_…" autocomplete="off">
-        <p class="hint">Needed to download release assets from private repos. Scope: contents&nbsp;read.</p>
-      </div>
-      <div class="field">
-        <label for="secret">Webhook secret</label>
-        <input type="password" id="secret" placeholder="shared secret" autocomplete="off">
-        <p class="hint">Must match the secret set on each repo's GitHub webhook.
-          <button type="button" class="ghost" id="gen">Generate</button>
-        </p>
-      </div>
-    </div>
-    <label class="toggle">
-      <input type="checkbox" id="watchdog"> Build-failure watchdog enabled
-    </label>
-  </div>
+  <div class="summary" id="summary"></div>
 
-  <div class="card">
-    <p class="card-title">Services</p>
-    <div class="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>On</th><th>Service</th><th>Repo</th><th>Unit</th><th>Kind</th>
-            <th>Target</th><th>Asset pattern</th><th>Health URL</th><th>Deployed</th><th></th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
-  </div>
+  <h2>Services</h2>
+  <div id="list"><div class="empty">Loading…</div></div>
 
-  <div class="actions">
-    <button id="save">Save changes</button>
+  <details class="settings">
+    <summary><span>Settings</span></summary>
+    <div class="settings-body">
+
+      <div class="set-row">
+        <div class="f">
+          <label for="token">GitHub token</label>
+          <div class="inline">
+            <input type="password" id="token" placeholder="not set" autocomplete="off">
+            <span id="tokchip"></span>
+          </div>
+          <p class="hint">Read-only token used to download release files from your private repos. Leave untouched to keep the current one.</p>
+        </div>
+      </div>
+
+      <div class="set-row">
+        <div class="f">
+          <label for="secret">Webhook secret</label>
+          <div class="inline">
+            <input type="password" id="secret" placeholder="not set" autocomplete="off">
+            <button type="button" id="reveal">Show</button>
+            <button type="button" id="gen">New</button>
+          </div>
+          <p class="hint">Must match the secret on each repo's GitHub webhook. Changing it here means updating it on all 7 repos.</p>
+        </div>
+      </div>
+
+      <div class="set-row">
+        <div class="inline" style="justify-content: space-between;">
+          <div>
+            <div style="font-weight:600; font-size:0.92rem;">Build-failure watchdog</div>
+            <p class="hint" style="margin-top:2px;">Fixes broken <span class="mono">master</span> builds automatically.</p>
+          </div>
+          <label class="sw"><input type="checkbox" id="watchdog"><span></span></label>
+        </div>
+      </div>
+
+    </div>
+  </details>
+
+  <div class="savebar" id="savebar" hidden>
+    <button class="primary" id="save">Save changes</button>
+    <button class="link" id="discard">Discard</button>
     <span class="msg" id="msg"></span>
   </div>
 </div>
 
-<script>
-  let cfg = null;
+<div class="toast" id="toast" hidden></div>
 
+<script>
   const $ = (id) => document.getElementById(id);
 
-  function cell(value, onInput, mono = true) {
-    const td = document.createElement('td');
-    const inp = document.createElement('input');
-    inp.type = 'text';
-    inp.value = value ?? '';
-    if (!mono) inp.style.fontFamily = 'inherit';
-    inp.addEventListener('input', () => onInput(inp.value));
-    td.appendChild(inp);
-    return td;
+  let cfg = null;       // live config being edited
+  let saved = null;     // last-saved snapshot, for dirty checking
+  let status = [];
+
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const dirty = () => saved && JSON.stringify(cfg) !== JSON.stringify(saved);
+
+  function toast(text, ok = true) {
+    const t = $('toast');
+    t.textContent = text;
+    t.className = 'toast ' + (ok ? 'ok' : 'err');
+    t.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { t.hidden = true; }, 3500);
   }
 
-  function render(status) {
-    const tbody = $('rows');
-    tbody.innerHTML = '';
-    const tags = Object.fromEntries((status || []).map(s => [s.name, s.tag]));
+  function markDirty() { $('savebar').hidden = !dirty(); }
 
-    cfg.services.forEach((svc) => {
-      const tr = document.createElement('tr');
+  // "3 minutes ago", "2 days ago"
+  function ago(iso) {
+    if (!iso) return 'never deployed';
+    const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+    if (s < 60) return 'just now';
+    const units = [['minute', 60], ['hour', 3600], ['day', 86400]];
+    let label = 'minute', val = Math.floor(s / 60);
+    for (const [name, secs] of units) {
+      const v = Math.floor(s / secs);
+      if (v >= 1) { label = name; val = v; }
+    }
+    return `${val} ${label}${val === 1 ? '' : 's'} ago`;
+  }
 
-      const tdOn = document.createElement('td');
-      const on = document.createElement('input');
-      on.type = 'checkbox';
-      on.checked = svc.enabled;
-      on.style.accentColor = '#3fb950';
-      on.addEventListener('change', () => { svc.enabled = on.checked; });
-      tdOn.appendChild(on);
-      tr.appendChild(tdOn);
+  function renderSummary() {
+    const on = status.filter(s => s.enabled);
+    const up = status.filter(s => s.state === 'active' || (s.state === 'n/a' && s.tag));
+    const down = status.filter(s => s.state === 'inactive' || s.state === 'unknown');
+    const paused = status.filter(s => !s.enabled);
 
-      const tdName = document.createElement('td');
-      tdName.className = 'svc-name';
-      tdName.textContent = svc.name;
-      tr.appendChild(tdName);
+    $('summary').innerHTML = `
+      <div class="stat good"><div class="n">${up.length}</div><div class="l">Running</div></div>
+      <div class="stat ${down.length ? 'bad' : ''}"><div class="n">${down.length}</div><div class="l">Down</div></div>
+      <div class="stat ${paused.length ? 'off' : ''}"><div class="n">${paused.length}</div><div class="l">Paused</div></div>
+      <div class="stat"><div class="n">${status.length}</div><div class="l">Services</div></div>`;
+  }
 
-      tr.appendChild(cell(svc.repo, v => svc.repo = v));
-      tr.appendChild(cell(svc.unit, v => svc.unit = v));
-      tr.appendChild(cell(svc.kind, v => svc.kind = v));
-      tr.appendChild(cell(svc.target, v => svc.target = v));
-      tr.appendChild(cell(svc.asset_pattern, v => svc.asset_pattern = v));
-      tr.appendChild(cell(svc.health_url, v => svc.health_url = v));
+  function renderServices() {
+    const list = $('list');
+    list.innerHTML = '';
 
-      const tdTag = document.createElement('td');
-      const tag = tags[svc.name];
-      tdTag.className = 'tag' + (tag ? '' : ' none');
-      tdTag.textContent = tag || '—';
-      tr.appendChild(tdTag);
+    cfg.services.forEach((svc, i) => {
+      const st = status.find(s => s.name === svc.name) || {};
+      const isStatic = !svc.unit;
+      const up = st.state === 'active' || (isStatic && st.tag);
+      const down = st.state === 'inactive' || st.state === 'unknown';
 
-      const tdAct = document.createElement('td');
-      const btn = document.createElement('button');
-      btn.className = 'ghost';
-      btn.textContent = 'Redeploy';
-      btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        btn.textContent = '…';
-        const r = await fetch('/api/redeploy/' + encodeURIComponent(svc.name), { method: 'POST' });
-        show(r.ok ? `Redeploying ${svc.name}…` : `Redeploy failed for ${svc.name}`, r.ok);
-        btn.disabled = false;
-        btn.textContent = 'Redeploy';
+      const card = document.createElement('div');
+      card.className = 'svc' + (svc.enabled ? '' : ' off');
+
+      const lamp = !svc.enabled ? 'na' : up ? 'up' : down ? 'down' : 'na';
+      const badge = !svc.enabled
+        ? '<span class="badge paused">Paused</span>'
+        : up ? '<span class="badge up">Running</span>'
+        : down ? '<span class="badge down">Down</span>'
+        : '<span class="badge na">—</span>';
+
+      const url = st.has_health ? svc.health_url : null;
+      const nameHTML = url
+        ? `<a href="${url}" target="_blank" rel="noopener">${svc.name}</a>`
+        : svc.name;
+
+      card.innerHTML = `
+        <div class="svc-main">
+          <span class="lamp ${lamp}"></span>
+          <div class="svc-id">
+            <div class="svc-name">${nameHTML} ${badge}</div>
+            <div class="svc-sub">
+              <span class="ver">${st.tag || 'no release yet'}</span>
+              <span class="dot-sep">·</span>
+              <span>${ago(st.deployed_at)}</span>
+            </div>
+          </div>
+          <div class="svc-act">
+            <button data-act="redeploy">Redeploy</button>
+            <button class="link" data-act="adv">Details</button>
+            <label class="sw" title="Auto-deploy">
+              <input type="checkbox" ${svc.enabled ? 'checked' : ''} data-act="toggle">
+              <span></span>
+            </label>
+          </div>
+        </div>
+        <div class="adv" hidden>
+          <div class="grid2">
+            <div class="f"><label>Repository</label><input type="text" data-k="repo" value="${svc.repo || ''}"></div>
+            <div class="f"><label>systemd unit</label><input type="text" data-k="unit" value="${svc.unit || ''}"></div>
+            <div class="f"><label>Installs to</label><input type="text" data-k="target" value="${svc.target || ''}"></div>
+            <div class="f"><label>Artifact type</label><input type="text" data-k="kind" value="${svc.kind || ''}"></div>
+            <div class="f"><label>Asset pattern</label><input type="text" data-k="asset_pattern" value="${svc.asset_pattern || ''}"></div>
+            <div class="f"><label>Health check URL</label><input type="text" data-k="health_url" value="${svc.health_url || ''}"></div>
+          </div>
+        </div>`;
+
+      card.querySelector('[data-act="toggle"]').addEventListener('change', (e) => {
+        svc.enabled = e.target.checked;
+        card.classList.toggle('off', !svc.enabled);
+        markDirty();
+        renderServices();
       });
-      tdAct.appendChild(btn);
-      tr.appendChild(tdAct);
 
-      tbody.appendChild(tr);
+      card.querySelector('[data-act="adv"]').addEventListener('click', () => {
+        const d = card.querySelector('.adv');
+        d.hidden = !d.hidden;
+      });
+
+      card.querySelectorAll('[data-k]').forEach(inp => {
+        inp.addEventListener('input', () => {
+          svc[inp.dataset.k] = inp.value;
+          markDirty();
+        });
+      });
+
+      const rb = card.querySelector('[data-act="redeploy"]');
+      rb.addEventListener('click', async () => {
+        rb.disabled = true; rb.textContent = 'Deploying…';
+        try {
+          const r = await fetch('/api/redeploy/' + encodeURIComponent(svc.name), { method: 'POST' });
+          toast(r.ok ? `Redeploying ${svc.name} — refresh in a moment` : `Could not redeploy ${svc.name}`, r.ok);
+        } catch { toast('Could not reach the server', false); }
+        setTimeout(() => { rb.disabled = false; rb.textContent = 'Redeploy'; refresh(); }, 4000);
+      });
+
+      list.appendChild(card);
     });
-  }
-
-  function show(text, ok) {
-    const m = $('msg');
-    m.textContent = text;
-    m.className = 'msg ' + (ok ? 'ok' : 'err');
-    setTimeout(() => { m.textContent = ''; }, 4000);
   }
 
   $('gen').addEventListener('click', () => {
     const b = new Uint8Array(24);
     crypto.getRandomValues(b);
     $('secret').value = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+    cfg.webhook_secret = $('secret').value;
+    $('secret').type = 'text';
+    markDirty();
   });
+
+  $('reveal').addEventListener('click', () => {
+    const s = $('secret');
+    s.type = s.type === 'password' ? 'text' : 'password';
+    $('reveal').textContent = s.type === 'password' ? 'Show' : 'Hide';
+  });
+
+  ['token', 'secret'].forEach(id => {
+    $(id).addEventListener('input', () => {
+      cfg[id === 'token' ? 'github_token' : 'webhook_secret'] = $(id).value;
+      markDirty();
+    });
+  });
+
+  $('watchdog').addEventListener('change', () => {
+    cfg.watchdog_enabled = $('watchdog').checked;
+    markDirty();
+  });
+
+  $('discard').addEventListener('click', () => { cfg = clone(saved); paint(); markDirty(); });
 
   $('save').addEventListener('click', async () => {
-    cfg.github_token = $('token').value;
-    cfg.webhook_secret = $('secret').value;
-    cfg.watchdog_enabled = $('watchdog').checked;
-
-    const r = await fetch('/api/config', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cfg),
-    });
-    show(r.ok ? 'Saved.' : 'Save failed: ' + await r.text(), r.ok);
+    const btn = $('save');
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cfg),
+      });
+      if (r.ok) {
+        saved = clone(cfg);
+        markDirty();
+        toast('Saved.');
+        refresh();
+      } else {
+        toast('Save failed: ' + await r.text(), false);
+      }
+    } catch { toast('Could not reach the server', false); }
+    btn.disabled = false;
   });
 
-  (async function load() {
-    const [c, s] = await Promise.all([
-      fetch('/api/config').then(r => r.json()),
-      fetch('/api/status').then(r => r.json()).catch(() => []),
-    ]);
-    cfg = c;
-    cfg.services = cfg.services || [];
+  function paint() {
     $('token').value = cfg.github_token || '';
     $('secret').value = cfg.webhook_secret || '';
     $('watchdog').checked = !!cfg.watchdog_enabled;
-    render(s);
+    $('tokchip').innerHTML = cfg.github_token
+      ? '<span class="ok-chip">Set</span>'
+      : '<span class="no-chip">Missing</span>';
+    renderSummary();
+    renderServices();
+  }
+
+  async function refresh() {
+    try {
+      status = await fetch('/api/status').then(r => r.json());
+      renderSummary();
+      renderServices();
+    } catch { /* keep last known */ }
+  }
+
+  (async function load() {
+    try {
+      const [c, s] = await Promise.all([
+        fetch('/api/config').then(r => r.json()),
+        fetch('/api/status').then(r => r.json()),
+      ]);
+      cfg = c;
+      cfg.services = cfg.services || [];
+      status = s;
+      saved = clone(cfg);
+      paint();
+    } catch (e) {
+      $('list').innerHTML = '<div class="empty">Could not load configuration.</div>';
+    }
   })();
+
+  // keep status fresh, but never clobber edits in progress
+  setInterval(() => { if (!dirty()) refresh(); }, 15000);
 </script>
 </body>
 </html>

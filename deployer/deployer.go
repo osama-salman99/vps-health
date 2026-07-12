@@ -173,6 +173,29 @@ func deployedTag(s Service) string {
 	return strings.TrimSpace(string(b))
 }
 
+// deployedAt is when the current version was installed (the marker's mtime).
+func deployedAt(s Service) string {
+	fi, err := os.Stat(deployedTagPath(s))
+	if err != nil {
+		return ""
+	}
+	return fi.ModTime().UTC().Format(time.RFC3339)
+}
+
+// unitState reports the systemd state, or "n/a" for things with no unit (a
+// static site has nothing to run).
+func unitState(s Service) string {
+	if s.Unit == "" {
+		return "n/a"
+	}
+	out, _ := exec.Command("systemctl", "is-active", s.Unit).Output()
+	st := strings.TrimSpace(string(out))
+	if st == "" {
+		return "unknown"
+	}
+	return st
+}
+
 // Deploy installs the given release tag of a service. It is the single entry
 // point used by both the webhook and the poller.
 func Deploy(s Service, tag string) error {
