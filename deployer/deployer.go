@@ -210,8 +210,8 @@ func Deploy(s Service, tag string) error {
 	if backup != "" {
 		os.RemoveAll(backup)
 	}
+	// Successful deploys are routine — only failures are worth interrupting for.
 	log.Printf("deployer: %s %s deployed OK", s.Name, tag)
-	notify("Deployed", fmt.Sprintf("%s is now running %s", s.Name, tag), "rocket", "default")
 	return nil
 }
 
