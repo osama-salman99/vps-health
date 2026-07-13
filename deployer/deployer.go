@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -135,6 +136,13 @@ func saveLocked() error {
 	return os.WriteFile(configPath, data, 0o600)
 }
 
+// selfAssetPattern picks the release asset built for the architecture we are
+// actually running on. vps-health deploys itself, so getting this wrong installs
+// a binary the box cannot execute and takes the deployer down with it.
+func selfAssetPattern() string {
+	return `^vps-health-linux-` + runtime.GOARCH + `$`
+}
+
 func defaultConfig() Config {
 	return Config{
 		WatchdogEnabled: true,
@@ -156,7 +164,7 @@ func defaultConfig() Config {
 				Kind: KindJar, Target: "/opt/transport-service/app.jar", AssetPattern: `transport-service-.*\.jar$`,
 				HealthURL: "http://localhost:8140/", PublicURL: "https://transport.example.test", Enabled: true},
 			{Name: "vps-health", Repo: "owner/vps-health", Unit: "vps-health.service",
-				Kind: KindBinary, Target: "/opt/vps-health/vps-health", AssetPattern: `^vps-health$`,
+				Kind: KindBinary, Target: "/opt/vps-health/vps-health", AssetPattern: selfAssetPattern(),
 				HealthURL: "", PublicURL: "https://health.example.test", Enabled: true},
 			{Name: "osmosis-index", Repo: "owner/osmosis-index", Unit: "",
 				Kind: KindTarball, Target: "/var/www/osmosis", AssetPattern: `\.tar\.gz$`,
