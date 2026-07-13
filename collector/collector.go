@@ -40,7 +40,6 @@ var infraServices = []metrics.ServiceTarget{
 	{Name: "caddy", Unit: "caddy.service", Group: metrics.GroupInfra},
 	{Name: "coder", Unit: "coder.service", PublicURL: "https://coder.example.test", Group: metrics.GroupInfra},
 	{Name: "coder-favicon-proxy", Unit: "coder-favicon-proxy.service", Group: metrics.GroupInfra},
-	{Name: "timer-service", Unit: "timer-service.service", PublicURL: "https://timer.example.test", Group: metrics.GroupInfra},
 	{Name: "build-watchdog", Unit: "build-watchdog.service", Group: metrics.GroupInfra},
 }
 
@@ -94,6 +93,17 @@ func markDeploying(statuses []metrics.ServiceStatus, atStart map[string]deployer
 	}
 }
 
+// workspace is the Coder container. It is not a systemd unit, so systemd cannot
+// see it — and it is the largest consumer on the box, the only thing with a
+// memory limit of its own, and where every Claude session lives. Leaving it off
+// the dashboard left the biggest number off the dashboard.
+var workspace = metrics.ContainerTarget{
+	Name:      "coder-workspace",
+	Container: "workspace-container",
+	PublicURL: "https://coder.example.test",
+	Group:     metrics.GroupApp,
+}
+
 // Services are polled on their own slower clock: each one costs a systemctl call
 // and an HTTP request, and none of it changes second to second.
 func runServices() {
@@ -101,6 +111,7 @@ func runServices() {
 		atStart := deployer.DeployingAll()
 		statuses := metrics.ReadServiceStatuses(serviceTargets())
 		markDeploying(statuses, atStart)
+		statuses = append(statuses, metrics.ReadContainer(workspace))
 		latestServices.Store(statuses)
 	}
 	update()

@@ -14,9 +14,9 @@ type NetSample struct {
 }
 
 type NetMetric struct {
-	Iface  string  `json:"iface"`
-	RxMBs  float64 `json:"rx_mbs"`
-	TxMBs  float64 `json:"tx_mbs"`
+	Iface string  `json:"iface"`
+	RxMBs float64 `json:"rx_mbs"`
+	TxMBs float64 `json:"tx_mbs"`
 }
 
 func ReadNetSamples() ([]NetSample, error) {

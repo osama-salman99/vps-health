@@ -179,6 +179,10 @@
   .card-meta > span { white-space: nowrap; }   /* never split "health ok" across lines */
   .card-meta .sep { color: var(--line); }
   .card-meta b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+  /* A memory figure only means something next to the ceiling it dies at. */
+  .card-meta b.warn { color: var(--amber); }
+  .card-meta b.bad  { color: var(--red); }
+  .card-meta .cap   { color: var(--ink-faint); }
   .card-ver { margin-top: 7px; font-size: 0.74rem; font-family: var(--mono); color: var(--ink-faint); }
   .card-ver .old { color: var(--amber); }
   .card-ver .new { color: var(--blue); }
@@ -633,7 +637,16 @@ function svcBadge(s) {
 function svcMeta(s) {
   const meta = [];
   if (s.uptime_sec) meta.push(`up <b>${fmtDuration(s.uptime_sec)}</b>`);
-  if (s.mem_mb)     meta.push(`<b>${fmtBytesMB(s.mem_mb)}</b>`);
+  if (s.mem_mb) {
+    // Against its own limit, when it has one: 400 MB is roomy for one service and
+    // the edge of a throttle-and-thrash for the next. This is the number that was
+    // missing when feed-c sat above its MemoryHigh for days.
+    const pct = s.mem_max_mb ? 100 * s.mem_mb / s.mem_max_mb : 0;
+    const cls = pct >= 90 ? ' class="bad"' : pct >= 75 ? ' class="warn"' : '';
+    const cap = s.mem_max_mb ? ` <span class="cap">of ${fmtBytesMB(s.mem_max_mb)}</span>` : '';
+    meta.push(`<b${cls}>${fmtBytesMB(s.mem_mb)}</b>${cap}`);
+  }
+  if (s.oom_kills)  meta.push(`<b class="bad">${s.oom_kills}</b> OOM ${s.oom_kills === 1 ? 'kill' : 'kills'}`);
   if (s.restarts)   meta.push(`<b>${s.restarts}</b> restarts`);
   if (!s.unit)      meta.push('static site');
   if (isOff(s))     meta.push('auto-start <b>disabled</b>');

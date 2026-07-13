@@ -8,11 +8,11 @@ import (
 )
 
 type MemSnapshot struct {
-	TotalMB    float64
-	UsedMB     float64
-	CachedMB   float64
-	BuffersMB  float64
-	FreeMB     float64
+	TotalMB     float64
+	UsedMB      float64
+	CachedMB    float64
+	BuffersMB   float64
+	FreeMB      float64
 	SwapTotalMB float64
 	SwapUsedMB  float64
 }
@@ -49,11 +49,11 @@ func ReadMemory() (MemSnapshot, error) {
 	swapFree := kv["SwapFree"]
 
 	return MemSnapshot{
-		TotalMB:    toMB(total),
-		UsedMB:     toMB(used),
-		CachedMB:   toMB(cached),
-		BuffersMB:  toMB(buffers),
-		FreeMB:     toMB(free),
+		TotalMB:     toMB(total),
+		UsedMB:      toMB(used),
+		CachedMB:    toMB(cached),
+		BuffersMB:   toMB(buffers),
+		FreeMB:      toMB(free),
 		SwapTotalMB: toMB(swapTotal),
 		SwapUsedMB:  toMB(swapTotal - swapFree),
 	}, scanner.Err()

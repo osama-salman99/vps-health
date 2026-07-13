@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -41,10 +42,17 @@ type ServiceStatus struct {
 	Enabled   bool    `json:"enabled"` // systemd starts it at boot; false = switched off on purpose
 	UptimeSec float64 `json:"uptime_sec"`
 	MemMB     float64 `json:"mem_mb"`
-	Restarts  int     `json:"restarts"`
-	HasHealth bool    `json:"has_health"`
-	HTTPOk    bool    `json:"http_ok"`
-	PublicURL string  `json:"url"`
+	// The ceiling this thing dies at, 0 when it has none. Without it a memory
+	// figure is just a number: 400 MB is comfortable for one service and the edge
+	// of a throttle-and-thrash for another.
+	MemMaxMB float64 `json:"mem_max_mb"`
+	// Processes the kernel has killed in here for running out of memory, since it
+	// started. Zero for everything, until the day it is not.
+	OOMKills  int    `json:"oom_kills"`
+	Restarts  int    `json:"restarts"`
+	HasHealth bool   `json:"has_health"`
+	HTTPOk    bool   `json:"http_ok"`
+	PublicURL string `json:"url"`
 
 	// A deploy is being installed right now. Stamped by the collector, which is
 	// the only place that can see both systemd and the deployer; this package
@@ -126,6 +134,12 @@ func describe(t ServiceTarget, props map[string]string, bootUptime float64) Serv
 	if mem, err := strconv.ParseUint(props["MemoryCurrent"], 10, 64); err == nil && mem < 1<<62 {
 		s.MemMB = float64(mem) / 1024 / 1024
 	}
+	// MemoryMax is that same sentinel when the unit has no limit at all.
+	if max, err := strconv.ParseUint(props["MemoryMax"], 10, 64); err == nil && max < 1<<62 {
+		s.MemMaxMB = float64(max) / 1024 / 1024
+	}
+	// A unit's cgroup is a file read away, so the kill count is free.
+	s.OOMKills = cgroupOOMKills(filepath.Join("/sys/fs/cgroup/system.slice", t.Unit))
 
 	// systemd reports when the unit went active as microseconds on the same
 	// monotonic clock as /proc/uptime, so the difference is its uptime — no
@@ -169,6 +183,7 @@ func showUnits(units []string) map[string]map[string]string {
 		"-p", "UnitFileState",
 		"-p", "ActiveEnterTimestampMonotonic",
 		"-p", "MemoryCurrent",
+		"-p", "MemoryMax",
 		"-p", "NRestarts",
 	)
 
