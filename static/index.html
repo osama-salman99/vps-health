@@ -649,7 +649,12 @@ const infraRows = new Map();  // service name -> row element
 
 // A card is an <a> when there is somewhere to go and a <div> when there is not,
 // so the element itself is remade only if that ever changes.
-function shell(s, cls, inner, store) {
+//
+// The parts are resolved once, here, and kept: the state classes we write later
+// collide with the structural ones. A healthy lamp is class "lamp up", so asking
+// a built row for ".up" finds the lamp rather than the uptime — which is exactly
+// how the uptime ended up rendered inside the lamp.
+function shell(s, cls, inner, store, refs) {
   let el = store.get(s.name);
   const want = s.url ? 'A' : 'DIV';
   if (el && el.tagName !== want) { el.remove(); el = null; }
@@ -658,6 +663,8 @@ function shell(s, cls, inner, store) {
     el.className = cls;
     if (s.url) { el.href = s.url; el.target = '_blank'; el.rel = 'noopener'; }
     el.innerHTML = inner;
+    el._parts = {};
+    for (const [key, sel] of Object.entries(refs)) el._parts[key] = el.querySelector(sel);
     store.set(s.name, el);
   }
   return el;
@@ -671,14 +678,18 @@ function appCard(s) {
       <span class="badge"></span>
     </div>
     <div class="card-meta"></div>
-    <div class="card-ver"></div>`, appCards);
+    <div class="card-ver"></div>`,
+    appCards,
+    { lamp: '.lamp', name: '.card-name', badge: '.badge', meta: '.card-meta', ver: '.card-ver' });
 }
 
 function infraRow(s) {
   return shell(s, 'irow', `
     <span class="lamp"></span>
     <span class="nm"></span>
-    <span class="up"></span>`, infraRows);
+    <span class="up"></span>`,
+    infraRows,
+    { lamp: '.lamp', name: '.nm', note: '.up' });
 }
 
 // Put the children in the given order, touching the DOM only where it is already
@@ -710,18 +721,18 @@ function renderApps(services) {
 
   const cards = apps.map(s => {
     const card = appCard(s);
+    const p = card._parts;
     const [badgeCls, badgeText] = svcBadge(s);
     setClass(card, 'card' + (isDeploying(s) ? ' busy' : isDown(s) ? ' down' : ''));
-    setClass(card.querySelector('.lamp'), 'lamp ' + svcLamp(s));
-    setText(card.querySelector('.card-name'), s.name);
-    setClass(card.querySelector('.badge'), 'badge ' + badgeCls);
-    setText(card.querySelector('.badge'), badgeText);
-    setHTML(card.querySelector('.card-meta'), svcMeta(s));
+    setClass(p.lamp, 'lamp ' + svcLamp(s));
+    setText(p.name, s.name);
+    setClass(p.badge, 'badge ' + badgeCls);
+    setText(p.badge, badgeText);
+    setHTML(p.meta, svcMeta(s));
 
     const verHTML = svcVer(s);
-    const ver = card.querySelector('.card-ver');
-    setHTML(ver, verHTML);
-    setHidden(ver, !verHTML);   // an empty version line must not take its margin
+    setHTML(p.ver, verHTML);
+    setHidden(p.ver, !verHTML);   // an empty version line must not take its margin
     return card;
   });
   place(el, cards, appCards);
@@ -739,9 +750,10 @@ function renderInfra(services) {
   const infra = services.filter(s => s.group === 'infra');
   const rows = infra.map(s => {
     const row = infraRow(s);
-    setClass(row.querySelector('.lamp'), 'lamp ' + svcLamp(s));
-    setText(row.querySelector('.nm'), s.name);
-    setText(row.querySelector('.up'), s.uptime_sec ? fmtDuration(s.uptime_sec)
+    const p = row._parts;
+    setClass(p.lamp, 'lamp ' + svcLamp(s));
+    setText(p.name, s.name);
+    setText(p.note, s.uptime_sec ? fmtDuration(s.uptime_sec)
       : isDown(s) ? 'down'
       : isOff(s) ? 'off'
       : isUnknown(s) ? 'unknown'
