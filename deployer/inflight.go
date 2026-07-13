@@ -26,6 +26,38 @@ var (
 	inFlight   = map[string]InFlight{} // service name -> deploy currently running
 )
 
+// The map above publishes what is happening; the locks below decide what is
+// *allowed* to happen. Keeping them apart matters: the in-flight map enforces
+// nothing, and reading it as if it did is how two deploys of one service ran at
+// the same time — the second one backing its jar up over the first one's backup,
+// so when both failed there was nothing left to restore.
+var (
+	lockMu      sync.Mutex
+	deployLocks = map[string]*sync.Mutex{} // service name -> deploy lock
+)
+
+func serviceLock(name string) *sync.Mutex {
+	lockMu.Lock()
+	defer lockMu.Unlock()
+	l, ok := deployLocks[name]
+	if !ok {
+		l = &sync.Mutex{}
+		deployLocks[name] = l
+	}
+	return l
+}
+
+// lockService takes a service's deploy lock, or reports that a deploy is already
+// running for it.
+//
+// It does not queue. A download has no timeout, so waiting would pile the poller,
+// the webhook and every redeploy click up behind a stalled connection. Skipping
+// is safe because the poller comes back every 10 minutes and re-compares tags, so
+// a deploy dropped here converges on the next tick.
+func lockService(name string) bool { return serviceLock(name).TryLock() }
+
+func unlockService(name string) { serviceLock(name).Unlock() }
+
 // Deploying reports the deploy running for a service, if there is one.
 func Deploying(name string) (InFlight, bool) {
 	inFlightMu.RLock()

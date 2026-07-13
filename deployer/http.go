@@ -109,6 +109,9 @@ func HandleRedeploy(w http.ResponseWriter, r *http.Request) {
 	for _, s := range Get().Services {
 		if s.Name == name {
 			go func(s Service) {
+				// Pressing this is a human saying "try it again", so it clears the
+				// block the poller respects on a release that failed before.
+				clearFailure(s)
 				if err := Deploy(s, ""); err != nil {
 					log.Printf("deployer: manual redeploy of %s failed: %v", s.Name, err)
 				}

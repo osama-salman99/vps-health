@@ -4,8 +4,6 @@
 package deployer
 
 import (
-	"archive/tar"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -46,7 +44,12 @@ type Service struct {
 	AssetPattern string `json:"asset_pattern"` // regex matched against asset names
 	HealthURL    string `json:"health_url"`    // optional HTTP check after restart
 	PublicURL    string `json:"public_url"`    // where a human reaches it; shown on the dashboard
-	Enabled      bool   `json:"enabled"`
+	// HealthWaitSec is how long a service gets to come up before the deploy calls
+	// it dead and rolls back. 0 = the default. A false "unhealthy" verdict is what
+	// starts the whole rollback path, so a service with a slow first boot — feed-a
+	// builds Hibernate indexes over a large table — needs longer than 60s.
+	HealthWaitSec int  `json:"health_wait_sec"`
+	Enabled       bool `json:"enabled"`
 }
 
 // Config is the whole deployer configuration, edited from the config tab.
@@ -138,7 +141,8 @@ func defaultConfig() Config {
 		Services: []Service{
 			{Name: "feed-a-crawler", Repo: "owner/feed-a-crawler", Unit: "feed-a-crawler.service",
 				Kind: KindJar, Target: "/opt/feed-a-crawler/app.jar", AssetPattern: `feed-a-crawler-.*\.jar$`,
-				HealthURL: "http://localhost:8080/", PublicURL: "https://feed-a.example.test", Enabled: true},
+				HealthURL: "http://localhost:8080/", PublicURL: "https://feed-a.example.test",
+				HealthWaitSec: 180, Enabled: true},
 			{Name: "feed-b-crawler", Repo: "owner/feed-b-crawler", Unit: "feed-b-crawler.service",
 				Kind: KindJar, Target: "/opt/feed-b-crawler/app.jar", AssetPattern: `feed-b-crawler-.*\.jar$`,
 				HealthURL: "http://localhost:8100/", PublicURL: "https://feed-b.example.test", Enabled: true},
@@ -168,15 +172,19 @@ func backfillLocked() bool {
 	defaults := defaultConfig().Services
 	changed := false
 	for i, s := range cfg.Services {
-		if s.PublicURL != "" {
-			continue
-		}
 		for _, d := range defaults {
-			if d.Name == s.Name && d.PublicURL != "" {
+			if d.Name != s.Name {
+				continue
+			}
+			if s.PublicURL == "" && d.PublicURL != "" {
 				cfg.Services[i].PublicURL = d.PublicURL
 				changed = true
-				break
 			}
+			if s.HealthWaitSec == 0 && d.HealthWaitSec != 0 {
+				cfg.Services[i].HealthWaitSec = d.HealthWaitSec
+				changed = true
+			}
+			break
 		}
 	}
 	return changed
@@ -193,14 +201,19 @@ func findByRepo(repo string) (Service, bool) {
 	return Service{}, false
 }
 
+// stateDir is where the deployer keeps its markers for a service — next to the
+// artifact it manages.
+func stateDir(s Service) string {
+	if s.Kind == KindTarball {
+		return s.Target
+	}
+	return filepath.Dir(s.Target)
+}
+
 // deployedTagPath records what is currently installed, so the poller can tell
 // whether a release is already live.
 func deployedTagPath(s Service) string {
-	dir := s.Target
-	if s.Kind != KindTarball {
-		dir = filepath.Dir(s.Target)
-	}
-	return filepath.Join(dir, ".deployed-tag")
+	return filepath.Join(stateDir(s), ".deployed-tag")
 }
 
 func deployedTag(s Service) string {
@@ -209,6 +222,43 @@ func deployedTag(s Service) string {
 		return ""
 	}
 	return strings.TrimSpace(string(b))
+}
+
+// failedTagPath records a release that was tried and did not come up.
+//
+// Only success used to be written down, so the poller compared the newest tag
+// against the last *good* one and re-deployed a broken release every 10 minutes,
+// forever — each attempt another artifact swap, another chance to destroy the
+// jar. Remembering the failure is what turns that loop into a single failure.
+func failedTagPath(s Service) string {
+	return filepath.Join(stateDir(s), ".failed-tag")
+}
+
+func failedTag(s Service) string {
+	b, err := os.ReadFile(failedTagPath(s))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+func recordFailure(s Service, tag string) {
+	_ = os.WriteFile(failedTagPath(s), []byte(tag), 0o644)
+}
+
+// clearFailure forgets the last bad tag. A successful deploy clears it, and so
+// does the redeploy button — clicking it is a human explicitly saying "try again".
+func clearFailure(s Service) {
+	_ = os.Remove(failedTagPath(s))
+}
+
+// healthWaitFor is how long this service gets to come up before the deploy gives
+// up on it.
+func healthWaitFor(s Service) time.Duration {
+	if s.HealthWaitSec > 0 {
+		return time.Duration(s.HealthWaitSec) * time.Second
+	}
+	return healthWait
 }
 
 // deployedAt is when the current version was installed (the marker's mtime).
@@ -235,8 +285,16 @@ func unitState(s Service) string {
 }
 
 // Deploy installs the given release tag of a service. It is the single entry
-// point used by both the webhook and the poller.
+// point used by the webhook, the poller and the redeploy button.
 func Deploy(s Service, tag string) error {
+	// One deploy per service at a time. Two overlapping runs are what turned a
+	// bad release into an outage: the second backed the *broken* jar up over the
+	// first one's backup, so when both rolled back there was nothing good left.
+	if !lockService(s.Name) {
+		return fmt.Errorf("%s: a deploy is already running", s.Name)
+	}
+	defer unlockService(s.Name)
+
 	// An empty tag means "whatever is newest" (a manual redeploy). Resolve it up
 	// front so the version we record is the version we actually installed.
 	if tag == "" {
@@ -253,6 +311,10 @@ func Deploy(s Service, tag string) error {
 	beginDeploy(s.Name, tag)
 	defer endDeploy(s.Name)
 
+	// If an earlier run left the target missing, the unit is restart-looping right
+	// now. Put the last good artifact back before doing anything else.
+	selfHeal(s)
+
 	asset, err := findAsset(s, tag)
 	if err != nil {
 		return fmt.Errorf("locate asset: %w", err)
@@ -264,31 +326,61 @@ func Deploy(s Service, tag string) error {
 	}
 	defer os.Remove(tmp)
 
-	backup, err := install(s, tmp)
+	backup, err := install(s, tmp, tag)
 	if err != nil {
+		// install leaves the target untouched on failure, so the old version is
+		// still running and there is nothing to roll back — just clean up.
+		if backup != "" {
+			os.RemoveAll(backup)
+		}
+		recordFailure(s, tag)
+		notify("Deploy failed", fmt.Sprintf("%s %s: install failed (%v). The previous version is still running.", s.Name, tag, err), "rotating_light", "high")
 		return fmt.Errorf("install: %w", err)
 	}
 
 	if err := restart(s); err != nil {
-		rollback(s, backup)
-		notify("Deploy failed", fmt.Sprintf("%s %s: restart failed, rolled back", s.Name, tag), "rotating_light", "high")
+		undo(s, tag, backup, "restart failed")
 		return fmt.Errorf("restart: %w", err)
 	}
 
 	if err := verify(s); err != nil {
-		rollback(s, backup)
-		notify("Deploy failed", fmt.Sprintf("%s %s: unhealthy, rolled back", s.Name, tag), "rotating_light", "high")
+		undo(s, tag, backup, "unhealthy")
 		return fmt.Errorf("verify: %w", err)
 	}
 
 	_ = os.WriteFile(deployedTagPath(s), []byte(tag), 0o644)
+	clearFailure(s)
 	markDeployed(s.Repo, tag)
-	if backup != "" {
-		os.RemoveAll(backup)
-	}
+	pruneBackups(s)
 	// Successful deploys are routine — only failures are worth interrupting for.
 	log.Printf("deployer: %s %s deployed OK", s.Name, tag)
 	return nil
+}
+
+// undo rolls a failed deploy back and reports what actually happened. The old
+// code sent "rolled back" unconditionally — including the one time the rollback
+// had failed and the service was left with no jar at all.
+func undo(s Service, tag, backup, why string) {
+	err := rollback(s, backup)
+
+	// Written after the restore, not before: for a static site the markers live
+	// *inside* the directory being swapped, so a failure recorded first would be
+	// carried away with the tree it was written into — and the poller would
+	// cheerfully retry the broken release ten minutes later.
+	recordFailure(s, tag)
+
+	if err != nil {
+		// The safety net tore. This is the alert that has to reach a human.
+		log.Printf("deployer: ROLLBACK FAILED for %s: %v", s.Name, err)
+		notify("ROLLBACK FAILED",
+			fmt.Sprintf("%s %s: %s, and the rollback failed (%v). Check the service now.", s.Name, tag, why, err),
+			"rotating_light", "max")
+		return
+	}
+	log.Printf("deployer: %s %s %s — rolled back", s.Name, tag, why)
+	notify("Deploy failed",
+		fmt.Sprintf("%s %s: %s. Rolled back to the previous version, which is running.", s.Name, tag, why),
+		"rotating_light", "high")
 }
 
 // ---------- GitHub ----------
@@ -446,151 +538,6 @@ func download(a ghAsset) (string, error) {
 	return f.Name(), nil
 }
 
-// ---------- install ----------
-
-// install puts the artifact in place and returns the path of the backup it took.
-func install(s Service, tmp string) (string, error) {
-	switch s.Kind {
-	case KindTarball:
-		return installTarball(s, tmp)
-	default:
-		return installFile(s, tmp)
-	}
-}
-
-func installFile(s Service, tmp string) (string, error) {
-	if err := os.MkdirAll(filepath.Dir(s.Target), 0o755); err != nil {
-		return "", err
-	}
-
-	backup := ""
-	if _, err := os.Stat(s.Target); err == nil {
-		backup = s.Target + ".bak"
-		if err := os.Rename(s.Target, backup); err != nil {
-			return "", fmt.Errorf("backup: %w", err)
-		}
-	}
-
-	mode := os.FileMode(0o644)
-	if s.Kind == KindBinary {
-		mode = 0o755
-	}
-	// Stage next to the target so the rename is atomic (same filesystem).
-	staged := s.Target + ".new"
-	if err := copyFile(tmp, staged, mode); err != nil {
-		return backup, err
-	}
-	if err := os.Rename(staged, s.Target); err != nil {
-		return backup, err
-	}
-	return backup, nil
-}
-
-func installTarball(s Service, tmp string) (string, error) {
-	backup := ""
-	if _, err := os.Stat(s.Target); err == nil {
-		backup = s.Target + ".bak"
-		os.RemoveAll(backup)
-		if err := os.Rename(s.Target, backup); err != nil {
-			return "", fmt.Errorf("backup: %w", err)
-		}
-	}
-	if err := os.MkdirAll(s.Target, 0o755); err != nil {
-		return backup, err
-	}
-	if err := untar(tmp, s.Target); err != nil {
-		return backup, err
-	}
-	return backup, nil
-}
-
-func untar(archive, dest string) error {
-	f, err := os.Open(archive)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	gz, err := gzip.NewReader(f)
-	if err != nil {
-		return err
-	}
-	defer gz.Close()
-
-	tr := tar.NewReader(gz)
-	for {
-		h, err := tr.Next()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-
-		// Reject path traversal (../) before touching the filesystem.
-		target := filepath.Join(dest, filepath.Clean("/"+h.Name))
-		if !strings.HasPrefix(target, filepath.Clean(dest)+string(os.PathSeparator)) && target != filepath.Clean(dest) {
-			return fmt.Errorf("unsafe path in archive: %s", h.Name)
-		}
-
-		switch h.Typeflag {
-		case tar.TypeDir:
-			if err := os.MkdirAll(target, 0o755); err != nil {
-				return err
-			}
-		case tar.TypeReg:
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-				return err
-			}
-			out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, os.FileMode(h.Mode))
-			if err != nil {
-				return err
-			}
-			if _, err := io.Copy(out, tr); err != nil {
-				out.Close()
-				return err
-			}
-			out.Close()
-		}
-	}
-}
-
-func copyFile(src, dst string, mode os.FileMode) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
-	if err != nil {
-		return err
-	}
-	defer out.Close()
-
-	if _, err := io.Copy(out, in); err != nil {
-		return err
-	}
-	return out.Sync()
-}
-
-func rollback(s Service, backup string) {
-	if backup == "" {
-		return
-	}
-	log.Printf("deployer: rolling back %s", s.Name)
-	if s.Kind == KindTarball {
-		os.RemoveAll(s.Target)
-	} else {
-		os.Remove(s.Target)
-	}
-	if err := os.Rename(backup, s.Target); err != nil {
-		log.Printf("deployer: rollback failed for %s: %v", s.Name, err)
-		return
-	}
-	_ = restart(s)
-}
-
 // ---------- restart & verify ----------
 
 func restart(s Service) error {
@@ -623,7 +570,8 @@ func verify(s Service) error {
 		return nil // nothing to check, or we are the thing restarting
 	}
 
-	deadline := time.Now().Add(healthWait)
+	wait := healthWaitFor(s)
+	deadline := time.Now().Add(wait)
 	for time.Now().Before(deadline) {
 		time.Sleep(3 * time.Second)
 
@@ -638,7 +586,7 @@ func verify(s Service) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("%s did not become healthy within %s", s.Name, healthWait)
+	return fmt.Errorf("%s did not become healthy within %s", s.Name, wait)
 }
 
 func httpOK(url string) bool {
@@ -670,6 +618,11 @@ func Poll() {
 	}
 }
 
+// skipLogged remembers which broken releases we have already complained about,
+// so refusing to retry one does not write the same line to the journal every ten
+// minutes for the rest of the release's life.
+var skipLogged = map[string]string{} // service name -> tag we last logged
+
 func pollOnce() {
 	for _, s := range Get().Services {
 		// Look up disabled services too: they do not deploy, but the config page
@@ -681,6 +634,17 @@ func pollOnce() {
 		if !s.Enabled || rel.Tag == "" || rel.Tag == deployedTag(s) {
 			continue
 		}
+
+		// A release that already failed does not get another go on a timer. Only a
+		// newer release, or a human pressing Redeploy, gets past this.
+		if rel.Tag == failedTag(s) {
+			if skipLogged[s.Name] != rel.Tag {
+				log.Printf("deployer: %s %s failed before — not retrying (redeploy to force)", s.Name, rel.Tag)
+				skipLogged[s.Name] = rel.Tag
+			}
+			continue
+		}
+
 		log.Printf("deployer: %s has %s, deployed %q", s.Name, rel.Tag, deployedTag(s))
 		if err := Deploy(s, rel.Tag); err != nil {
 			log.Printf("deployer: %s failed: %v", s.Name, err)
@@ -688,7 +652,9 @@ func pollOnce() {
 	}
 }
 
-func notify(title, message, tag, priority string) {
+// notify is a var so a test can watch what a failed deploy actually says —
+// telling the truth here is half of this file's job.
+var notify = func(title, message, tag, priority string) {
 	req, err := http.NewRequest("POST", ntfyURL, strings.NewReader(message))
 	if err != nil {
 		return
