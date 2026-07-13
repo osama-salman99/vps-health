@@ -195,7 +195,13 @@
   .card.down { border-color: rgba(248,81,73,.5); background: linear-gradient(var(--red-bg), var(--red-bg)) , var(--panel); }
   .card.busy { border-color: rgba(88,166,255,.5); background: linear-gradient(var(--blue-bg), var(--blue-bg)), var(--panel); }
 
-  .card-top { display: flex; align-items: center; gap: 8px; }
+  .card-top { display: flex; align-items: center; gap: 7px; }
+  /* The icon says which service; the lamp says how it is doing. Different jobs,
+     so they stay separate marks rather than one coloured blob. Kept small: the
+     name is the thing being read, and the icon is what your eye lands on first. */
+  .ico { width: 17px; height: 17px; flex: none; display: block; }
+  .ico[hidden] { display: none; }
+  .irow .ico { width: 15px; height: 15px; }
   .lamp { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--ink-faint); }
   .lamp.up   { background: var(--green); box-shadow: 0 0 7px rgba(63,185,80,.6); }
   .lamp.down { background: var(--red);   box-shadow: 0 0 7px rgba(248,81,73,.6); }
@@ -767,6 +773,18 @@ function renderMemBar(d) {
   setText($('mem-note'), `${fmtBytesMB(total - free)} used of ${fmtBytesMB(total)}`);
 }
 
+// Point the icon at this service and let it appear only if it actually loads.
+// Starting hidden and revealing on load means a missing icon leaves no broken
+// image and no gap where one used to be.
+function setIcon(img, name) {
+  const src = `/icons/${name}.svg`;
+  if (img.getAttribute('src') === src) return;   // already right; don't re-fetch
+  img.hidden = true;
+  img.onload = () => { img.hidden = false; };
+  img.onerror = () => { img.hidden = true; };
+  img.setAttribute('src', src);
+}
+
 function svcMeta(s) {
   const meta = [];
   if (s.uptime_sec) meta.push(`up <b>${fmtDuration(s.uptime_sec)}</b>`);
@@ -835,22 +853,24 @@ function appCard(s) {
   return shell(s, 'card', `
     <div class="card-top">
       <span class="lamp"></span>
+      <img class="ico" alt="" hidden>
       <span class="card-name"></span>
       <span class="badge"></span>
     </div>
     <div class="card-meta"></div>
     <div class="card-ver"></div>`,
     appCards,
-    { lamp: '.lamp', name: '.card-name', badge: '.badge', meta: '.card-meta', ver: '.card-ver' });
+    { lamp: '.lamp', ico: '.ico', name: '.card-name', badge: '.badge', meta: '.card-meta', ver: '.card-ver' });
 }
 
 function infraRow(s) {
   return shell(s, 'irow', `
     <span class="lamp"></span>
+    <img class="ico" alt="" hidden>
     <span class="nm"></span>
     <span class="up"></span>`,
     infraRows,
-    { lamp: '.lamp', name: '.nm', note: '.up' });
+    { lamp: '.lamp', ico: '.ico', name: '.nm', note: '.up' });
 }
 
 // Put the children in the given order, touching the DOM only where it is already
@@ -887,7 +907,9 @@ function renderApps(services) {
     const [badgeCls, badgeText] = svcBadge(s);
     setClass(card, 'card' + (isDeploying(s) ? ' busy' : isDown(s) ? ' down' : ''));
     setClass(p.lamp, 'lamp ' + svcLamp(s));
+    setIcon(p.ico, s.name);
     setText(p.name, s.name);
+    p.name.title = s.name;   // the card is narrow; the name may be cut short
     setClass(p.badge, 'badge ' + badgeCls);
     setText(p.badge, badgeText);
     setHTML(p.meta, svcMeta(s));
@@ -914,6 +936,7 @@ function renderInfra(services) {
     const row = infraRow(s);
     const p = row._parts;
     setClass(p.lamp, 'lamp ' + svcLamp(s));
+    setIcon(p.ico, s.name);
     setText(p.name, s.name);
     // Show the memory these are now ordered by, carrying the same swatch as its
     // slice of the bar. An order whose key is invisible just reads as arbitrary;

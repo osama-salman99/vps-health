@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/osama-salman99/vps-health/collector"
@@ -35,6 +37,7 @@ func main() {
 	mux.HandleFunc("/favicon.svg", serveFavicon)
 	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
 	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
+	mux.HandleFunc("/icons/", serveIcon)
 	mux.HandleFunc("/events", serveSSE)
 
 	// GitHub calls this; it authenticates with an HMAC signature, not a session.
@@ -88,6 +91,29 @@ func serveFavicon(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/svg+xml")
 	w.Write(data)
 }
+
+// serveIcon hands out a service's icon. The icons are embedded rather than
+// fetched from each service, because the dashboard has to draw a service most
+// clearly at the moment that service is down — which is exactly when its own
+// favicon would fail to load.
+func serveIcon(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimPrefix(r.URL.Path, "/icons/")
+	// The name comes off the wire, so it does not get to pick a path.
+	if name == "" || !iconName.MatchString(name) {
+		http.NotFound(w, r)
+		return
+	}
+	data, err := staticFS.ReadFile("static/icons/" + name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Write(data)
+}
+
+var iconName = regexp.MustCompile(`^[a-z0-9-]+\.svg$`)
 
 func serveStaticFile(path, contentType string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

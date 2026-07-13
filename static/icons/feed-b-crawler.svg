@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path fill="#1095c1" fill-rule="evenodd"
+        d="M12 8 H52 V60 H12 Z
+           M17 14 H23 V20 H17 Z M29 14 H35 V20 H29 Z M41 14 H47 V20 H41 Z
+           M17 24 H23 V30 H17 Z M29 24 H35 V30 H29 Z M41 24 H47 V30 H41 Z
+           M17 34 H23 V40 H17 Z M29 34 H35 V40 H29 Z M41 34 H47 V40 H41 Z
+           M29 46 H35 V60 H29 Z"/>
+</svg>
