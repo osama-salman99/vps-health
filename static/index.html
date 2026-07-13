@@ -421,6 +421,23 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
 
 const level = (pct) => pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '';
 
+/* ── writing to the DOM ─────────────────────────────────────
+   A frame arrives every second, but most of what is on the page did not change
+   in that second. Assigning textContent replaces the text node even when the
+   string is identical, which drops any selection the reader is holding — so the
+   page could not be highlighted for longer than a second. These write only on an
+   actual change, and an unchanged node is left alone.                          */
+function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+function setClass(el, cls) { if (el.className !== cls) el.className = cls; }
+// Assigning an attribute rewrites it even when the value is identical, so this is
+// a real write, not a no-op: guard it like the rest.
+function setHidden(el, hidden) { if (el.hidden !== hidden) el.hidden = hidden; }
+function setHTML(el, html) {
+  if (el._html === html) return;   // cached: reading innerHTML back would serialize the DOM
+  el._html = html;
+  el.innerHTML = html;
+}
+
 /* ── series + canvas charts ─────────────────────────────────
    Prefilled with nulls so the newest sample always sits on the right edge and
    history drains off the left, instead of a line that grows out of the corner.
@@ -586,89 +603,152 @@ function svcLamp(s) {
   if (isUp(s)) return 'up';
   return 'na';
 }
+// The badge is a class and a word rather than a blob of HTML, so it can be
+// written into a node that is already there instead of replacing it.
 function svcBadge(s) {
-  if (isDeploying(s)) return '<span class="badge busy">Deploying</span>';
-  if (isDown(s)) return '<span class="badge down">Down</span>';
-  if (isOff(s)) return '<span class="badge na">Off</span>';
-  if (isUnknown(s)) return '<span class="badge warn">Unknown</span>';
-  if (s.state === 'activating') return '<span class="badge warn">Starting</span>';
-  if (isSick(s)) return '<span class="badge warn">Not answering</span>';
-  if (isUp(s)) return '<span class="badge up">Up</span>';
-  return '<span class="badge na">Static</span>';
+  if (isDeploying(s)) return ['busy', 'Deploying'];
+  if (isDown(s)) return ['down', 'Down'];
+  if (isOff(s)) return ['na', 'Off'];
+  if (isUnknown(s)) return ['warn', 'Unknown'];
+  if (s.state === 'activating') return ['warn', 'Starting'];
+  if (isSick(s)) return ['warn', 'Not answering'];
+  if (isUp(s)) return ['up', 'Up'];
+  return ['na', 'Static'];
+}
+
+function svcMeta(s) {
+  const meta = [];
+  if (s.uptime_sec) meta.push(`up <b>${fmtDuration(s.uptime_sec)}</b>`);
+  if (s.mem_mb)     meta.push(`<b>${fmtBytesMB(s.mem_mb)}</b>`);
+  if (s.restarts)   meta.push(`<b>${s.restarts}</b> restarts`);
+  if (!s.unit)      meta.push('static site');
+  if (isOff(s))     meta.push('auto-start <b>disabled</b>');
+  // Mid-deploy the health check fails because the unit is stopped on purpose;
+  // reporting that as "health failing" states a symptom of nothing.
+  if (s.has_health && !isDeploying(s)) meta.push(s.http_ok ? 'health <b>ok</b>' : 'health <b>failing</b>');
+  return meta.map(m => `<span>${m}</span>`).join('<span class="sep">·</span>');
+}
+
+function svcVer(s) {
+  const d = deployInfo[s.name] || {};
+  const stale = d.tag && d.latest && !d.up_to_date;
+  // The incoming tag rides on the public feed, so the version being installed
+  // shows even when signed out — unlike d.tag, which needs a session.
+  if (isDeploying(s) && s.deploy_tag) {
+    return `${d.tag ? `${esc(d.tag)} → ` : ''}<span class="new">${esc(s.deploy_tag)}</span>`;
+  }
+  if (!d.tag) return '';
+  return stale ? `<span class="old">${esc(d.tag)}</span> → ${esc(d.latest)}` : esc(d.tag);
+}
+
+// Cards live across frames, keyed by service name, and get patched. Rebuilding
+// the grid every second is what made the page impossible to read: it wiped any
+// selection, dropped hover, and restarted the deploying lamp's pulse mid-blink.
+const appCards = new Map();   // service name -> card element
+const infraRows = new Map();  // service name -> row element
+
+// A card is an <a> when there is somewhere to go and a <div> when there is not,
+// so the element itself is remade only if that ever changes.
+function shell(s, cls, inner, store) {
+  let el = store.get(s.name);
+  const want = s.url ? 'A' : 'DIV';
+  if (el && el.tagName !== want) { el.remove(); el = null; }
+  if (!el) {
+    el = document.createElement(want === 'A' ? 'a' : 'div');
+    el.className = cls;
+    if (s.url) { el.href = s.url; el.target = '_blank'; el.rel = 'noopener'; }
+    el.innerHTML = inner;
+    store.set(s.name, el);
+  }
+  return el;
+}
+
+function appCard(s) {
+  return shell(s, 'card', `
+    <div class="card-top">
+      <span class="lamp"></span>
+      <span class="card-name"></span>
+      <span class="badge"></span>
+    </div>
+    <div class="card-meta"></div>
+    <div class="card-ver"></div>`, appCards);
+}
+
+function infraRow(s) {
+  return shell(s, 'irow', `
+    <span class="lamp"></span>
+    <span class="nm"></span>
+    <span class="up"></span>`, infraRows);
+}
+
+// Put the children in the given order, touching the DOM only where it is already
+// wrong, and drop the ones that no longer exist. Moving a node restarts its CSS
+// animations, so a pulsing "deploying" lamp must not be re-inserted on a frame
+// that changed nothing about it.
+function place(parent, els, store) {
+  els.forEach((el, i) => {
+    if (parent.children[i] !== el) parent.insertBefore(el, parent.children[i] || null);
+  });
+  for (const [name, el] of store) {
+    if (!els.includes(el)) { el.remove(); store.delete(name); }
+  }
 }
 
 function renderApps(services) {
   const apps = services.filter(s => s.group === 'app');
   const el = $('apps');
-  if (!apps.length) { el.innerHTML = '<div class="empty">No services configured.</div>'; return; }
+  if (!apps.length) {
+    setHTML(el, '<div class="empty">No services configured.</div>');
+    appCards.clear();
+    return;
+  }
+  el.querySelector('.empty')?.remove();
 
   // Anything broken sorts to the top: you should never have to hunt for it.
   const rank = (s) => isDown(s) ? 0 : isSick(s) ? 1 : isUnknown(s) ? 2 : 3;
   apps.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 
-  el.innerHTML = apps.map(s => {
-    const d = deployInfo[s.name] || {};
-    const stale = d.tag && d.latest && !d.up_to_date;
+  const cards = apps.map(s => {
+    const card = appCard(s);
+    const [badgeCls, badgeText] = svcBadge(s);
+    setClass(card, 'card' + (isDeploying(s) ? ' busy' : isDown(s) ? ' down' : ''));
+    setClass(card.querySelector('.lamp'), 'lamp ' + svcLamp(s));
+    setText(card.querySelector('.card-name'), s.name);
+    setClass(card.querySelector('.badge'), 'badge ' + badgeCls);
+    setText(card.querySelector('.badge'), badgeText);
+    setHTML(card.querySelector('.card-meta'), svcMeta(s));
 
-    const meta = [];
-    if (s.uptime_sec) meta.push(`up <b>${fmtDuration(s.uptime_sec)}</b>`);
-    if (s.mem_mb)     meta.push(`<b>${fmtBytesMB(s.mem_mb)}</b>`);
-    if (s.restarts)   meta.push(`<b>${s.restarts}</b> restarts`);
-    if (!s.unit)      meta.push('static site');
-    if (isOff(s))     meta.push('auto-start <b>disabled</b>');
-    // Mid-deploy the health check fails because the unit is stopped on purpose;
-    // reporting that as "health failing" states a symptom of nothing.
-    if (s.has_health && !isDeploying(s)) meta.push(s.http_ok ? 'health <b>ok</b>' : 'health <b>failing</b>');
-
-    // The incoming tag rides on the public feed, so the version being installed
-    // shows even when signed out — unlike d.tag, which needs a session.
-    const ver = isDeploying(s) && s.deploy_tag
-      ? `<div class="card-ver">${d.tag ? `${esc(d.tag)} → ` : ''}<span class="new">${esc(s.deploy_tag)}</span></div>`
-      : d.tag
-      ? `<div class="card-ver">${stale
-          ? `<span class="old">${esc(d.tag)}</span> → ${esc(d.latest)}`
-          : esc(d.tag)}</div>`
-      : '';
-
-    const tag = s.url ? 'a' : 'div';
-    const attrs = s.url ? ` href="${esc(s.url)}" target="_blank" rel="noopener"` : '';
-    const tone = isDeploying(s) ? ' busy' : isDown(s) ? ' down' : '';
-    return `<${tag} class="card${tone}"${attrs}>
-        <div class="card-top">
-          <span class="lamp ${svcLamp(s)}"></span>
-          <span class="card-name">${esc(s.name)}</span>
-          ${svcBadge(s)}
-        </div>
-        <div class="card-meta">${meta.map(m => `<span>${m}</span>`).join('<span class="sep">·</span>')}</div>
-        ${ver}
-      </${tag}>`;
-  }).join('');
+    const verHTML = svcVer(s);
+    const ver = card.querySelector('.card-ver');
+    setHTML(ver, verHTML);
+    setHidden(ver, !verHTML);   // an empty version line must not take its margin
+    return card;
+  });
+  place(el, cards, appCards);
 
   const down = apps.filter(needsHelp).length;
   const busy = apps.filter(isDeploying).length;
-  $('apps-note').textContent = down
+  setText($('apps-note'), down
     ? `${down} ${down === 1 ? 'needs' : 'need'} attention`
     : busy
     ? `${busy} deploying`
-    : `${apps.length} healthy`;
+    : `${apps.length} healthy`);
 }
 
 function renderInfra(services) {
   const infra = services.filter(s => s.group === 'infra');
-  $('infra').innerHTML = infra.map(s => {
-    const tag = s.url ? 'a' : 'div';
-    const attrs = s.url ? ` href="${esc(s.url)}" target="_blank" rel="noopener"` : '';
-    const note = s.uptime_sec ? fmtDuration(s.uptime_sec)
+  const rows = infra.map(s => {
+    const row = infraRow(s);
+    setClass(row.querySelector('.lamp'), 'lamp ' + svcLamp(s));
+    setText(row.querySelector('.nm'), s.name);
+    setText(row.querySelector('.up'), s.uptime_sec ? fmtDuration(s.uptime_sec)
       : isDown(s) ? 'down'
       : isOff(s) ? 'off'
       : isUnknown(s) ? 'unknown'
-      : '—';
-    return `<${tag} class="irow"${attrs}>
-        <span class="lamp ${svcLamp(s)}"></span>
-        <span class="nm">${esc(s.name)}</span>
-        <span class="up">${note}</span>
-      </${tag}>`;
-  }).join('');
+      : '—');
+    return row;
+  });
+  place($('infra'), rows, infraRows);
 }
 
 /* ── verdict ────────────────────────────────────────────── */
@@ -717,12 +797,13 @@ function renderVerdict(d) {
       + ` · host up ${fmtDuration(d.host.uptime_sec)}`;
   }
 
-  v.className = 'verdict ' + cls;
-  $('verdict-glyph').textContent = glyph;
-  $('verdict-title').textContent = title;
-  $('verdict-sub').textContent = sub;
+  setClass(v, 'verdict ' + cls);
+  setText($('verdict-glyph'), glyph);
+  setText($('verdict-title'), title);
+  setText($('verdict-sub'), sub);
 
-  document.title = broken.length ? `(${broken.length}) VPS Health` : 'VPS Health';
+  const docTitle = broken.length ? `(${broken.length}) VPS Health` : 'VPS Health';
+  if (document.title !== docTitle) document.title = docTitle;
 }
 
 /* ── KPIs ───────────────────────────────────────────────── */
@@ -733,31 +814,31 @@ function renderKPIs(d) {
   const cores = d.host.cores || 1;
   const loadPct = 100 * d.host.load1 / cores;
 
-  $('k-cpu').textContent = fmt1(d.cpu.overall);
-  $('k-cpu-sub').textContent = `${cores} core${cores === 1 ? '' : 's'}`;
-  $('kpi-cpu').className = 'kpi ' + level(d.cpu.overall);
+  setText($('k-cpu'), fmt1(d.cpu.overall));
+  setText($('k-cpu-sub'), `${cores} core${cores === 1 ? '' : 's'}`);
+  setClass($('kpi-cpu'), 'kpi ' + level(d.cpu.overall));
 
-  $('k-mem').textContent = fmt1(memPct);
-  $('k-mem-sub').textContent = `${fmtBytesMB(d.mem.used_mb)} of ${fmtBytesMB(d.mem.total_mb)}`;
-  $('kpi-mem').className = 'kpi ' + level(memPct);
+  setText($('k-mem'), fmt1(memPct));
+  setText($('k-mem-sub'), `${fmtBytesMB(d.mem.used_mb)} of ${fmtBytesMB(d.mem.total_mb)}`);
+  setClass($('kpi-mem'), 'kpi ' + level(memPct));
 
   if (worst) {
-    $('k-disk').textContent = fmt1(worst.used_pct);
-    $('k-disk-sub').textContent = `${fmtGB(worst.free_gb)} free on ${worst.mount}`;
-    $('kpi-disk').className = 'kpi ' + level(worst.used_pct);
+    setText($('k-disk'), fmt1(worst.used_pct));
+    setText($('k-disk-sub'), `${fmtGB(worst.free_gb)} free on ${worst.mount}`);
+    setClass($('kpi-disk'), 'kpi ' + level(worst.used_pct));
   }
 
-  $('k-load').textContent = fmt1(d.host.load1);
-  $('k-load-sub').textContent = `${fmt1(d.host.load5)} · ${fmt1(d.host.load15)} (5m · 15m)`;
-  $('kpi-load').className = 'kpi ' + level(loadPct);
+  setText($('k-load'), fmt1(d.host.load1));
+  setText($('k-load-sub'), `${fmt1(d.host.load5)} · ${fmt1(d.host.load15)} (5m · 15m)`);
+  setClass($('kpi-load'), 'kpi ' + level(loadPct));
 
-  $('k-up').textContent = fmtDuration(d.host.uptime_sec);
-  $('k-up-sub').textContent = d.host.kernel || '';
+  setText($('k-up'), fmtDuration(d.host.uptime_sec));
+  setText($('k-up-sub'), d.host.kernel || '');
 }
 
 /* ── disks ──────────────────────────────────────────────── */
 function renderDisks(disks) {
-  $('disks').innerHTML = disks.map(x => `
+  setHTML($('disks'), disks.map(x => `
     <div>
       <div class="disk-h">
         <span class="disk-m">${esc(x.mount)}<span class="disk-d">${esc(x.device)}</span></span>
@@ -765,7 +846,7 @@ function renderDisks(disks) {
       </div>
       <div class="meter"><i class="${level(x.used_pct)}" style="width:${x.used_pct.toFixed(1)}%"></i></div>
       <div class="disk-f">${fmt1(x.used_pct)}% used · ${fmtGB(x.free_gb)} free</div>
-    </div>`).join('');
+    </div>`).join(''));
 }
 
 /* ── per-core strip ─────────────────────────────────────── */
@@ -780,8 +861,8 @@ function renderCores(cores) {
     const bar = $(`core-${i}`);
     if (!bar) return;
     bar.style.width = c.toFixed(0) + '%';
-    bar.className = level(c);
-    $(`core-l-${i}`).textContent = Math.round(c) + '%';
+    setClass(bar, level(c));
+    setText($(`core-l-${i}`), Math.round(c) + '%');
   });
 }
 
@@ -793,7 +874,7 @@ function apply(d) {
 
   // CPU
   push(cpuData, d.cpu.overall);
-  $('cpu-val').textContent = fmt1(d.cpu.overall);
+  setText($('cpu-val'), fmt1(d.cpu.overall));
   if (d.cpu.cores) renderCores(d.cpu.cores);
 
   // Memory
@@ -802,17 +883,17 @@ function apply(d) {
   push(memCached, d.mem.cached_mb);
   push(memBuffers, d.mem.buffers_mb);
   const memPct = 100 * d.mem.used_mb / memTotal;
-  $('mem-val').textContent = fmtBytesMB(d.mem.used_mb);
-  $('mem-of').textContent = ` of ${fmtBytesMB(d.mem.total_mb)}`;
+  setText($('mem-val'), fmtBytesMB(d.mem.used_mb));
+  setText($('mem-of'), ` of ${fmtBytesMB(d.mem.total_mb)}`);
   const bar = $('mem-bar');
   bar.style.width = memPct.toFixed(1) + '%';
-  bar.className = level(memPct);
-  $('l-used').textContent = fmtBytesMB(d.mem.used_mb);
-  $('l-cached').textContent = fmtBytesMB(d.mem.cached_mb);
-  $('l-buf').textContent = fmtBytesMB(d.mem.buffers_mb);
+  setClass(bar, level(memPct));
+  setText($('l-used'), fmtBytesMB(d.mem.used_mb));
+  setText($('l-cached'), fmtBytesMB(d.mem.cached_mb));
+  setText($('l-buf'), fmtBytesMB(d.mem.buffers_mb));
   if (d.mem.swap_total_mb > 0) {
     $('l-swap-wrap').hidden = false;
-    $('l-swap').textContent = `${fmtBytesMB(d.mem.swap_used_mb)} / ${fmtBytesMB(d.mem.swap_total_mb)}`;
+    setText($('l-swap'), `${fmtBytesMB(d.mem.swap_used_mb)} / ${fmtBytesMB(d.mem.swap_total_mb)}`);
   }
 
   // Network — rescale to the busiest sample in view, with a floor so an idle box
@@ -832,15 +913,15 @@ function apply(d) {
   if (nets.length) {
     const rx = nets.reduce((a, n) => a + n.rx_mbs, 0);
     const tx = nets.reduce((a, n) => a + n.tx_mbs, 0);
-    $('net-val').textContent = fmtRate(rx + tx);
-    $('net-legend').innerHTML = nets.map(n =>
+    setText($('net-val'), fmtRate(rx + tx));
+    setHTML($('net-legend'), nets.map(n =>
       `<span><i style="background:#3fb950"></i>${esc(n.iface)} in <b>${fmtRate(n.rx_mbs)}</b></span>
        <span><i style="background:#58a6ff"></i>${esc(n.iface)} out <b>${fmtRate(n.tx_mbs)}</b></span>`
-    ).join('');
+    ).join(''));
   }
 
   // Host, services, verdict
-  $('hostname').textContent = d.host.hostname || '';
+  setText($('hostname'), d.host.hostname || '');
   renderKPIs(d);
   if (d.disks?.length) renderDisks(d.disks);
   if (d.services?.length) {
@@ -849,15 +930,15 @@ function apply(d) {
     renderVerdict(d);
   }
 
-  $('foot').textContent = `Updated ${new Date(d.ts * 1000).toLocaleTimeString()} · streaming once a second`;
+  setText($('foot'), `Updated ${new Date(d.ts * 1000).toLocaleTimeString()} · streaming once a second`);
   redraw();
 }
 
 function setConn(live, text) {
   const pill = $('conn');
-  pill.className = 'pill ' + (live ? 'live' : 'stale');
-  pill.querySelector('.lamp').className = 'lamp';
-  $('conn-text').textContent = text;
+  setClass(pill, 'pill ' + (live ? 'live' : 'stale'));
+  setClass(pill.querySelector('.lamp'), 'lamp');
+  setText($('conn-text'), text);
 }
 
 function connect() {
