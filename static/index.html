@@ -618,8 +618,7 @@ function renderApps(services) {
     if (isOff(s))     meta.push('auto-start <b>disabled</b>');
     // Mid-deploy the health check fails because the unit is stopped on purpose;
     // reporting that as "health failing" states a symptom of nothing.
-    if (isDeploying(s))    meta.push('swapping the artifact and restarting');
-    else if (s.has_health) meta.push(s.http_ok ? 'health <b>ok</b>' : 'health <b>failing</b>');
+    if (s.has_health && !isDeploying(s)) meta.push(s.http_ok ? 'health <b>ok</b>' : 'health <b>failing</b>');
 
     // The incoming tag rides on the public feed, so the version being installed
     // shows even when signed out — unlike d.tag, which needs a session.
