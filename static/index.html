@@ -140,9 +140,16 @@
     --svc-5: #39c5cf;
     --svc-6: #7d8fd6;
     --svc-rest:  #8b949e;  /* the small services, folded together */
-    --sys:       #656c76;  /* everything else running on the box */
-    --cache:     #414a56;  /* page cache — reclaimable, so it is nearly free */
-    --free:      #3fb950;  /* actually free */
+    --sys:       #656c76;  /* everything else running on the VPS */
+
+    /* Free memory and page cache are the same colour one step apart, because
+       they are the same thing to a degree: cache is memory you can have back the
+       moment you ask, you just pay a disk read for it. Grey said "spoken for",
+       which is the opposite of true — and it made the free memory look
+       like the VPS was out of room when 1 GB of it was cache.
+       Both greens clear 3:1 on the panel and sit deltaE 26 apart. */
+    --cache:     #338048;  /* yours when you need it — at the cost of a disk read */
+    --free:      #3fb950;  /* yours right now */
   }
 
   .membar {
@@ -374,7 +381,7 @@
   <section>
     <div class="sec-head">
       <h3>Infrastructure</h3>
-      <span class="sec-note">Keeps the box serving</span>
+      <span class="sec-note">Keeps the VPS serving</span>
     </div>
     <div class="infra" id="infra"></div>
   </section>
@@ -449,7 +456,7 @@ function fmtGB(gb) {
   if (gb >= 1) return gb.toFixed(1) + ' GB';
   return Math.round(gb * 1024) + ' MB';
 }
-// The box idles at a few KB/s, which reads as a flat "0.0 MB/s" — scale the unit
+// The VPS idles at a few KB/s, which reads as a flat "0.0 MB/s" — scale the unit
 // to the traffic instead of forcing everything into megabytes.
 function fmtRate(mbs) {
   const kbs = mbs * 1024;
@@ -734,15 +741,15 @@ function renderMemBar(d) {
 
   const cache = d.mem.cached_mb + d.mem.buffers_mb;
   const free = d.mem.free_mb;
-  // Whatever is left is the rest of the box: the OS, postgres, dockerd, the
+  // Whatever is left is the rest of the VPS: the OS, postgres, dockerd, the
   // kernel. Naming it honestly beats quietly folding it into a service.
   const other = Math.max(0, total - free - cache - sorted.reduce((a, s) => a + s.mem_mb, 0));
 
   const segs = [
     ...named.map(s => ({ label: s.name, mb: s.mem_mb, colour: colourFor(s.name) })),
     { label: `${rest.length} smaller services`, mb: restMB, colour: REST },
-    { label: 'Everything else on the box', mb: other, colour: 'var(--sys)' },
-    { label: 'Page cache (reclaimable)', mb: cache, colour: 'var(--cache)' },
+    { label: 'Everything else running', mb: other, colour: 'var(--sys)' },
+    { label: 'Cached files — free when needed', mb: cache, colour: 'var(--cache)' },
     { label: 'Free', mb: free, colour: 'var(--free)' },
   ].filter(x => x.mb > 0);
 
@@ -869,7 +876,7 @@ function renderApps(services) {
   }
   el.querySelector('.empty')?.remove();
 
-  // Heaviest first — on a box this tight, "what is eating the RAM" is the question
+  // Heaviest first — on a VPS this tight, "what is eating the RAM" is the question
   // you come here to answer. But anything broken still outranks it: a down service
   // reports 0 MB, so sorting on memory alone would bury the one thing you must see.
   apps.sort(byTroubleThenMemory);
@@ -1068,7 +1075,7 @@ function apply(d) {
     setText($('l-swap'), `${fmtBytesMB(d.mem.swap_used_mb)} / ${fmtBytesMB(d.mem.swap_total_mb)}`);
   }
 
-  // Network — rescale to the busiest sample in view, with a floor so an idle box
+  // Network — rescale to the busiest sample in view, with a floor so an idle VPS
   // does not draw noise as if it were a spike.
   const nets = d.nets || [];
   nets.forEach(n => {
