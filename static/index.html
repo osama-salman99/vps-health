@@ -708,8 +708,7 @@ function renderVerdict(d) {
   } else if (busy.length) {
     cls = 'busy'; glyph = '↻';
     title = busy.length === 1 ? `Deploying ${busy[0].name}` : `Deploying ${busy.length} services`;
-    sub = busy.map(s => s.deploy_tag ? `${s.name} → ${s.deploy_tag}` : s.name).join(' · ')
-      + ' · it will restart, and that is not an outage';
+    sub = busy.map(s => s.deploy_tag ? `${s.name} → ${s.deploy_tag}` : s.name).join(' · ');
   } else {
     cls = 'ok'; glyph = '✓';
     title = 'All systems operational';
