@@ -596,6 +596,20 @@ const isSick      = (s) => !isDeploying(s) && s.state === 'active' && s.has_heal
 const isUp        = (s) => s.active && (!s.has_health || s.http_ok);
 const needsHelp   = (s) => isDown(s) || isSick(s);
 
+// Trouble first, then heaviest first, then by name.
+//
+// The memory is rounded to 10 MB before it is compared. Sorting on a live figure
+// means the order is itself live, and two services a few MB apart would trade
+// places on every poll — cards jumping around under the cursor, and every moved
+// node restarting its CSS animation. Rounding makes the order change only when
+// something actually changes.
+const trouble = (s) => isDown(s) ? 0 : isSick(s) ? 1 : isUnknown(s) ? 2 : 3;
+const heft = (s) => Math.round((s.mem_mb || 0) / 10);
+const byTroubleThenMemory = (a, b) =>
+  trouble(a) - trouble(b) ||
+  heft(b) - heft(a) ||
+  a.name.localeCompare(b.name);
+
 function svcLamp(s) {
   if (isDeploying(s)) return 'busy';
   if (isDown(s)) return 'down';
@@ -715,9 +729,10 @@ function renderApps(services) {
   }
   el.querySelector('.empty')?.remove();
 
-  // Anything broken sorts to the top: you should never have to hunt for it.
-  const rank = (s) => isDown(s) ? 0 : isSick(s) ? 1 : isUnknown(s) ? 2 : 3;
-  apps.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  // Heaviest first — on a box this tight, "what is eating the RAM" is the question
+  // you come here to answer. But anything broken still outranks it: a down service
+  // reports 0 MB, so sorting on memory alone would bury the one thing you must see.
+  apps.sort(byTroubleThenMemory);
 
   const cards = apps.map(s => {
     const card = appCard(s);
@@ -747,16 +762,19 @@ function renderApps(services) {
 }
 
 function renderInfra(services) {
-  const infra = services.filter(s => s.group === 'infra');
+  const infra = services.filter(s => s.group === 'infra').sort(byTroubleThenMemory);
   const rows = infra.map(s => {
     const row = infraRow(s);
     const p = row._parts;
     setClass(p.lamp, 'lamp ' + svcLamp(s));
     setText(p.name, s.name);
-    setText(p.note, s.uptime_sec ? fmtDuration(s.uptime_sec)
+    // Show the memory these are now ordered by. An order whose key is invisible
+    // just reads as arbitrary; uptime only fills in when there is no reading.
+    setText(p.note, s.mem_mb ? fmtBytesMB(s.mem_mb)
       : isDown(s) ? 'down'
       : isOff(s) ? 'off'
       : isUnknown(s) ? 'unknown'
+      : s.uptime_sec ? fmtDuration(s.uptime_sec)
       : '—');
     return row;
   });
