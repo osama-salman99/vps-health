@@ -85,9 +85,21 @@ func ReadContainer(t ContainerTarget) ServiceStatus {
 	// The cgroup carries the numbers that matter: what it is using, and how close
 	// that is to the limit it dies at.
 	scope := filepath.Join("/sys/fs/cgroup/system.slice", "docker-"+insp.ID+".scope")
-	if cur, ok := readCgroupInt(scope, "memory.current"); ok {
-		s.MemMB = float64(cur) / 1024 / 1024
-	}
+
+	// Report what the container cannot give back, not memory.current.
+	//
+	// memory.current includes page cache, and this container does enough file I/O
+	// — jars, Gradle caches, node_modules, transcripts — to hold 500+ MB of it.
+	// That cache is dropped the moment anything needs the memory, so counting it
+	// overstates the container by a third and makes a healthy box look full. Only
+	// anon and slab can actually collide with the limit, which is why the /session
+	// guard already gates on exactly these two. The card and the guard must not
+	// disagree about how full the thing is.
+	//
+	// The systemd units do not need this treatment: their file cache is 0-8 MB, so
+	// their MemoryCurrent is honest already.
+	stat := readCgroupStat(scope)
+	s.MemMB = float64(stat["anon"]+stat["slab"]) / 1024 / 1024
 	if max, ok := readCgroupInt(scope, "memory.max"); ok {
 		s.MemMaxMB = float64(max) / 1024 / 1024
 	}
@@ -134,6 +146,24 @@ func readCgroupInt(dir, file string) (uint64, bool) {
 		return 0, false
 	}
 	return v, true
+}
+
+// readCgroupStat parses memory.stat into its key/value pairs.
+func readCgroupStat(dir string) map[string]uint64 {
+	out := map[string]uint64{}
+	b, err := os.ReadFile(filepath.Join(dir, "memory.stat"))
+	if err != nil {
+		return out
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if k, v, ok := strings.Cut(strings.TrimSpace(line), " "); ok {
+			n, err := strconv.ParseUint(v, 10, 64)
+			if err == nil {
+				out[k] = n
+			}
+		}
+	}
+	return out
 }
 
 // cgroupOOMKills is how many processes the kernel has killed inside this cgroup
