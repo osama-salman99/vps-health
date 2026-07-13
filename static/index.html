@@ -1007,8 +1007,14 @@ function renderKPIs(d) {
     setClass($('kpi-disk'), 'kpi ' + level(worst.used_pct));
   }
 
-  setText($('k-load'), fmt1(d.host.load1));
-  setText($('k-load-sub'), `${fmt1(d.host.load5)} · ${fmt1(d.host.load15)} (5m · 15m)`);
+  // Load average has no unit: it counts the processes running or waiting for a
+  // CPU (and, on Linux, waiting on disk). A bare "0.4" says nothing on its own —
+  // it only means something against the number of cores there are to run on, and
+  // 0.4 is idle here but would be a queue on a single-core machine. So show the
+  // ceiling next to it, which is also the number the amber/red thresholds use.
+  setHTML($('k-load'), `${fmt1(d.host.load1)}<small> of ${cores}</small>`);
+  setText($('k-load-sub'),
+    `${Math.round(loadPct)}% of ${cores} core${cores === 1 ? '' : 's'} · ${fmt1(d.host.load5)} · ${fmt1(d.host.load15)} (5m · 15m)`);
   setClass($('kpi-load'), 'kpi ' + level(loadPct));
 
   setText($('k-up'), fmtDuration(d.host.uptime_sec));
