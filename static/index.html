@@ -126,6 +126,44 @@
   .kpi.warn .v { color: var(--amber); }
   .kpi.bad  .v { color: var(--red); }
 
+  /* ---------- memory bar ----------
+     Six service hues, chosen by running a colour-blindness check rather than by
+     eye: worst any-pair deltaE is 13.6 under protan/deutan/tritan, and all six
+     clear 3:1 on the panel. Red and amber are reserved for danger and green for
+     free memory, which leaves the cyan-blue-pink arc — hence a blue family with
+     cyan and pink accents. */
+  :root {
+    --svc-1: #79c0ff;
+    --svc-2: #1f6feb;
+    --svc-3: #f778ba;
+    --svc-4: #58a6ff;
+    --svc-5: #39c5cf;
+    --svc-6: #7d8fd6;
+    --svc-rest:  #8b949e;  /* the small services, folded together */
+    --sys:       #656c76;  /* everything else running on the box */
+    --cache:     #414a56;  /* page cache — reclaimable, so it is nearly free */
+    --free:      #3fb950;  /* actually free */
+  }
+
+  .membar {
+    display: flex; gap: 2px;              /* the gap IS the separator — no borders */
+    height: 26px; margin-bottom: 10px;
+    background: var(--line-soft); border-radius: 6px; overflow: hidden;
+  }
+  .memseg { height: 100%; min-width: 2px; transition: width .6s ease; }
+  .memseg:first-child { border-radius: 6px 0 0 6px; }
+  .memseg:last-child  { border-radius: 0 6px 6px 0; }
+
+  .mem-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.75rem; color: var(--ink-faint); }
+  .mem-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .mem-legend b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* the swatch that ties a service to its slice */
+  .sw {
+    width: 9px; height: 9px; border-radius: 2px; flex: none;
+    display: inline-block; vertical-align: middle;
+  }
+
   /* ---------- sections ---------- */
   section { margin-bottom: 26px; }
   .sec-head {
@@ -315,6 +353,15 @@
       <div class="s" id="k-up-sub">—</div>
     </div>
   </div>
+
+  <section>
+    <div class="sec-head">
+      <h3>Memory</h3>
+      <span class="sec-note" id="mem-note"></span>
+    </div>
+    <div class="membar" id="membar"></div>
+    <div class="mem-legend" id="mem-legend"></div>
+  </section>
 
   <section>
     <div class="sec-head">
@@ -634,6 +681,85 @@ function svcBadge(s) {
   return ['na', 'Static'];
 }
 
+/* ── memory colours ──────────────────────────────────────
+   A colour belongs to a service, not to a position in the list. If it were
+   assigned by rank, a service overtaking another would repaint them both and
+   the swatch you learned five seconds ago would now mean something else. So the
+   first six services to appear claim a slot and keep it. */
+const SLOTS = ['var(--svc-1)', 'var(--svc-2)', 'var(--svc-3)',
+               'var(--svc-4)', 'var(--svc-5)', 'var(--svc-6)'];
+const REST = 'var(--svc-rest)';
+const svcColour = new Map();   // name -> colour, for the life of the page
+
+function colourFor(name) {
+  return svcColour.get(name) || REST;
+}
+
+// The six biggest get their own hue; the tail shares one. Past about eight, hues
+// stop being distinguishable under colour blindness — and a 5 MB sliver would be
+// invisible in the bar anyway, so it is a slot spent on nothing.
+function assignColours(services) {
+  // Let a slot go when its service does. Without this, deleting a service (as
+  // timer-service was today) would leave its colour permanently claimed, and the
+  // next service to grow into the top six would be stuck with the grey tail.
+  const live = new Set(services.map(s => s.name));
+  for (const name of svcColour.keys()) {
+    if (!live.has(name)) svcColour.delete(name);
+  }
+
+  const big = services
+    .filter(s => s.mem_mb > 0)
+    .sort((a, b) => b.mem_mb - a.mem_mb)
+    .slice(0, SLOTS.length);
+
+  for (const s of big) {
+    if (svcColour.has(s.name)) continue;
+    const taken = new Set(svcColour.values());
+    const free = SLOTS.find(c => !taken.has(c));
+    if (free) svcColour.set(s.name, free);
+  }
+}
+
+function renderMemBar(d) {
+  const total = d.mem.total_mb;
+  if (!total) return;
+
+  const services = (d.services || []).filter(s => s.mem_mb > 0);
+  assignColours(services);
+  const sorted = [...services].sort((a, b) => b.mem_mb - a.mem_mb);
+
+  const named = sorted.filter(s => svcColour.has(s.name));
+  const rest  = sorted.filter(s => !svcColour.has(s.name));
+  const restMB = rest.reduce((a, s) => a + s.mem_mb, 0);
+
+  const cache = d.mem.cached_mb + d.mem.buffers_mb;
+  const free = d.mem.free_mb;
+  // Whatever is left is the rest of the box: the OS, postgres, dockerd, the
+  // kernel. Naming it honestly beats quietly folding it into a service.
+  const other = Math.max(0, total - free - cache - sorted.reduce((a, s) => a + s.mem_mb, 0));
+
+  const segs = [
+    ...named.map(s => ({ label: s.name, mb: s.mem_mb, colour: colourFor(s.name) })),
+    { label: `${rest.length} smaller services`, mb: restMB, colour: REST },
+    { label: 'Everything else on the box', mb: other, colour: 'var(--sys)' },
+    { label: 'Page cache (reclaimable)', mb: cache, colour: 'var(--cache)' },
+    { label: 'Free', mb: free, colour: 'var(--free)' },
+  ].filter(x => x.mb > 0);
+
+  setHTML($('membar'), segs.map(x =>
+    `<div class="memseg" style="width:${(100 * x.mb / total).toFixed(2)}%;background:${x.colour}"
+          title="${esc(x.label)} — ${fmtBytesMB(x.mb)} (${(100 * x.mb / total).toFixed(1)}%)"></div>`
+  ).join(''));
+
+  // The service cards are the legend for their own slices, so only the four
+  // things that are not services need naming here.
+  setHTML($('mem-legend'), segs.slice(-4).map(x =>
+    `<span><i class="sw" style="background:${x.colour}"></i>${esc(x.label)} <b>${fmtBytesMB(x.mb)}</b></span>`
+  ).join(''));
+
+  setText($('mem-note'), `${fmtBytesMB(total - free)} used of ${fmtBytesMB(total)}`);
+}
+
 function svcMeta(s) {
   const meta = [];
   if (s.uptime_sec) meta.push(`up <b>${fmtDuration(s.uptime_sec)}</b>`);
@@ -644,7 +770,8 @@ function svcMeta(s) {
     const pct = s.mem_max_mb ? 100 * s.mem_mb / s.mem_max_mb : 0;
     const cls = pct >= 90 ? ' class="bad"' : pct >= 75 ? ' class="warn"' : '';
     const cap = s.mem_max_mb ? ` <span class="cap">of ${fmtBytesMB(s.mem_max_mb)}</span>` : '';
-    meta.push(`<b${cls}>${fmtBytesMB(s.mem_mb)}</b>${cap}`);
+    const sw = `<i class="sw" style="background:${colourFor(s.name)}"></i> `;
+    meta.push(`${sw}<b${cls}>${fmtBytesMB(s.mem_mb)}</b>${cap}`);
   }
   if (s.oom_kills)  meta.push(`<b class="bad">${s.oom_kills}</b> OOM ${s.oom_kills === 1 ? 'kill' : 'kills'}`);
   if (s.restarts)   meta.push(`<b>${s.restarts}</b> restarts`);
@@ -781,9 +908,11 @@ function renderInfra(services) {
     const p = row._parts;
     setClass(p.lamp, 'lamp ' + svcLamp(s));
     setText(p.name, s.name);
-    // Show the memory these are now ordered by. An order whose key is invisible
-    // just reads as arbitrary; uptime only fills in when there is no reading.
-    setText(p.note, s.mem_mb ? fmtBytesMB(s.mem_mb)
+    // Show the memory these are now ordered by, carrying the same swatch as its
+    // slice of the bar. An order whose key is invisible just reads as arbitrary;
+    // uptime only fills in when there is no reading to show.
+    setHTML(p.note, s.mem_mb
+      ? `<i class="sw" style="background:${colourFor(s.name)}"></i> ${fmtBytesMB(s.mem_mb)}`
       : isDown(s) ? 'down'
       : isOff(s) ? 'off'
       : isUnknown(s) ? 'unknown'
@@ -966,6 +1095,7 @@ function apply(d) {
   // Host, services, verdict
   setText($('hostname'), d.host.hostname || '');
   renderKPIs(d);
+  renderMemBar(d);
   if (d.disks?.length) renderDisks(d.disks);
   if (d.services?.length) {
     renderApps(d.services);
