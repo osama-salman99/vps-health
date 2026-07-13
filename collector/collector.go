@@ -41,7 +41,6 @@ var infraServices = []metrics.ServiceTarget{
 	{Name: "coder", Unit: "coder.service", PublicURL: "https://coder.example.test", Group: metrics.GroupInfra},
 	{Name: "coder-favicon-proxy", Unit: "coder-favicon-proxy.service", Group: metrics.GroupInfra},
 	{Name: "timer-service", Unit: "timer-service.service", PublicURL: "https://timer.example.test", Group: metrics.GroupInfra},
-	{Name: "remote-control", Unit: "remote-control-trigger.service", PublicURL: "https://claude.example.test", Group: metrics.GroupInfra},
 	{Name: "build-watchdog", Unit: "build-watchdog.service", Group: metrics.GroupInfra},
 }
 
