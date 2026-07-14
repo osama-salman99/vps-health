@@ -238,6 +238,20 @@
   .card-ver .old { color: var(--amber); }
   .card-ver .new { color: var(--blue); }
 
+  /* ---------- what is inside a container ---------- */
+  /* The workspace is not a program, it is a machine full of them. Its slice of the
+     bar above gets drawn a second time here, split by what is actually holding it. */
+  .split { margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--line); }
+  .split-bar {
+    display: flex; gap: 2px; height: 8px; margin-bottom: 7px;
+    background: var(--line-soft); border-radius: 4px; overflow: hidden;
+  }
+  .split-bar i { height: 100%; min-width: 2px; transition: width .6s ease; }
+  .split-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.72rem; color: var(--ink-faint); }
+  .split-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .split-legend b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .split-legend em { font-style: normal; opacity: .7; }   /* the ×3 */
+
   /* ---------- infra rows ---------- */
   .infra {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 1px;
@@ -773,6 +787,43 @@ function renderMemBar(d) {
   setText($('mem-note'), `${fmtBytesMB(total - free)} used of ${fmtBytesMB(total)}`);
 }
 
+/* ── what is inside a container ──────────────────────────
+   The workspace is the largest thing on this page every time you load it, and one
+   number for "three Claude sessions and whatever they started" only ever says "it
+   is big" — never "a Gradle daemon has been sitting on a lot of memory for hours".
+
+   The parts are drawn in tints of the service's own colour, so the strip reads as
+   that slice of the bar above, opened up — rather than as five new services that
+   just appeared. Tints descend with size, which makes the ramp itself the
+   ordering, and spends no new hues: past about eight, hues stop being telling
+   apart under colour blindness, and those are already spent on the bar. */
+const TINTS = [100, 74, 56, 42, 32, 24];
+
+function tint(colour, i) {
+  if (i === 0) return colour;
+  // Mixed toward the same neutral that means "everything else": same hue, quieter.
+  return `color-mix(in oklab, ${colour} ${TINTS[i] ?? 18}%, var(--sys))`;
+}
+
+function renderSplit(el, s) {
+  const parts = s.breakdown || [];
+  const total = parts.reduce((a, p) => a + p.mem_mb, 0);
+  setHidden(el, !total);
+  if (!total) return;
+
+  // The kernel's own memory is not a program and never gets the app's colour.
+  const base = colourFor(s.name);
+  const colour = (p, i) => p.name.startsWith('Kernel') ? 'var(--sys)' : tint(base, i);
+  const pct = p => (100 * p.mem_mb / total).toFixed(2);
+
+  setHTML(el, `<div class="split-bar">${parts.map((p, i) =>
+      `<i style="width:${pct(p)}%;background:${colour(p, i)}"
+          title="${esc(p.name)} — ${fmtBytesMB(p.mem_mb)}"></i>`).join('')}</div>
+    <div class="split-legend">${parts.map((p, i) =>
+      `<span><i class="sw" style="background:${colour(p, i)}"></i>${esc(p.name)}${
+        p.count > 1 ? ` <em>×${p.count}</em>` : ''} <b>${fmtBytesMB(p.mem_mb)}</b></span>`).join('')}</div>`);
+}
+
 // Point the icon at this service and let it appear only if it actually loads.
 // Starting hidden and revealing on load means a missing icon leaves no broken
 // image and no gap where one used to be.
@@ -858,9 +909,11 @@ function appCard(s) {
       <span class="badge"></span>
     </div>
     <div class="card-meta"></div>
+    <div class="split" hidden></div>
     <div class="card-ver"></div>`,
     appCards,
-    { lamp: '.lamp', ico: '.ico', name: '.card-name', badge: '.badge', meta: '.card-meta', ver: '.card-ver' });
+    { lamp: '.lamp', ico: '.ico', name: '.card-name', badge: '.badge', meta: '.card-meta',
+      split: '.split', ver: '.card-ver' });
 }
 
 function infraRow(s) {
@@ -913,6 +966,7 @@ function renderApps(services) {
     setClass(p.badge, 'badge ' + badgeCls);
     setText(p.badge, badgeText);
     setHTML(p.meta, svcMeta(s));
+    renderSplit(p.split, s);
 
     const verHTML = svcVer(s);
     setHTML(p.ver, verHTML);

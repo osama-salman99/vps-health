@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -104,8 +105,143 @@ func ReadContainer(t ContainerTarget) ServiceStatus {
 		s.MemMaxMB = float64(max) / 1024 / 1024
 	}
 	s.OOMKills = cgroupOOMKills(scope)
+	s.Breakdown = readBreakdown(scope, s.MemMB)
 
 	return s
+}
+
+// readBreakdown splits a container's memory across the processes inside it.
+//
+// The workspace sits at the top of the dashboard every single time, because it is
+// three Claude sessions and whatever they have started — and one number for all of
+// that says only "it is big", never "a Gradle daemon has been holding 700 MB doing
+// nothing since lunch", which is the thing you actually came to find out.
+//
+// Two decisions make the parts add up to the whole they are drawn under:
+//
+// Anonymous PSS, not RSS. RSS counts a shared page once per process, and the
+// Claude sessions share a large interpreter and its libraries — summing their RSS
+// gives more memory than the container holds, which would be a breakdown that
+// exceeds the thing it breaks down. PSS gives each sharer its fraction, so the
+// sum is honest. And *anonymous* PSS because the card's figure is anon+slab, page
+// cache deliberately excluded (see above): file-backed pages must be left out here
+// too, or the segments would total more than the bar they sit in.
+//
+// Whatever the processes do not account for is the kernel's own memory (slab,
+// stacks) plus anything that came and went between the two reads. It is named
+// rather than hidden, because a remainder folded silently into the largest group
+// is how a breakdown starts lying.
+func readBreakdown(scope string, totalMB float64) []ProcGroup {
+	pids := readCgroupProcs(scope)
+	if len(pids) == 0 {
+		return nil
+	}
+
+	groups := map[string]*ProcGroup{}
+	var accounted float64
+	for _, pid := range pids {
+		argv := readCmdline(pid)
+		if len(argv) == 0 {
+			continue // exited between listing and reading, or has no command line
+		}
+		name := classifyProc(argv)
+		g := groups[name]
+		if g == nil {
+			g = &ProcGroup{Name: name}
+			groups[name] = g
+		}
+		mb := pssAnonMB(pid)
+		g.MemMB += mb
+		g.Count++
+		accounted += mb
+	}
+
+	out := make([]ProcGroup, 0, len(groups)+1)
+	for _, g := range groups {
+		if g.MemMB >= 1 { // a sliver is a legend row nobody can see a segment for
+			out = append(out, *g)
+		}
+	}
+	if rest := totalMB - accounted; rest >= 1 {
+		out = append(out, ProcGroup{Name: "Kernel & overhead", MemMB: rest})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].MemMB > out[j].MemMB })
+	return out
+}
+
+// classifyProc names a process the way a person would. Order matters: the Gradle
+// daemon is a java process, and it is the one worth calling out by name — it is
+// the thing that quietly sits on half a gigabyte long after a build is done.
+func classifyProc(argv []string) string {
+	full := strings.Join(argv, " ")
+	exe := filepath.Base(argv[0])
+	switch {
+	case strings.Contains(full, "GradleDaemon"), strings.Contains(full, "gradle-daemon-main"):
+		return "Gradle daemon"
+	case exe == "java":
+		return "Java"
+	case strings.HasPrefix(exe, "claude"):
+		return "Claude sessions"
+	case exe == "coder":
+		return "Coder agent"
+	case strings.HasPrefix(exe, "tmux"):
+		return "tmux"
+	case exe == "node":
+		return "Node"
+	default:
+		return "Shells & tools"
+	}
+}
+
+// readCgroupProcs lists the processes in a cgroup. These are host PIDs — this
+// process runs on the host, outside the container's PID namespace — which is
+// exactly what makes /proc readable for them.
+func readCgroupProcs(dir string) []string {
+	b, err := os.ReadFile(filepath.Join(dir, "cgroup.procs"))
+	if err != nil {
+		return nil
+	}
+	pids := strings.Fields(string(b))
+	// A runaway build could fill this cgroup with short-lived compiler processes,
+	// and every entry costs a page-table walk below. The tail of that list is all
+	// slivers anyway; it lands in the remainder.
+	if len(pids) > 256 {
+		pids = pids[:256]
+	}
+	return pids
+}
+
+func readCmdline(pid string) []string {
+	b, err := os.ReadFile("/proc/" + pid + "/cmdline")
+	if err != nil || len(b) == 0 {
+		return nil
+	}
+	argv := strings.Split(strings.TrimRight(string(b), "\x00"), "\x00")
+	if len(argv) == 0 || argv[0] == "" {
+		return nil
+	}
+	return argv
+}
+
+// pssAnonMB is the process's fair share of the anonymous memory it holds: pages it
+// owns outright, plus its slice of any it shares.
+func pssAnonMB(pid string) float64 {
+	b, err := os.ReadFile("/proc/" + pid + "/smaps_rollup")
+	if err != nil {
+		return 0 // died mid-read, or a kernel thread with nothing to roll up
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		v, ok := strings.CutPrefix(line, "Pss_Anon:")
+		if !ok {
+			continue
+		}
+		kb, err := strconv.ParseFloat(strings.TrimSuffix(strings.TrimSpace(v), " kB"), 64)
+		if err != nil {
+			return 0
+		}
+		return kb / 1024
+	}
+	return 0
 }
 
 func inspect(name string) (dockerInspect, error) {

@@ -54,11 +54,25 @@ type ServiceStatus struct {
 	HTTPOk    bool   `json:"http_ok"`
 	PublicURL string `json:"url"`
 
+	// What is running inside, for the things that are not one program. A unit is a
+	// single service and its memory figure explains itself; the Coder workspace is
+	// a machine full of processes, and "coder-workspace, 2.4 GB" — permanently the
+	// largest number on the page — answers nothing on its own. Empty for units.
+	Breakdown []ProcGroup `json:"breakdown,omitempty"`
+
 	// A deploy is being installed right now. Stamped by the collector, which is
 	// the only place that can see both systemd and the deployer; this package
 	// probes the VPS and must not know that deploying is a thing.
 	Deploying bool   `json:"deploying"`
 	DeployTag string `json:"deploy_tag,omitempty"` // the version going in
+}
+
+// ProcGroup is one kind of process inside a container — all the Claude sessions,
+// or the Gradle daemon — with the memory they hold between them.
+type ProcGroup struct {
+	Name  string  `json:"name"`
+	MemMB float64 `json:"mem_mb"`
+	Count int     `json:"count"` // how many processes, so "×3" can be shown
 }
 
 // Down is a definitive outage: systemd was asked, and it says the unit is not
