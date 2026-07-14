@@ -1,8 +1,7 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <path fill="#1095c1" fill-rule="evenodd"
-        d="M4 30 L14 8 L32 18 L50 8 L60 30 L60 58 L4 58 Z
-           M8 34 L18 34 L18 42 L8 42 Z
-           M46 34 L56 34 L56 42 L46 42 Z
-           M28 44 L36 44 L36 58 L28 58 Z"/>
+<path fill="#0E8FA8" fill-rule="evenodd"
+      d="M14 58 L14 20 L20 20 L20 14 L26 14 L26 8 L38 8 L38 14 L44 14 L44 20 L50 20 L50 58 Z
+         M29 12 H35 V18 H29 Z
+         M18 27 H24 V34 H18 Z M29 27 H35 V34 H29 Z M40 27 H46 V34 H40 Z
+         M27 45 H37 V58 H27 Z"/>
 </svg>

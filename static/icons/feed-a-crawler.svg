@@ -1,6 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <path fill="#1095c1" fill-rule="evenodd"
-        d="M32 6 L4 28 L12 28 L12 58 L52 58 L52 28 L60 28 Z
-           M28 40 L36 40 L36 58 L28 58 Z"/>
+<path fill="#DB4A33" fill-rule="evenodd"
+      d="M32 6 L61 30 L53 30 L53 57 L11 57 L11 30 L3 30 Z
+         M26 46 a6 6 0 0 1 12 0 V57 H26 Z"/>
 </svg>

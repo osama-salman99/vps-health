@@ -1,22 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- No background plate. The icon has to sit on a browser tab, a dark
-       dashboard card and a light one, so the glyph carries the colour itself.
-       The bus used to be white on a blue square: deleting the square alone would
-       have left a white bus invisible on a white tab, hence the recolour. -->
-  <!-- Bus body -->
-  <rect x="2" y="9" width="28" height="14" rx="2.5" fill="#2f81f7"/>
-  <!-- Roof band -->
-  <rect x="2" y="9" width="28" height="3.5" rx="2.5" fill="#1a5cb8"/>
-  <rect x="2" y="11" width="28" height="1.5" fill="#1a5cb8"/>
-  <!-- Windows -->
-  <rect x="4"  y="13.5" width="5.5" height="4.5" rx="1" fill="#d7e9ff"/>
-  <rect x="11" y="13.5" width="5.5" height="4.5" rx="1" fill="#d7e9ff"/>
-  <rect x="18" y="13.5" width="5.5" height="4.5" rx="1" fill="#d7e9ff"/>
-  <!-- Door -->
-  <rect x="25" y="13.5" width="3" height="7" rx="0.8" fill="#a8ccf5"/>
-  <!-- Wheels -->
-  <circle cx="8"  cy="25" r="3"   fill="#1a5cb8"/>
-  <circle cx="8"  cy="25" r="1.1" fill="#d7e9ff"/>
-  <circle cx="23" cy="25" r="3"   fill="#1a5cb8"/>
-  <circle cx="23" cy="25" r="1.1" fill="#d7e9ff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<path fill="#2563EB" fill-rule="evenodd"
+      d="M14 11 H50 A8 8 0 0 1 58 19 V34 A8 8 0 0 1 50 42 H14 A8 8 0 0 1 6 34 V19 A8 8 0 0 1 14 11 Z M16 18 H48 A3 3 0 0 1 51 21 V26 A3 3 0 0 1 48 29 H16 A3 3 0 0 1 13 26 V21 A3 3 0 0 1 16 18 Z"/>
+      <path fill="#2563EB" d="M11.5 45 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 Z M39.5 45 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 Z"/>
 </svg>

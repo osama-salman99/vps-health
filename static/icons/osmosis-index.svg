@@ -1,6 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- Transparent. The gold is nudged slightly deeper than the old #e8b339 so the
-       letter still holds its own on a light tab now that the dark plate is gone. -->
-  <text x="16" y="23" font-family="Georgia, serif" font-style="italic" font-size="26"
-        fill="#d99a1f" text-anchor="middle">o</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<path d="M53.6 27.8 A22 22 0 1 0 53.6 36.2" fill="none" stroke="#C2870F"
+            stroke-width="9" stroke-linecap="round"/>
 </svg>
