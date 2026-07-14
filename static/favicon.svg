@@ -3,5 +3,5 @@
        a dark tab and drew a dark square on everything else. The heartbeat line
        carries the icon on its own. -->
   <polyline points="2,16 10,16 13,5 16,27 19,16 30,16"
-            fill="none" stroke="#58a6ff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+            fill="none" stroke="#1f6feb" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>
