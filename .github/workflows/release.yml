@@ -18,16 +18,11 @@ jobs:
         with:
           go-version: stable
 
-      # vps-health deploys itself, and it runs on both boxes during the Example Town
-      # (arm64) -> Example City (amd64) migration. Ship both; the deployer picks the
-      # asset matching its own runtime.GOARCH.
-      - name: Build linux/arm64 and linux/amd64
-        run: |
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o vps-health-linux-arm64 .
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o vps-health-linux-amd64 .
-          # Legacy asset name: the Example Town box's persisted deploy-config.json still
-          # matches ^vps-health$. Drop this once Example Town is decommissioned.
-          cp vps-health-linux-arm64 vps-health
+      # The asset is named per-architecture because vps-health deploys itself: the
+      # deployer picks the one matching its own runtime.GOARCH (see selfAssetPattern),
+      # so a mismatched binary would take the deployer down with it.
+      - name: Build linux/amd64
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o vps-health-linux-amd64 .
 
       - name: Resolve tag
         id: art
@@ -38,8 +33,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${{ steps.art.outputs.tag }}" \
-            vps-health \
-            vps-health-linux-arm64 \
             vps-health-linux-amd64 \
             --title "${{ steps.art.outputs.tag }}" \
             --generate-notes

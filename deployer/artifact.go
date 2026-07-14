@@ -155,7 +155,7 @@ func installTarball(s Service, tmp, tag string) (string, error) {
 // rollback restores the artifact a deploy replaced, and reports whether it
 // actually worked — the alert that follows must never claim a rollback that did
 // not happen. That was the last defect of the three: the one message you would
-// rely on to tell you the box needs a human told you the opposite.
+// rely on to tell you the VPS needs a human told you the opposite.
 //
 // It validates the backup before touching anything, and never removes the
 // current artifact to make room: a bad-but-present jar is strictly better than

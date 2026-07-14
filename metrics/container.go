@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// The Coder workspace container is the largest single consumer on this box — more
+// The Coder workspace container is the largest single consumer on this VPS — more
 // than any crawler — and the only thing running on it with a memory limit of its
 // own. It is where the Claude sessions live, and it can OOM-kill one
 // of them against its own cap while the host still had RAM to spare.
@@ -32,7 +32,7 @@ type ContainerTarget struct {
 }
 
 // Talk to docker over its unix socket rather than shelling out to the CLI: a
-// `docker inspect` every 10s is a fork and ~30 MB of transient RSS on a box that
+// `docker inspect` every 10s is a fork and ~30 MB of transient RSS on a VPS that
 // has already been OOM-killed for less.
 var dockerHTTP = &http.Client{
 	Timeout: 4 * time.Second,
@@ -91,7 +91,7 @@ func ReadContainer(t ContainerTarget) ServiceStatus {
 	// memory.current includes page cache, and this container does enough file I/O
 	// — jars, Gradle caches, node_modules, transcripts — to hold 500+ MB of it.
 	// That cache is dropped the moment anything needs the memory, so counting it
-	// overstates the container by a third and makes a healthy box look full. Only
+	// overstates the container by a third and makes a healthy VPS look full. Only
 	// anon and slab can actually collide with the limit, which is why the /session
 	// guard already gates on exactly these two. The card and the guard must not
 	// disagree about how full the thing is.

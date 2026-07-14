@@ -33,7 +33,7 @@ type Snapshot struct {
 	Services  []metrics.ServiceStatus `json:"services"`
 }
 
-// infraServices keep the box running but are not deployed from GitHub, so the
+// infraServices keep the VPS running but are not deployed from GitHub, so the
 // deployer has never heard of them. They are still the first thing you want to
 // see when a site stops answering.
 var infraServices = []metrics.ServiceTarget{
@@ -94,7 +94,7 @@ func markDeploying(statuses []metrics.ServiceStatus, atStart map[string]deployer
 }
 
 // workspace is the Coder container. It is not a systemd unit, so systemd cannot
-// see it — and it is the largest consumer on the box, the only thing with a
+// see it — and it is the largest consumer on the VPS, the only thing with a
 // memory limit of its own, and where every Claude session lives. Leaving it off
 // the dashboard left the biggest number off the dashboard.
 var workspace = metrics.ContainerTarget{

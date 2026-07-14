@@ -8,7 +8,7 @@ import (
 	"syscall"
 )
 
-// HostInfo is the box itself: who it is and how hard it is working. It answers
+// HostInfo is the VPS itself: who it is and how hard it is working. It answers
 // the questions a chart cannot ("has it rebooted?", "is it overloaded?").
 type HostInfo struct {
 	Hostname  string  `json:"hostname"`

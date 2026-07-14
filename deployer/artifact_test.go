@@ -221,7 +221,7 @@ func TestFailedTagIsRememberedAndCleared(t *testing.T) {
 func TestSelfHealRestoresAnOrphanedBackup(t *testing.T) {
 	s, dir := jarService(t)
 	write(t, filepath.Join(dir, "app.jar.bak-v6-old"), "last good jar")
-	// No app.jar at all — this is how the incident left the box.
+	// No app.jar at all — this is how the incident left the VPS.
 
 	selfHeal(s)
 
@@ -301,7 +301,7 @@ func stubNotify(t *testing.T) *[]string {
 
 // The fourth defect: the alert said "rolled back" even when the rollback had
 // failed and the service was left with nothing. The one message you would rely
-// on to tell you the box needs a human told you the opposite.
+// on to tell you the VPS needs a human told you the opposite.
 func TestUndoTellsTheTruthWhenTheRollbackFails(t *testing.T) {
 	sent := stubNotify(t)
 	s, _ := jarService(t)

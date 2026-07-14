@@ -1,5 +1,5 @@
 // Package deployer pulls released artifacts from GitHub and installs them on
-// this box: download -> atomic swap -> restart -> health-check -> roll back if
+// this VPS: download -> atomic swap -> restart -> health-check -> roll back if
 // the service does not come up.
 package deployer
 
@@ -138,7 +138,7 @@ func saveLocked() error {
 
 // selfAssetPattern picks the release asset built for the architecture we are
 // actually running on. vps-health deploys itself, so getting this wrong installs
-// a binary the box cannot execute and takes the deployer down with it.
+// a binary the VPS cannot execute and takes the deployer down with it.
 func selfAssetPattern() string {
 	return `^vps-health-linux-` + runtime.GOARCH + `$`
 }
@@ -615,7 +615,7 @@ func httpOK(url string) bool {
 // ---------- poller (safety net) ----------
 
 // Poll catches releases whose webhook never arrived. It runs once at startup so
-// a freshly booted box converges immediately instead of idling for an interval.
+// a freshly booted VPS converges immediately instead of idling for an interval.
 func Poll() {
 	pollOnce()
 

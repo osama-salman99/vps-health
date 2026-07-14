@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Group separates the things this box exists to run from the things that keep
+// Group separates the things this VPS exists to run from the things that keep
 // it running. The dashboard shows apps large and infrastructure small.
 const (
 	GroupApp   = "app"
@@ -56,7 +56,7 @@ type ServiceStatus struct {
 
 	// A deploy is being installed right now. Stamped by the collector, which is
 	// the only place that can see both systemd and the deployer; this package
-	// probes the box and must not know that deploying is a thing.
+	// probes the VPS and must not know that deploying is a thing.
 	Deploying bool   `json:"deploying"`
 	DeployTag string `json:"deploy_tag,omitempty"` // the version going in
 }
