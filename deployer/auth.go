@@ -13,13 +13,24 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// Admin credentials come from the systemd environment file, never from the
-// config file. The password is a BCrypt hash — the same hash the crawlers use,
-// so one password signs you in to every service.
+// Admin credentials come from the systemd environment, never from the config
+// file. The password is a BCrypt hash — the shared osmosis credential every
+// service uses, sourced once from /root/.secrets/admin-auth.env. ADMIN_* is the
+// single source of truth; HEALTH_ADMIN_* stays as a fallback so a missing shared
+// var can never lock the config page out.
 var (
-	adminUser = os.Getenv("HEALTH_ADMIN_USER")
-	adminHash = os.Getenv("HEALTH_ADMIN_PASSWORD_HASH")
+	adminUser = firstNonEmpty(os.Getenv("ADMIN_USERNAME"), os.Getenv("HEALTH_ADMIN_USER"))
+	adminHash = firstNonEmpty(os.Getenv("ADMIN_PASSWORD_HASH"), os.Getenv("HEALTH_ADMIN_PASSWORD_HASH"))
 )
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
 
 // checkPassword compares a submitted password against the configured BCrypt hash.
 func checkPassword(p string) bool {
