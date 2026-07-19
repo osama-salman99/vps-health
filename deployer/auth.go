@@ -91,6 +91,10 @@ func dropSession(tok string) {
 }
 
 func authenticated(r *http.Request) bool {
+	// A shared osmosis_sso cookie from any admin surface signs you in here too.
+	if ssoAuthed(r) {
+		return true
+	}
 	c, err := r.Cookie(sessionCookie)
 	if err != nil {
 		return false
@@ -169,6 +173,7 @@ func HandleLogin(page http.HandlerFunc) http.HandlerFunc {
 				SameSite: http.SameSiteLaxMode,
 				Expires:  time.Now().Add(sessionTTL),
 			})
+			setSSO(w, r) // also sign in every other *.example.test admin surface
 			log.Printf("auth: signed in from %s", r.RemoteAddr)
 			http.Redirect(w, r, "/config", http.StatusSeeOther)
 
@@ -192,5 +197,6 @@ func HandleLogout(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   -1,
 	})
+	clearSSO(w, r) // log out of every other *.example.test admin surface too
 	http.Redirect(w, r, "/login?logout=1", http.StatusSeeOther)
 }

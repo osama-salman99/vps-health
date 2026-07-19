@@ -33,12 +33,14 @@ func main() {
 	go deployer.Poll()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", serveIndex)
+	// The whole dashboard is gated now (the catch-all "/" and the live feed);
+	// only the login page, static assets, and the GitHub webhook stay public.
+	mux.HandleFunc("/", deployer.RequireAuth(serveIndex))
 	mux.HandleFunc("/favicon.svg", serveFavicon)
 	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
 	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
 	mux.HandleFunc("/icons/", serveIcon)
-	mux.HandleFunc("/events", serveSSE)
+	mux.HandleFunc("/events", deployer.RequireAuth(serveSSE))
 
 	// GitHub calls this; it authenticates with an HMAC signature, not a session.
 	mux.HandleFunc("/hooks/github", deployer.HandleWebhook)
