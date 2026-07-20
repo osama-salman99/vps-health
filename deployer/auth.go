@@ -21,6 +21,8 @@ import (
 var (
 	adminUser = firstNonEmpty(os.Getenv("ADMIN_USERNAME"), os.Getenv("HEALTH_ADMIN_USER"))
 	adminHash = firstNonEmpty(os.Getenv("ADMIN_PASSWORD_HASH"), os.Getenv("HEALTH_ADMIN_PASSWORD_HASH"))
+	// Dedicated SSO cookie signing key — random, never the password hash (see sso.go).
+	ssoKey = os.Getenv("SSO_SIGNING_KEY")
 )
 
 func firstNonEmpty(vals ...string) string {

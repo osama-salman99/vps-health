@@ -74,7 +74,7 @@ func ssoValid(key, cookie string, now int64) bool {
 func setSSO(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     ssoCookieName,
-		Value:    ssoMint(adminHash, adminUser, time.Now().Add(ssoMaxAge).Unix()),
+		Value:    ssoMint(ssoKey, adminUser, time.Now().Add(ssoMaxAge).Unix()),
 		Domain:   ssoDomain,
 		Path:     "/",
 		HttpOnly: true,
@@ -104,5 +104,5 @@ func ssoAuthed(r *http.Request) bool {
 	if err != nil {
 		return false
 	}
-	return ssoValid(adminHash, c.Value, time.Now().Unix())
+	return ssoValid(ssoKey, c.Value, time.Now().Unix())
 }
