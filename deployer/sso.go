@@ -70,20 +70,6 @@ func ssoValid(key, cookie string, now int64) bool {
 	return exp > now
 }
 
-// setSSO issues the shared cookie on the parent domain.
-func setSSO(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     ssoCookieName,
-		Value:    ssoMint(ssoKey, adminUser, time.Now().Add(ssoMaxAge).Unix()),
-		Domain:   ssoDomain,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   isTLS(r),
-		SameSite: http.SameSiteLaxMode,
-		Expires:  time.Now().Add(ssoMaxAge),
-	})
-}
-
 // clearSSO expires the shared cookie on the parent domain (global logout).
 func clearSSO(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{

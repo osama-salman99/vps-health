@@ -35,8 +35,8 @@ func TestSsoInteropVector(t *testing.T) {
 }
 
 func TestRequireAuthAcceptsSSO(t *testing.T) {
-	adminUser, adminHash, ssoKey = "owner", "unused-hash", "testkey123"
-	defer func() { adminUser, adminHash, ssoKey = "", "", "" }()
+	ssoKey = "testkey123"
+	defer func() { ssoKey = "" }()
 
 	h := RequireAuth(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
 
@@ -47,7 +47,7 @@ func TestRequireAuthAcceptsSSO(t *testing.T) {
 	}
 
 	withSSO := httptest.NewRequest("GET", "/", nil)
-	withSSO.AddCookie(&http.Cookie{Name: ssoCookieName, Value: ssoMint(ssoKey, adminUser, time.Now().Add(time.Hour).Unix())})
+	withSSO.AddCookie(&http.Cookie{Name: ssoCookieName, Value: ssoMint(ssoKey, "owner", time.Now().Add(time.Hour).Unix())})
 	rec := httptest.NewRecorder()
 	h(rec, withSSO)
 	if rec.Code != http.StatusOK {

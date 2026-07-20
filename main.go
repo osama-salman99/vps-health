@@ -45,8 +45,7 @@ func main() {
 	// GitHub calls this; it authenticates with an HMAC signature, not a session.
 	mux.HandleFunc("/hooks/github", deployer.HandleWebhook)
 
-	// Sign-in form + session cookie (same shape as the crawlers' login).
-	mux.HandleFunc("/login", deployer.HandleLogin(serveStaticFile("static/login.html", "text/html; charset=utf-8")))
+	// No local login — /logout clears the shared cookie and returns to auth.example.test.
 	mux.HandleFunc("/logout", deployer.HandleLogout)
 
 	// Config tab and its API — require a signed-in session.
