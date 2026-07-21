@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/osama-salman99/vps-health/canary"
 	"github.com/osama-salman99/vps-health/collector"
 	"github.com/osama-salman99/vps-health/deployer"
 	"github.com/osama-salman99/vps-health/watchdog"
@@ -31,6 +32,10 @@ func main() {
 	go collector.Run()
 	go watchdog.Run()
 	go deployer.Poll()
+
+	// Watch the portal APIs' published OpenAPI specs and page on a contract change
+	// (e.g. a newly-required parameter) before it breaks a live application.
+	go canary.Run()
 
 	mux := http.NewServeMux()
 	// The whole dashboard is gated now (the catch-all "/" and the live feed);
