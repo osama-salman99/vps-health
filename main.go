@@ -59,8 +59,12 @@ func main() {
 	mux.HandleFunc("/api/status", deployer.RequireAuth(deployer.HandleStatus))
 	mux.HandleFunc("/api/redeploy/", deployer.RequireAuth(deployer.HandleRedeploy))
 
-	log.Println("vps-health listening on :8200")
-	log.Fatal(http.ListenAndServe(":8200", mux))
+	// Bind loopback only: Caddy reverse-proxies health.example.test to
+	// 127.0.0.1:8200 and the GitHub webhook arrives through Caddy too, so the
+	// service never needs a public interface. ufw already blocks the port; this
+	// makes the bind match that intent.
+	log.Println("vps-health listening on 127.0.0.1:8200")
+	log.Fatal(http.ListenAndServe("127.0.0.1:8200", mux))
 }
 
 func serveIndex(w http.ResponseWriter, r *http.Request) {
