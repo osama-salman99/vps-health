@@ -105,6 +105,7 @@ func ReadContainer(t ContainerTarget) ServiceStatus {
 		s.MemMaxMB = float64(max) / 1024 / 1024
 	}
 	s.OOMKills = cgroupOOMKills(scope)
+	s.MemPressure = readPressure(scope, "memory.pressure")
 	s.Breakdown = readBreakdown(scope, s.MemMB)
 
 	return s

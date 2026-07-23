@@ -48,11 +48,16 @@ type ServiceStatus struct {
 	MemMaxMB float64 `json:"mem_max_mb"`
 	// Processes the kernel has killed in here for running out of memory, since it
 	// started. Zero for everything, until the day it is not.
-	OOMKills  int    `json:"oom_kills"`
-	Restarts  int    `json:"restarts"`
-	HasHealth bool   `json:"has_health"`
-	HTTPOk    bool   `json:"http_ok"`
-	PublicURL string `json:"url"`
+	OOMKills int `json:"oom_kills"`
+	// How hard this thing is stalling on memory right now, graded calm/light/
+	// medium/heavy. Memory used says how close to the edge it is; this says whether
+	// it is already going over — the workspace read "slow" here while its memory
+	// bar still looked fine. nil when there is no cgroup to read (a static site).
+	MemPressure *Pressure `json:"mem_pressure,omitempty"`
+	Restarts    int       `json:"restarts"`
+	HasHealth   bool      `json:"has_health"`
+	HTTPOk      bool      `json:"http_ok"`
+	PublicURL   string    `json:"url"`
 
 	// What is running inside, for the things that are not one program. A unit is a
 	// single service and its memory figure explains itself; the Coder workspace is
@@ -152,8 +157,10 @@ func describe(t ServiceTarget, props map[string]string, bootUptime float64) Serv
 	if max, err := strconv.ParseUint(props["MemoryMax"], 10, 64); err == nil && max < 1<<62 {
 		s.MemMaxMB = float64(max) / 1024 / 1024
 	}
-	// A unit's cgroup is a file read away, so the kill count is free.
-	s.OOMKills = cgroupOOMKills(filepath.Join("/sys/fs/cgroup/system.slice", t.Unit))
+	// A unit's cgroup is a file read away, so the kill count and pressure are free.
+	cgroup := filepath.Join("/sys/fs/cgroup/system.slice", t.Unit)
+	s.OOMKills = cgroupOOMKills(cgroup)
+	s.MemPressure = readPressure(cgroup, "memory.pressure")
 
 	// systemd reports when the unit went active as microseconds on the same
 	// monotonic clock as /proc/uptime, so the difference is its uptime — no

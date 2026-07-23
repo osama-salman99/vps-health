@@ -223,6 +223,21 @@
   .badge.na   { color: var(--ink-faint); background: var(--panel-2); }
   .badge.busy { color: var(--blue);  background: var(--blue-bg); }
 
+  /* How hard a service is stalling on memory (kernel PSI), graded into three
+     levels. Calm draws nothing at all — the dashboard stays quiet until a service
+     is actually waiting on its own memory, the same way the OOM counter is
+     invisible until the day it is not. The ramp is cool→warm→hot: blue is a note,
+     amber is a warning, red is work having stopped. */
+  .load {
+    font-size: 0.66rem; font-weight: 700; padding: 1px 7px 1px 6px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .load::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .load.light  { color: var(--blue);  background: var(--blue-bg); }
+  .load.medium { color: var(--amber); background: var(--amber-bg); }
+  .load.heavy  { color: var(--red);   background: var(--red-bg); }
+
   .card-meta {
     margin-top: 9px; display: flex; flex-wrap: wrap; gap: 4px 9px;
     font-size: 0.78rem; color: var(--ink-faint);
@@ -836,6 +851,18 @@ function setIcon(img, name) {
   img.setAttribute('src', src);
 }
 
+// The memory-load pill. Nothing to draw while a service is calm — an absent pill
+// is the healthy reading, so a coloured one only ever appears when something is
+// genuinely stalling on memory. The word is graded on the server (calm/light/
+// medium/heavy); the tooltip carries the PSI numbers it was graded from.
+function loadPill(s) {
+  const p = s.mem_pressure;
+  if (!p || p.level === 'calm') return '';
+  const title = `memory load — stalled ${p.some.toFixed(0)}% of the last 60s` +
+    (p.full >= 1 ? ` (fully ${p.full.toFixed(0)}%)` : '');
+  return `<span class="load ${p.level}" title="${esc(title)}">${p.level}</span>`;
+}
+
 function svcMeta(s) {
   const meta = [];
   if (s.uptime_sec) meta.push(`up <b>${fmtDuration(s.uptime_sec)}</b>`);
@@ -965,7 +992,7 @@ function renderApps(services) {
     p.name.title = s.name;   // the card is narrow; the name may be cut short
     setClass(p.badge, 'badge ' + badgeCls);
     setText(p.badge, badgeText);
-    setHTML(p.meta, svcMeta(s));
+    setHTML(p.meta, loadPill(s) + svcMeta(s));
     renderSplit(p.split, s);
 
     const verHTML = svcVer(s);
