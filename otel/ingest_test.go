@@ -1,0 +1,113 @@
+package otel
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+// A trimmed OTLP/JSON logs payload in the exact shape Claude Code exports: one
+// api_request (with int fields as JSON *numbers*), one tool_result (with int
+// fields as quoted *strings*, per the OTLP spec). Both must parse.
+const samplePayload = `{"resourceLogs":[{"scopeLogs":[{"logRecords":[
+  {"timeUnixNano":"1784844719000000000","attributes":[
+    {"key":"event.name","value":{"stringValue":"api_request"}},
+    {"key":"session.id","value":{"stringValue":"sess-1"}},
+    {"key":"model","value":{"stringValue":"claude-opus-4-8"}},
+    {"key":"query_source","value":{"stringValue":"repl_main_thread"}},
+    {"key":"duration_ms","value":{"intValue":8200}},
+    {"key":"input_tokens","value":{"intValue":1200}},
+    {"key":"output_tokens","value":{"intValue":1500}},
+    {"key":"cost_usd","value":{"doubleValue":0.0421}}
+  ]},
+  {"timeUnixNano":"1784844720000000000","attributes":[
+    {"key":"event.name","value":{"stringValue":"api_request"}},
+    {"key":"session.id","value":{"stringValue":"sess-1"}},
+    {"key":"model","value":{"stringValue":"claude-haiku-4-5"}},
+    {"key":"query_source","value":{"stringValue":"generate_session_title"}},
+    {"key":"duration_ms","value":{"intValue":"1082"}},
+    {"key":"output_tokens","value":{"intValue":"11"}},
+    {"key":"cost_usd","value":{"doubleValue":0.000576}}
+  ]},
+  {"timeUnixNano":"1784844721000000000","attributes":[
+    {"key":"event.name","value":{"stringValue":"tool_result"}},
+    {"key":"tool_name","value":{"stringValue":"Bash"}},
+    {"key":"success","value":{"stringValue":"true"}},
+    {"key":"duration_ms","value":{"intValue":"340"}}
+  ]}
+]}]}]}`
+
+func ingestSample(t *testing.T) *Store {
+	t.Helper()
+	var p otlpLogs
+	if err := json.Unmarshal([]byte(samplePayload), &p); err != nil {
+		t.Fatalf("unmarshal sample: %v", err)
+	}
+	s := newStore()
+	s.ingestLogs(p)
+	return s
+}
+
+func TestIngestParsesBothIntEncodings(t *testing.T) {
+	s := ingestSample(t)
+	if len(s.turns) != 2 {
+		t.Fatalf("got %d turns, want 2", len(s.turns))
+	}
+	// First turn: ints as JSON numbers → 8200ms = 8.2s, 1500 out tokens.
+	if got := s.turns[0].DurSec; got != 8.2 {
+		t.Errorf("turn0 DurSec = %v, want 8.2", got)
+	}
+	if got := s.turns[0].OutTokens; got != 1500 {
+		t.Errorf("turn0 OutTokens = %v, want 1500", got)
+	}
+	// Second turn: ints as quoted strings → still parse (1082ms, 11 out).
+	if got := s.turns[1].DurSec; got != 1.082 {
+		t.Errorf("turn1 DurSec = %v, want 1.082 (string-encoded int)", got)
+	}
+	if got := s.turns[1].OutTokens; got != 11 {
+		t.Errorf("turn1 OutTokens = %v, want 11", got)
+	}
+	if len(s.tools) != 1 || s.tools[0].Tool != "Bash" || s.tools[0].DurSec != 0.34 {
+		t.Errorf("tool_result not parsed: %+v", s.tools)
+	}
+	if _, ok := s.sessions["sess-1"]; !ok || len(s.sessions) != 1 {
+		t.Errorf("sessions = %v, want just sess-1", s.sessions)
+	}
+}
+
+func TestBucketOf(t *testing.T) {
+	cases := []struct {
+		out  float64
+		want string
+	}{
+		{0, "low"}, {11, "low"}, {128, "low"},
+		{129, "medium"}, {500, "medium"}, {1024, "medium"},
+		{1025, "high"}, {5000, "high"},
+	}
+	for _, c := range cases {
+		if got := bucketOf(c.out); got != c.want {
+			t.Errorf("bucketOf(%v) = %q, want %q", c.out, got, c.want)
+		}
+	}
+}
+
+func TestSnapshotBucketsTheTurns(t *testing.T) {
+	s := ingestSample(t)
+	snap := s.Snapshot()
+	if !snap.Enabled {
+		t.Fatal("snapshot should be enabled after ingesting turns")
+	}
+	byName := map[string]LoadBucket{}
+	for _, b := range snap.Buckets {
+		byName[b.Name] = b
+	}
+	// 1500 out tokens → high; 11 out tokens → low; nothing in medium.
+	if byName["high"].Count != 1 || byName["high"].AvgSec != 8.2 {
+		t.Errorf("high bucket = %+v, want count 1 avg 8.2", byName["high"])
+	}
+	if byName["low"].Count != 1 || byName["low"].AvgSec != 1.082 {
+		t.Errorf("low bucket = %+v, want count 1 avg 1.082", byName["low"])
+	}
+	if byName["medium"].Count != 0 {
+		t.Errorf("medium bucket = %+v, want empty", byName["medium"])
+	}
+}

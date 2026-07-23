@@ -13,6 +13,7 @@ import (
 	"github.com/osama-salman99/vps-health/canary"
 	"github.com/osama-salman99/vps-health/collector"
 	"github.com/osama-salman99/vps-health/deployer"
+	"github.com/osama-salman99/vps-health/otel"
 	"github.com/osama-salman99/vps-health/watchdog"
 )
 
@@ -32,6 +33,13 @@ func main() {
 	go collector.Run()
 	go watchdog.Run()
 	go deployer.Poll()
+
+	// Ingest Claude Code's own OpenTelemetry: the sessions run inside the Coder
+	// container and export to the host across the docker bridge, so this listener
+	// sits on the bridge gateway (ufw only lets the docker subnet reach the port),
+	// separate from the loopback-only dashboard.
+	telemetry := otel.NewStore()
+	go startOTLP(telemetry)
 
 	// Watch the portal APIs' published OpenAPI specs and page on a contract change
 	// (e.g. a newly-required parameter) before it breaks a live application.
@@ -53,6 +61,13 @@ func main() {
 	// No local login — /logout clears the shared cookie and returns to auth.example.test.
 	mux.HandleFunc("/logout", deployer.HandleLogout)
 
+	// The Claude Code telemetry page and its data feed — same SSO wall as the rest.
+	mux.HandleFunc("/claude", deployer.RequireAuth(serveStaticFile("static/claude.html", "text/html; charset=utf-8")))
+	mux.HandleFunc("/api/claude", deployer.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(telemetry.Snapshot())
+	}))
+
 	// Config tab and its API — require a signed-in session.
 	mux.HandleFunc("/config", deployer.RequireAuth(serveStaticFile("static/config.html", "text/html; charset=utf-8")))
 	mux.HandleFunc("/api/config", deployer.RequireAuth(deployer.HandleConfig))
@@ -65,6 +80,19 @@ func main() {
 	// makes the bind match that intent.
 	log.Println("vps-health listening on 127.0.0.1:8200")
 	log.Fatal(http.ListenAndServe("127.0.0.1:8200", mux))
+}
+
+// startOTLP serves the OTLP/HTTP receiver on the docker bridge gateway so
+// sessions inside the workspace container can reach it; ufw restricts the port
+// to the docker subnet. A bind failure is logged, not fatal — the dashboard
+// must keep serving even if telemetry ingest cannot come up.
+func startOTLP(store *otel.Store) {
+	const addr = "172.17.0.1:4318"
+	log.Printf("otel ingest listening on %s", addr)
+	srv := &http.Server{Addr: addr, Handler: store.Handler()}
+	if err := srv.ListenAndServe(); err != nil {
+		log.Printf("otel ingest stopped: %v", err)
+	}
 }
 
 func serveIndex(w http.ResponseWriter, r *http.Request) {

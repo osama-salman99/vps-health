@@ -1,0 +1,165 @@
+package otel
+
+import (
+	"sort"
+	"time"
+)
+
+// Snapshot is the whole /claude page in one JSON object: the numbers behind
+// "how long does a session's work take", cut a few ways.
+type Snapshot struct {
+	Enabled  bool         `json:"enabled"` // false until the first turn arrives
+	Turns    int          `json:"turns"`
+	Sessions int          `json:"sessions"`
+	TotalCost   float64   `json:"total_cost"`
+	TotalOut    float64   `json:"total_out_tokens"`
+	Buckets  []LoadBucket `json:"buckets"`
+	ByModel  []ModelStat  `json:"by_model"`
+	Tools    []ToolStat   `json:"tools"`
+	Recent   []Turn       `json:"recent"`
+	Updated  int64        `json:"updated"`
+}
+
+// LoadBucket is the metric this whole thread was after: an average session's
+// performance in seconds under low / medium / high load — where load is how much
+// work the task demanded, measured by the tokens it generated.
+type LoadBucket struct {
+	Name   string  `json:"name"`  // low | medium | high
+	Range  string  `json:"range"` // human label for the token span
+	Count  int     `json:"count"`
+	AvgSec float64 `json:"avg_sec"`
+	P50Sec float64 `json:"p50_sec"`
+	P95Sec float64 `json:"p95_sec"`
+}
+
+type ModelStat struct {
+	Model  string  `json:"model"`
+	Count  int     `json:"count"`
+	AvgSec float64 `json:"avg_sec"`
+	Cost   float64 `json:"cost"`
+}
+
+type ToolStat struct {
+	Tool   string  `json:"tool"`
+	Count  int     `json:"count"`
+	AvgSec float64 `json:"avg_sec"`
+}
+
+// bucketOf grades a turn by how much it produced. Output tokens are the truest
+// cheap proxy for "how much work the task required" — a one-line answer and a
+// full refactor are worlds apart here, and it is the axis that moves duration.
+func bucketOf(outTokens float64) string {
+	switch {
+	case outTokens <= 128:
+		return "low"
+	case outTokens <= 1024:
+		return "medium"
+	default:
+		return "high"
+	}
+}
+
+var bucketRange = map[string]string{
+	"low":    "≤128 output tokens",
+	"medium": "129–1024 output tokens",
+	"high":   ">1024 output tokens",
+}
+
+// Snapshot builds the page view from the current windows.
+func (s *Store) Snapshot() Snapshot {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	snap := Snapshot{
+		Enabled:  len(s.turns) > 0,
+		Turns:    len(s.turns),
+		Sessions: len(s.sessions),
+		Updated:  time.Now().Unix(),
+	}
+
+	// Group durations by load bucket, and tally totals + per-model as we go.
+	byBucket := map[string][]float64{}
+	type macc struct {
+		n    int
+		sum  float64
+		cost float64
+	}
+	models := map[string]*macc{}
+	for _, t := range s.turns {
+		snap.TotalCost += t.CostUSD
+		snap.TotalOut += t.OutTokens
+
+		b := bucketOf(t.OutTokens)
+		byBucket[b] = append(byBucket[b], t.DurSec)
+
+		m := models[t.Model]
+		if m == nil {
+			m = &macc{}
+			models[t.Model] = m
+		}
+		m.n++
+		m.sum += t.DurSec
+		m.cost += t.CostUSD
+	}
+
+	for _, name := range []string{"low", "medium", "high"} {
+		d := byBucket[name]
+		sort.Float64s(d)
+		snap.Buckets = append(snap.Buckets, LoadBucket{
+			Name:   name,
+			Range:  bucketRange[name],
+			Count:  len(d),
+			AvgSec: mean(d),
+			P50Sec: pctl(d, 50),
+			P95Sec: pctl(d, 95),
+		})
+	}
+
+	for model, m := range models {
+		snap.ByModel = append(snap.ByModel, ModelStat{
+			Model: model, Count: m.n, AvgSec: m.sum / float64(m.n), Cost: m.cost,
+		})
+	}
+	sort.Slice(snap.ByModel, func(i, j int) bool { return snap.ByModel[i].Count > snap.ByModel[j].Count })
+
+	// Tools: average execution time, busiest first.
+	type tacc struct {
+		n   int
+		sum float64
+	}
+	tools := map[string]*tacc{}
+	for _, tc := range s.tools {
+		t := tools[tc.Tool]
+		if t == nil {
+			t = &tacc{}
+			tools[tc.Tool] = t
+		}
+		t.n++
+		t.sum += tc.DurSec
+	}
+	for name, t := range tools {
+		snap.Tools = append(snap.Tools, ToolStat{Tool: name, Count: t.n, AvgSec: t.sum / float64(t.n)})
+	}
+	sort.Slice(snap.Tools, func(i, j int) bool { return snap.Tools[i].Count > snap.Tools[j].Count })
+	if len(snap.Tools) > 12 {
+		snap.Tools = snap.Tools[:12]
+	}
+
+	// Recent turns, newest first.
+	n := len(s.turns)
+	for i := n - 1; i >= 0 && i > n-25; i-- {
+		snap.Recent = append(snap.Recent, s.turns[i])
+	}
+	return snap
+}
+
+func mean(d []float64) float64 {
+	if len(d) == 0 {
+		return 0
+	}
+	var sum float64
+	for _, v := range d {
+		sum += v
+	}
+	return sum / float64(len(d))
+}
