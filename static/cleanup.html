@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QA Reports · VPS Health</title>
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<style>
+  :root {
+    --bg:#0d1117; --panel:#161b22; --panel-2:#1c2129; --line:#30363d; --line-soft:#21262d;
+    --ink:#e6edf3; --ink-soft:#9aa5b1; --ink-faint:#6e7681;
+    --blue:#58a6ff; --blue-bg:rgba(88,166,255,.13);
+    --green:#3fb950; --green-bg:rgba(63,185,80,.13);
+    --amber:#d29922; --amber-bg:rgba(210,153,34,.14);
+    --red:#f85149; --red-bg:rgba(248,81,73,.13);
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-size:15px; line-height:1.5;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:1120px; margin:0 auto; padding:24px 18px 72px; }
+  .mono { font-family:var(--mono); } .num { font-variant-numeric:tabular-nums; }
+  a { color:var(--blue); }
+
+  header { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:6px; }
+  .brand { display:flex; align-items:baseline; gap:10px; }
+  .brand h1 { font-size:1.35rem; font-weight:650; letter-spacing:-.01em; }
+  .brand .host { color:var(--ink-faint); font-size:.85rem; font-family:var(--mono); }
+  .btn { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:6px;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink-soft); font-size:.83rem; font-weight:550;
+    text-decoration:none; transition:background-color .15s,border-color .15s,color .15s; }
+  .btn:hover { background:var(--panel-2); border-color:#8b949e; color:var(--ink); }
+  a:focus-visible,.btn:focus-visible,details summary:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  .lede { color:var(--ink-soft); font-size:.9rem; margin:2px 0 22px; }
+
+  .sec { font-size:.72rem; letter-spacing:.13em; text-transform:uppercase; color:var(--ink-faint);
+    font-family:var(--mono); margin:26px 2px 12px; display:flex; align-items:center; gap:10px; }
+  .sec::after { content:""; flex:1; height:1px; background:var(--line-soft); }
+
+  /* ---- trend table ---- */
+  .trend-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  table.trend { border-collapse:collapse; width:100%; min-width:720px; font-size:.86rem; }
+  table.trend th, table.trend td { padding:10px 13px; text-align:left; white-space:nowrap;
+    border-bottom:1px solid var(--line-soft); }
+  table.trend th { font-size:.68rem; letter-spacing:.09em; text-transform:uppercase; color:var(--ink-faint);
+    font-weight:600; font-family:var(--mono); background:var(--panel-2); position:sticky; top:0; }
+  table.trend tr:last-child td { border-bottom:none; }
+  table.trend td.n { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  .shiftname { font-weight:600; } .shiftname small { color:var(--ink-faint); font-weight:400; font-family:var(--mono); }
+  .grade { font-family:var(--mono); font-weight:700; padding:2px 8px; border-radius:999px; font-size:.8rem; }
+  .cov { display:inline-flex; gap:2px; vertical-align:middle; }
+  .cov i { width:4px; height:13px; border-radius:1px; display:inline-block; }
+
+  /* ---- shift cards ---- */
+  .shift { border:1px solid var(--line); border-radius:12px; background:var(--panel); margin-bottom:14px; overflow:hidden; }
+  .shift .top { display:flex; align-items:flex-start; gap:14px; padding:16px 18px; flex-wrap:wrap; }
+  .shift .gbox { flex:none; width:52px; height:52px; border-radius:10px; display:grid; place-items:center;
+    font-family:var(--mono); font-weight:800; font-size:1.15rem; border:1px solid var(--line); }
+  .shift .meta { flex:1; min-width:220px; }
+  .shift .meta h3 { font-size:1rem; font-weight:640; letter-spacing:-.01em; }
+  .shift .meta h3 small { color:var(--ink-faint); font-weight:400; font-family:var(--mono); font-size:.78rem; margin-left:6px; }
+  .shift .meta p { color:var(--ink-soft); font-size:.9rem; margin-top:4px; }
+  .kpis { display:flex; gap:16px; flex-wrap:wrap; margin-top:2px; }
+  .kpi { text-align:center; } .kpi .v { font-family:var(--mono); font-weight:700; font-size:1.05rem; }
+  .kpi .k { font-size:.62rem; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-faint); font-family:var(--mono); }
+
+  .lenses { padding:0 18px 16px; display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  .lg h4 { font-size:.66rem; letter-spacing:.08em; text-transform:uppercase; font-family:var(--mono); margin-bottom:7px;
+    display:flex; align-items:center; gap:6px; }
+  .lg h4 .dot { width:8px; height:8px; border-radius:50%; }
+  .lg .chip { display:block; font-size:.78rem; color:var(--ink-soft); padding:3px 0; }
+  .lg.ship h4 { color:var(--green); } .lg.ship h4 .dot { background:var(--green); }
+  .lg.rev h4 { color:var(--blue); }  .lg.rev h4 .dot { background:var(--blue); }
+  .lg.cf h4 { color:var(--amber); }  .lg.cf h4 .dot { background:var(--amber); }
+  .lg.nc h4 { color:var(--ink-faint); } .lg.nc h4 .dot { background:var(--ink-faint); }
+  .lg.nc .chip { color:var(--ink-faint); }
+
+  details.report { border-top:1px solid var(--line-soft); }
+  details.report summary { cursor:pointer; padding:12px 18px; font-size:.83rem; color:var(--ink-soft);
+    font-family:var(--mono); list-style:none; display:flex; align-items:center; gap:8px; user-select:none; }
+  details.report summary::-webkit-details-marker { display:none; }
+  details.report summary::before { content:"▸"; color:var(--ink-faint); transition:transform .15s; }
+  details.report[open] summary::before { transform:rotate(90deg); }
+  details.report summary:hover { color:var(--ink); }
+  .md { padding:4px 20px 22px; border-top:1px solid var(--line-soft); font-size:.9rem; color:var(--ink); overflow-x:auto; }
+  .md h1,.md h2,.md h3,.md h4 { font-weight:640; letter-spacing:-.01em; margin:18px 0 8px; line-height:1.25; }
+  .md h1 { font-size:1.25rem; } .md h2 { font-size:1.1rem; } .md h3 { font-size:.98rem; } .md h4 { font-size:.9rem; color:var(--ink-soft); }
+  .md p { margin:8px 0; } .md ul,.md ol { margin:8px 0 8px 22px; } .md li { margin:3px 0; }
+  .md strong { color:var(--ink); font-weight:670; } .md a { color:var(--blue); }
+  .md code { font-family:var(--mono); font-size:.85em; background:var(--panel-2); border:1px solid var(--line-soft);
+    padding:1px 5px; border-radius:4px; }
+  .md pre { background:var(--panel-2); border:1px solid var(--line-soft); border-radius:8px; padding:12px 14px;
+    overflow-x:auto; margin:10px 0; } .md pre code { background:none; border:none; padding:0; }
+  .md table { border-collapse:collapse; margin:12px 0; font-size:.85rem; display:block; overflow-x:auto; }
+  .md th,.md td { border:1px solid var(--line); padding:6px 10px; text-align:left; }
+  .md th { background:var(--panel-2); font-family:var(--mono); font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; }
+  .md hr { border:none; border-top:1px solid var(--line-soft); margin:16px 0; }
+  .md blockquote { border-left:3px solid var(--line); padding-left:12px; color:var(--ink-soft); margin:10px 0; }
+
+  .empty { padding:40px 20px; text-align:center; color:var(--ink-faint); }
+  .err { border:1px solid var(--red); background:var(--red-bg); color:var(--ink); border-radius:10px; padding:14px 16px; font-size:.9rem; }
+  @media (max-width:680px){ .lenses { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><h1>QA Reports</h1><span class="host mono">nightly &amp; ad-hoc shifts</span></div>
+    <a class="btn" href="/">← Health</a>
+  </header>
+  <p class="lede">The autonomous QA agent's shift reports and metrics, newest first. Source: <span class="mono">owner/qa-reports · REPORTS/</span></p>
+
+  <div id="root"><div class="empty">Loading reports…</div></div>
+</div>
+
+<script>
+const $ = (h) => { const t=document.createElement('template'); t.innerHTML=h.trim(); return t.content.firstChild; };
+const esc = (s) => (s==null?'':String(s)).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const gradeColor = (g) => {
+  if(!g||g==='n/a') return {c:'var(--ink-faint)',b:'var(--panel-2)'};
+  const L=g[0].toUpperCase();
+  if(L==='A') return {c:'var(--green)',b:'var(--green-bg)'};
+  if(L==='B') return {c:'var(--blue)',b:'var(--blue-bg)'};
+  if(L==='C') return {c:'var(--amber)',b:'var(--amber-bg)'};
+  return {c:'var(--red)',b:'var(--red-bg)'};
+};
+const LCOL = {shipped:'var(--green)',reviewed:'var(--blue)',carry_forward:'var(--amber)',not_covered:'var(--ink-faint)'};
+
+function covBar(L){ // 20 ticks colored by status
+  const seq = [...(L.shipped||[]).map(()=>'shipped'), ...(L.reviewed||[]).map(()=>'reviewed'),
+               ...(L.carry_forward||[]).map(()=>'carry_forward'), ...(L.not_covered||[]).map(()=>'not_covered')];
+  return `<span class="cov" title="20 mission lenses">${seq.map(s=>`<i style="background:${LCOL[s]}"></i>`).join('')}</span>`;
+}
+
+function renderTrend(shifts){
+  const rows = shifts.map(s=>{
+    const m=s.metrics||{}, L=m.lenses||{}, g=gradeColor(m.grade);
+    return `<tr>
+      <td class="n">${esc(m.date||s.date||'')}</td>
+      <td><span class="shiftname">${esc(m.shift||s.shift||'')}</span> <small>${esc(m.window||'')}</small></td>
+      <td><span class="grade" style="color:${g.c};background:${g.b}">${esc(m.grade||'n/a')}</span></td>
+      <td class="n">${m.deploys!=null?esc(m.deploys):'—'}</td>
+      <td class="n" style="color:var(--green)">${(L.shipped||[]).length||'—'}</td>
+      <td class="n" style="color:var(--blue)">${(L.reviewed||[]).length||'—'}</td>
+      <td class="n" style="color:var(--amber)">${(L.carry_forward||[]).length||'—'}</td>
+      <td class="n" style="color:var(--ink-faint)">${(L.not_covered||[]).length||'—'}</td>
+      <td class="n">${m.decisions_pending!=null?esc(m.decisions_pending):'—'}</td>
+      <td>${L.shipped?covBar(L):'—'}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="sec">Metrics · compared over time</div>
+    <div class="trend-wrap"><table class="trend"><thead><tr>
+      <th>Date</th><th>Shift</th><th>Grade</th><th>Deploys</th>
+      <th>Shipped</th><th>Reviewed</th><th>Carry-fwd</th><th>Not cov.</th><th>Decisions</th><th>Lens coverage</th>
+    </tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+const LGROUPS = [['shipped','ship','Shipped'],['reviewed','rev','Reviewed'],['carry_forward','cf','Carry-forward'],['not_covered','nc','Not covered']];
+function lensGroup(L,key,cls,label){
+  const items=(L[key]||[]);
+  const chips = items.length ? items.map(x=>`<span class="chip">${esc(x)}</span>`).join('') : `<span class="chip">—</span>`;
+  return `<div class="lg ${cls}"><h4><span class="dot"></span>${label} · ${items.length}</h4>${chips}</div>`;
+}
+
+function renderShift(s){
+  const m=s.metrics||{}, L=m.lenses||{}, g=gradeColor(m.grade);
+  const lenses = L.shipped ? `<div class="lenses">${LGROUPS.map(([k,c,l])=>lensGroup(L,k,c,l)).join('')}</div>` : '';
+  const kpis = m.grade ? `<div class="kpis">
+      <div class="kpi"><div class="v" style="color:var(--green)">${m.deploys!=null?esc(m.deploys):'—'}</div><div class="k">deploys</div></div>
+      <div class="kpi"><div class="v">${(L.shipped||[]).length+(L.reviewed||[]).length}<span style="color:var(--ink-faint)">/20</span></div><div class="k">lenses</div></div>
+      <div class="kpi"><div class="v" style="color:var(--amber)">${m.decisions_pending!=null?esc(m.decisions_pending):'—'}</div><div class="k">for you</div></div>
+    </div>` : '';
+  const report = s.markdown ? `<details class="report"><summary>Full report — ${esc(s.report||'')}</summary><div class="md">${mdToHtml(s.markdown)}</div></details>` : '';
+  return `<div class="shift">
+    <div class="top">
+      <div class="gbox" style="color:${g.c};background:${g.b};border-color:${g.c}">${esc(m.grade||'—')}</div>
+      <div class="meta">
+        <h3>${esc(m.shift||s.shift||s.name)} <small>${esc(m.date||s.date||'')} · ${esc(m.window||'')}</small></h3>
+        <p>${esc(m.headline||'(no metrics.json for this shift)')}</p>
+        ${kpis}
+      </div>
+    </div>
+    ${lenses}
+    ${report}
+  </div>`;
+}
+
+function render(shifts){
+  const root=document.getElementById('root');
+  if(!shifts||!shifts.length){ root.innerHTML='<div class="empty">No shift reports found yet.</div>'; return; }
+  root.innerHTML = renderTrend(shifts) + `<div class="sec">Shifts · newest first</div>` + shifts.map(renderShift).join('');
+}
+
+// ---- compact markdown -> HTML (headings, bold, code, lists, tables, hr, links, blockquote) ----
+function inline(t){
+  let s = esc(t);
+  s = s.replace(/`([^`]+)`/g, (_,c)=>`<code>${c}</code>`);
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_,txt,url)=>`<a href="${url}" rel="noopener">${txt}</a>`);
+  return s;
+}
+function mdToHtml(src){
+  const lines = src.replace(/\r/g,'').split('\n');
+  let out=[], i=0;
+  const flushPara=(buf)=>{ if(buf.length){ out.push('<p>'+buf.map(inline).join(' ')+'</p>'); } };
+  let para=[];
+  while(i<lines.length){
+    let ln=lines[i];
+    // fenced code
+    if(/^\s*```/.test(ln)){ flushPara(para); para=[]; const code=[]; i++;
+      while(i<lines.length && !/^\s*```/.test(lines[i])){ code.push(lines[i]); i++; } i++;
+      out.push('<pre><code>'+esc(code.join('\n'))+'</code></pre>'); continue; }
+    // table: header line + separator
+    if(/\|/.test(ln) && i+1<lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i+1]) && /-/.test(lines[i+1])){
+      flushPara(para); para=[];
+      const parseRow=(r)=>r.replace(/^\s*\|/,'').replace(/\|\s*$/,'').split('|').map(c=>c.trim());
+      const head=parseRow(ln); i+=2; const body=[];
+      while(i<lines.length && /\|/.test(lines[i]) && lines[i].trim()!==''){ body.push(parseRow(lines[i])); i++; }
+      out.push('<table><thead><tr>'+head.map(c=>`<th>${inline(c)}</th>`).join('')+'</tr></thead><tbody>'+
+        body.map(r=>'<tr>'+r.map(c=>`<td>${inline(c)}</td>`).join('')+'</tr>').join('')+'</tbody></table>');
+      continue;
+    }
+    // heading
+    let hm=ln.match(/^(#{1,6})\s+(.*)$/);
+    if(hm){ flushPara(para); para=[]; const lv=Math.min(hm[1].length,4); out.push(`<h${lv}>${inline(hm[2])}</h${lv}>`); i++; continue; }
+    // hr
+    if(/^\s*---+\s*$/.test(ln)){ flushPara(para); para=[]; out.push('<hr>'); i++; continue; }
+    // blockquote
+    if(/^\s*>\s?/.test(ln)){ flushPara(para); para=[]; const bq=[];
+      while(i<lines.length && /^\s*>\s?/.test(lines[i])){ bq.push(lines[i].replace(/^\s*>\s?/,'')); i++; }
+      out.push('<blockquote>'+bq.map(inline).join('<br>')+'</blockquote>'); continue; }
+    // unordered list
+    if(/^\s*[-*]\s+/.test(ln)){ flushPara(para); para=[]; const items=[];
+      while(i<lines.length && /^\s*[-*]\s+/.test(lines[i])){ items.push(lines[i].replace(/^\s*[-*]\s+/,'')); i++; }
+      out.push('<ul>'+items.map(x=>`<li>${inline(x)}</li>`).join('')+'</ul>'); continue; }
+    // ordered list
+    if(/^\s*\d+\.\s+/.test(ln)){ flushPara(para); para=[]; const items=[];
+      while(i<lines.length && /^\s*\d+\.\s+/.test(lines[i])){ items.push(lines[i].replace(/^\s*\d+\.\s+/,'')); i++; }
+      out.push('<ol>'+items.map(x=>`<li>${inline(x)}</li>`).join('')+'</ol>'); continue; }
+    // blank
+    if(ln.trim()===''){ flushPara(para); para=[]; i++; continue; }
+    para.push(ln); i++;
+  }
+  flushPara(para);
+  return out.join('\n');
+}
+
+fetch('/api/qa-reports').then(r=>r.json()).then(d=>{
+  if(d.error){ document.getElementById('root').innerHTML=`<div class="err">Couldn't load reports: ${esc(d.error)}</div>`; return; }
+  render(d.shifts||[]);
+}).catch(e=>{ document.getElementById('root').innerHTML=`<div class="err">Couldn't load reports: ${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

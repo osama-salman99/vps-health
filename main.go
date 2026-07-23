@@ -74,6 +74,11 @@ func main() {
 	mux.HandleFunc("/api/status", deployer.RequireAuth(deployer.HandleStatus))
 	mux.HandleFunc("/api/redeploy/", deployer.RequireAuth(deployer.HandleRedeploy))
 
+	// QA-reports dashboard: the autonomous QA agent's shift reports + metrics,
+	// fetched from the qa-reports repo. Linked from the header on the main page.
+	mux.HandleFunc("/cleanup", deployer.RequireAuth(serveStaticFile("static/cleanup.html", "text/html; charset=utf-8")))
+	mux.HandleFunc("/api/qa-reports", deployer.RequireAuth(handleQAReports))
+
 	// Bind loopback only: Caddy reverse-proxies health.example.test to
 	// 127.0.0.1:8200 and the GitHub webhook arrives through Caddy too, so the
 	// service never needs a public interface. ufw already blocks the port; this
