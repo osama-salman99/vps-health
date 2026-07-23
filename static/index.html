@@ -223,17 +223,22 @@
   .badge.na   { color: var(--ink-faint); background: var(--panel-2); }
   .badge.busy { color: var(--blue);  background: var(--blue-bg); }
 
-  /* How hard a service is stalling on memory (kernel PSI), graded into three
-     levels. Calm draws nothing at all — the dashboard stays quiet until a service
-     is actually waiting on its own memory, the same way the OOM counter is
-     invisible until the day it is not. The ramp is cool→warm→hot: blue is a note,
-     amber is a warning, red is work having stopped. */
+  /* How hard a service is stalling on memory (kernel PSI), graded into four
+     levels and shown on every card so the current reading is always there to see —
+     not only during a fire. Calm is deliberately quiet (grey, no fill to speak of)
+     so a healthy fleet does not shout; the ramp then goes cool→warm→hot as it
+     climbs: blue is a note, amber a warning, red is work having stopped. The word
+     is prefixed "mem" so a lone "CALM" is never a mystery. */
   .load {
     font-size: 0.66rem; font-weight: 700; padding: 1px 7px 1px 6px; border-radius: 999px;
     text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
     display: inline-flex; align-items: center; gap: 5px;
   }
-  .load::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .load::before {
+    content: "mem"; font-size: 0.86em; font-weight: 700; opacity: .55;
+    letter-spacing: 0; margin-right: 1px;
+  }
+  .load.calm   { color: var(--ink-faint); background: var(--panel-2); }
   .load.light  { color: var(--blue);  background: var(--blue-bg); }
   .load.medium { color: var(--amber); background: var(--amber-bg); }
   .load.heavy  { color: var(--red);   background: var(--red-bg); }
@@ -851,15 +856,18 @@ function setIcon(img, name) {
   img.setAttribute('src', src);
 }
 
-// The memory-load pill. Nothing to draw while a service is calm — an absent pill
-// is the healthy reading, so a coloured one only ever appears when something is
-// genuinely stalling on memory. The word is graded on the server (calm/light/
-// medium/heavy); the tooltip carries the PSI numbers it was graded from.
+// The memory-load pill, shown on every card that has a cgroup to read so the
+// current level is always visible — calm included, just styled quiet. Absent only
+// when there is no pressure to read at all (a static site, or a kernel without
+// per-cgroup PSI). The word is graded on the server (calm/light/medium/heavy);
+// the tooltip carries the PSI numbers it was graded from.
 function loadPill(s) {
   const p = s.mem_pressure;
-  if (!p || p.level === 'calm') return '';
-  const title = `memory load — stalled ${p.some.toFixed(0)}% of the last 60s` +
-    (p.full >= 1 ? ` (fully ${p.full.toFixed(0)}%)` : '');
+  if (!p) return '';
+  const title = p.level === 'calm'
+    ? 'memory load calm — not waiting on memory'
+    : `memory load — stalled ${p.some.toFixed(0)}% of the last 60s` +
+      (p.full >= 1 ? ` (fully ${p.full.toFixed(0)}%)` : '');
   return `<span class="load ${p.level}" title="${esc(title)}">${p.level}</span>`;
 }
 
