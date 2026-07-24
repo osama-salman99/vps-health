@@ -198,7 +198,7 @@ function render(d) {
       <td>${secs(t.dur_sec)}</td>
       <td class="mut">${usd(t.cost_usd)}</td></tr>`).join('');
 
-  $('body').innerHTML = `
+  const html = `
     <div class="kpis">
       <div class="kpi"><div class="n">${d.turns}</div><div class="l">turns observed</div></div>
       <div class="kpi"><div class="n">${d.sessions}</div><div class="l">sessions seen</div></div>
@@ -227,6 +227,14 @@ function render(d) {
     <div class="wrap"><table>
       <thead><tr><th>When</th><th>Model</th><th>Source</th><th>Out</th><th>Duration</th><th>Cost</th></tr></thead>
       <tbody>${recent}</tbody></table></div>`;
+
+  // Rebuilding innerHTML recreates the scrollable table wrappers, which would
+  // snap their horizontal scroll back to 0 every refresh. Preserve each one.
+  const scrolls = [...document.querySelectorAll('#body .wrap')].map(el => el.scrollLeft);
+  $('body').innerHTML = html;
+  document.querySelectorAll('#body .wrap').forEach((el, i) => {
+    if (scrolls[i]) el.scrollLeft = scrolls[i];
+  });
 }
 
 async function tick() {
