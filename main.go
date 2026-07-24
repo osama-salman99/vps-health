@@ -89,6 +89,7 @@ func main() {
 	// QA-reports dashboard: the autonomous QA agent's shift reports + metrics,
 	// fetched from the qa-reports repo. Linked from the header on the main page.
 	mux.HandleFunc("/cleanup", deployer.RequireAuth(serveStaticFile("static/cleanup.html", "text/html; charset=utf-8")))
+	mux.HandleFunc("/cleanup/report", deployer.RequireAuth(serveStaticFile("static/report.html", "text/html; charset=utf-8")))
 	mux.HandleFunc("/api/qa-reports", deployer.RequireAuth(handleQAReports))
 
 	// Bind loopback only: Caddy reverse-proxies health.example.test to

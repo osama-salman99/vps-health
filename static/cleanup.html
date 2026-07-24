@@ -77,27 +77,13 @@
   .lg.nc h4 { color:var(--ink-faint); } .lg.nc h4 .dot { background:var(--ink-faint); }
   .lg.nc .chip { color:var(--ink-faint); }
 
-  details.report { border-top:1px solid var(--line-soft); }
-  details.report summary { cursor:pointer; padding:12px 18px; font-size:.83rem; color:var(--ink-soft);
-    font-family:var(--mono); list-style:none; display:flex; align-items:center; gap:8px; user-select:none; }
-  details.report summary::-webkit-details-marker { display:none; }
-  details.report summary::before { content:"▸"; color:var(--ink-faint); transition:transform .15s; }
-  details.report[open] summary::before { transform:rotate(90deg); }
-  details.report summary:hover { color:var(--ink); }
-  .md { padding:4px 20px 22px; border-top:1px solid var(--line-soft); font-size:.9rem; color:var(--ink); overflow-x:auto; }
-  .md h1,.md h2,.md h3,.md h4 { font-weight:640; letter-spacing:-.01em; margin:18px 0 8px; line-height:1.25; }
-  .md h1 { font-size:1.25rem; } .md h2 { font-size:1.1rem; } .md h3 { font-size:.98rem; } .md h4 { font-size:.9rem; color:var(--ink-soft); }
-  .md p { margin:8px 0; } .md ul,.md ol { margin:8px 0 8px 22px; } .md li { margin:3px 0; }
-  .md strong { color:var(--ink); font-weight:670; } .md a { color:var(--blue); }
-  .md code { font-family:var(--mono); font-size:.85em; background:var(--panel-2); border:1px solid var(--line-soft);
-    padding:1px 5px; border-radius:4px; }
-  .md pre { background:var(--panel-2); border:1px solid var(--line-soft); border-radius:8px; padding:12px 14px;
-    overflow-x:auto; margin:10px 0; } .md pre code { background:none; border:none; padding:0; }
-  .md table { border-collapse:collapse; margin:12px 0; font-size:.85rem; display:block; overflow-x:auto; }
-  .md th,.md td { border:1px solid var(--line); padding:6px 10px; text-align:left; }
-  .md th { background:var(--panel-2); font-family:var(--mono); font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; }
-  .md hr { border:none; border-top:1px solid var(--line-soft); margin:16px 0; }
-  .md blockquote { border-left:3px solid var(--line); padding-left:12px; color:var(--ink-soft); margin:10px 0; }
+  /* report opens on its own page (/cleanup/report); these are the links to it */
+  .titlelink { color:var(--ink); text-decoration:none; }
+  .titlelink:hover { color:var(--blue); text-decoration:underline; }
+  .report-link { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line-soft);
+    padding:12px 18px; font-size:.83rem; color:var(--ink-soft); font-family:var(--mono);
+    text-decoration:none; transition:color .15s,background-color .15s; }
+  .report-link:hover { color:var(--ink); background:var(--panel-2); }
 
   .empty { padding:40px 20px; text-align:center; color:var(--ink-faint); }
   .err { border:1px solid var(--red); background:var(--red-bg); color:var(--ink); border-radius:10px; padding:14px 16px; font-size:.9rem; }
@@ -140,7 +126,9 @@ function renderTrend(shifts){
     const m=s.metrics||{}, L=m.lenses||{}, g=gradeColor(m.grade);
     return `<tr>
       <td class="n">${esc(m.date||s.date||'')}</td>
-      <td><span class="shiftname">${esc(m.shift||s.shift||'')}</span> <small>${esc(m.window||'')}</small></td>
+      <td>${s.markdown
+            ? `<a class="shiftname titlelink" href="/cleanup/report?name=${encodeURIComponent(s.name)}">${esc(m.shift||s.shift||'')}</a>`
+            : `<span class="shiftname">${esc(m.shift||s.shift||'')}</span>`} <small>${esc(m.window||'')}</small></td>
       <td><span class="grade" style="color:${g.c};background:${g.b}">${esc(m.grade||'n/a')}</span></td>
       <td class="n">${m.deploys!=null?esc(m.deploys):'—'}</td>
       <td class="n" style="color:var(--green)">${(L.shipped||[]).length||'—'}</td>
@@ -173,12 +161,15 @@ function renderShift(s){
       <div class="kpi"><div class="v">${(L.shipped||[]).length+(L.reviewed||[]).length}<span style="color:var(--ink-faint)">/20</span></div><div class="k">lenses</div></div>
       <div class="kpi"><div class="v" style="color:var(--amber)">${m.decisions_pending!=null?esc(m.decisions_pending):'—'}</div><div class="k">for you</div></div>
     </div>` : '';
-  const report = s.markdown ? `<details class="report"><summary>Full report — ${esc(s.report||'')}</summary><div class="md">${mdToHtml(s.markdown)}</div></details>` : '';
+  const href = `/cleanup/report?name=${encodeURIComponent(s.name)}`;
+  const title = esc(m.shift||s.shift||s.name);
+  const heading = s.markdown ? `<a class="titlelink" href="${href}">${title}</a>` : title;
+  const report = s.markdown ? `<a class="report-link" href="${href}">Read full report — ${esc(s.report||'')} ↗</a>` : '';
   return `<div class="shift">
     <div class="top">
       <div class="gbox" style="color:${g.c};background:${g.b};border-color:${g.c}">${esc(m.grade||'—')}</div>
       <div class="meta">
-        <h3>${esc(m.shift||s.shift||s.name)} <small>${esc(m.date||s.date||'')} · ${esc(m.window||'')}</small></h3>
+        <h3>${heading} <small>${esc(m.date||s.date||'')} · ${esc(m.window||'')}</small></h3>
         <p>${esc(m.headline||'(no metrics.json for this shift)')}</p>
         ${kpis}
       </div>
@@ -192,60 +183,6 @@ function render(shifts){
   const root=document.getElementById('root');
   if(!shifts||!shifts.length){ root.innerHTML='<div class="empty">No shift reports found yet.</div>'; return; }
   root.innerHTML = renderTrend(shifts) + `<div class="sec">Shifts · newest first</div>` + shifts.map(renderShift).join('');
-}
-
-// ---- compact markdown -> HTML (headings, bold, code, lists, tables, hr, links, blockquote) ----
-function inline(t){
-  let s = esc(t);
-  s = s.replace(/`([^`]+)`/g, (_,c)=>`<code>${c}</code>`);
-  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_,txt,url)=>`<a href="${url}" rel="noopener">${txt}</a>`);
-  return s;
-}
-function mdToHtml(src){
-  const lines = src.replace(/\r/g,'').split('\n');
-  let out=[], i=0;
-  const flushPara=(buf)=>{ if(buf.length){ out.push('<p>'+buf.map(inline).join(' ')+'</p>'); } };
-  let para=[];
-  while(i<lines.length){
-    let ln=lines[i];
-    // fenced code
-    if(/^\s*```/.test(ln)){ flushPara(para); para=[]; const code=[]; i++;
-      while(i<lines.length && !/^\s*```/.test(lines[i])){ code.push(lines[i]); i++; } i++;
-      out.push('<pre><code>'+esc(code.join('\n'))+'</code></pre>'); continue; }
-    // table: header line + separator
-    if(/\|/.test(ln) && i+1<lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i+1]) && /-/.test(lines[i+1])){
-      flushPara(para); para=[];
-      const parseRow=(r)=>r.replace(/^\s*\|/,'').replace(/\|\s*$/,'').split('|').map(c=>c.trim());
-      const head=parseRow(ln); i+=2; const body=[];
-      while(i<lines.length && /\|/.test(lines[i]) && lines[i].trim()!==''){ body.push(parseRow(lines[i])); i++; }
-      out.push('<table><thead><tr>'+head.map(c=>`<th>${inline(c)}</th>`).join('')+'</tr></thead><tbody>'+
-        body.map(r=>'<tr>'+r.map(c=>`<td>${inline(c)}</td>`).join('')+'</tr>').join('')+'</tbody></table>');
-      continue;
-    }
-    // heading
-    let hm=ln.match(/^(#{1,6})\s+(.*)$/);
-    if(hm){ flushPara(para); para=[]; const lv=Math.min(hm[1].length,4); out.push(`<h${lv}>${inline(hm[2])}</h${lv}>`); i++; continue; }
-    // hr
-    if(/^\s*---+\s*$/.test(ln)){ flushPara(para); para=[]; out.push('<hr>'); i++; continue; }
-    // blockquote
-    if(/^\s*>\s?/.test(ln)){ flushPara(para); para=[]; const bq=[];
-      while(i<lines.length && /^\s*>\s?/.test(lines[i])){ bq.push(lines[i].replace(/^\s*>\s?/,'')); i++; }
-      out.push('<blockquote>'+bq.map(inline).join('<br>')+'</blockquote>'); continue; }
-    // unordered list
-    if(/^\s*[-*]\s+/.test(ln)){ flushPara(para); para=[]; const items=[];
-      while(i<lines.length && /^\s*[-*]\s+/.test(lines[i])){ items.push(lines[i].replace(/^\s*[-*]\s+/,'')); i++; }
-      out.push('<ul>'+items.map(x=>`<li>${inline(x)}</li>`).join('')+'</ul>'); continue; }
-    // ordered list
-    if(/^\s*\d+\.\s+/.test(ln)){ flushPara(para); para=[]; const items=[];
-      while(i<lines.length && /^\s*\d+\.\s+/.test(lines[i])){ items.push(lines[i].replace(/^\s*\d+\.\s+/,'')); i++; }
-      out.push('<ol>'+items.map(x=>`<li>${inline(x)}</li>`).join('')+'</ol>'); continue; }
-    // blank
-    if(ln.trim()===''){ flushPara(para); para=[]; i++; continue; }
-    para.push(ln); i++;
-  }
-  flushPara(para);
-  return out.join('\n');
 }
 
 fetch('/api/qa-reports').then(r=>r.json()).then(d=>{
