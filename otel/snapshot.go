@@ -17,7 +17,23 @@ type Snapshot struct {
 	ByModel  []ModelStat  `json:"by_model"`
 	Tools    []ToolStat   `json:"tools"`
 	Recent   []Turn       `json:"recent"`
+	Windows  []ConsumptionWindow `json:"windows"`
 	Updated  int64        `json:"updated"`
+}
+
+// ConsumptionWindow sums usage over a trailing time window — mirroring the two
+// windows a subscription plan actually resets on (a ~5-hour session window and a
+// weekly window). We can't read the plan's remaining quota — Claude Code never
+// exports it — so instead of a fuel gauge this shows how hard the fleet has
+// leaned on the plan lately, which is the answerable half of "are we near a limit".
+type ConsumptionWindow struct {
+	Label     string  `json:"label"` // "5h" | "7d"
+	Turns     int     `json:"turns"`
+	InTokens  float64 `json:"in_tokens"`
+	OutTokens float64 `json:"out_tokens"`
+	CacheRead float64 `json:"cache_read"`
+	Tokens    float64 `json:"tokens"` // in + out + cache_read
+	Cost      float64 `json:"cost"`
 }
 
 // LoadBucket is the metric this whole thread was after: an average session's
@@ -85,9 +101,32 @@ func (s *Store) Snapshot() Snapshot {
 		cost float64
 	}
 	models := map[string]*macc{}
+
+	// Rolling consumption windows: accumulate any turn newer than each cutoff.
+	now := time.Now().Unix()
+	win5h := &ConsumptionWindow{Label: "5h"}
+	win7d := &ConsumptionWindow{Label: "7d"}
+	cut5h := now - 5*3600
+	cut7d := now - 7*24*3600
+	acc := func(w *ConsumptionWindow, t Turn) {
+		w.Turns++
+		w.InTokens += t.InTokens
+		w.OutTokens += t.OutTokens
+		w.CacheRead += t.CacheRead
+		w.Tokens += t.InTokens + t.OutTokens + t.CacheRead
+		w.Cost += t.CostUSD
+	}
+
 	for _, t := range s.turns {
 		snap.TotalCost += t.CostUSD
 		snap.TotalOut += t.OutTokens
+
+		if t.TS >= cut7d {
+			acc(win7d, t)
+			if t.TS >= cut5h {
+				acc(win5h, t)
+			}
+		}
 
 		b := bucketOf(t.OutTokens)
 		byBucket[b] = append(byBucket[b], t.DurSec)
@@ -144,6 +183,8 @@ func (s *Store) Snapshot() Snapshot {
 	if len(snap.Tools) > 12 {
 		snap.Tools = snap.Tools[:12]
 	}
+
+	snap.Windows = []ConsumptionWindow{*win5h, *win7d}
 
 	// Recent turns, newest first.
 	n := len(s.turns)

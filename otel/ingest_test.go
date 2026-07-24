@@ -3,6 +3,7 @@ package otel
 import (
 	"encoding/json"
 	"testing"
+	"time"
 )
 
 // A trimmed OTLP/JSON logs payload in the exact shape Claude Code exports: one
@@ -87,6 +88,26 @@ func TestBucketOf(t *testing.T) {
 		if got := bucketOf(c.out); got != c.want {
 			t.Errorf("bucketOf(%v) = %q, want %q", c.out, got, c.want)
 		}
+	}
+}
+
+func TestConsumptionWindows(t *testing.T) {
+	s := newStore()
+	now := time.Now().Unix()
+	s.turns = []Turn{
+		{TS: now - 60, InTokens: 100, OutTokens: 50, CacheRead: 10, CostUSD: 0.01},       // in both windows
+		{TS: now - 6*3600, InTokens: 200, OutTokens: 80, CacheRead: 20, CostUSD: 0.02},   // 7d only (older than 5h)
+		{TS: now - 8*24*3600, InTokens: 999, OutTokens: 999, CacheRead: 999, CostUSD: 9}, // outside both
+	}
+	w := map[string]ConsumptionWindow{}
+	for _, x := range s.Snapshot().Windows {
+		w[x.Label] = x
+	}
+	if w["5h"].Turns != 1 || w["5h"].Tokens != 160 || w["5h"].Cost != 0.01 {
+		t.Errorf("5h window = %+v, want 1 turn, 160 tokens, $0.01", w["5h"])
+	}
+	if w["7d"].Turns != 2 || w["7d"].Tokens != 460 {
+		t.Errorf("7d window = %+v, want 2 turns, 460 tokens", w["7d"])
 	}
 }
 
