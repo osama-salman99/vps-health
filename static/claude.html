@@ -63,9 +63,17 @@
   .win .pbar i.g { background:var(--green); }
   .win .pbar i.y { background:var(--amber); }
   .win .pbar i.r { background:var(--red); }
-  .win .spent { display:flex; justify-content:space-between; gap:10px; font-size:.76rem; color:var(--faint); }
-  .win .spent b { color:var(--soft); font-variant-numeric:tabular-nums; }
-  .note { color:var(--faint); font-size:.74rem; margin:9px 2px 0; }
+  .win .spent { display:flex; justify-content:space-between; gap:10px; font-size:.78rem; color:var(--faint); }
+  .win .spent b { color:var(--ink); font-variant-numeric:tabular-nums; }
+  .win .lab { display:inline-flex; align-items:center; }
+  .lpill { font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:20px; font-weight:700; white-space:nowrap; }
+  .lpill.ok { background:rgba(63,185,80,.15); color:var(--green); }
+  .lpill.warning { background:rgba(210,153,34,.16); color:var(--amber); }
+  .lpill.rejected { background:rgba(248,81,73,.16); color:var(--red); }
+  .badge { font-size:.6rem; text-transform:uppercase; letter-spacing:.05em; color:var(--faint);
+           border:1px solid var(--line); border-radius:20px; padding:1px 7px; margin-left:7px; font-weight:600; }
+  .note code { font-family:var(--mono); font-size:.9em; background:var(--panel2); padding:1px 4px; border-radius:4px; }
+  .note { color:var(--faint); font-size:.74rem; margin:9px 2px 0; line-height:1.55; }
 
   table { width:100%; border-collapse:collapse; font-size:.83rem; }
   .wrap { overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
@@ -119,29 +127,45 @@ function render(d) {
     return;
   }
 
-  const winLabel = {'5h':'last 5 hours','7d':'last 7 days'};
+  const winLabel = {'5h':'5-hour limit','7d':'weekly limit'};
+  const L = d.limits || {};
+  const limOf = {'5h': L.five_h, '7d': L.seven_d};
+  const claimOf = {'5h':'five_hour', '7d':'seven_day'};
+  const stMap = {allowed:['ok','allowed'], allowed_warning:['warning','warning'], rejected:['rejected','over limit']};
+  const until = ts => { let s=(ts||0)-Date.now()/1000; if(s<=0)return 'now';
+    const h=Math.floor(s/3600), m=Math.floor((s%3600)/60); return h?`${h}h ${m}m`:`${m}m`; };
+
   const windows = (d.windows||[]).map(w => {
-    const budget = w.budget || 0;
-    const pct = budget > 0 ? Math.min(100, 100*w.cost/budget) : 0;
-    const cls = pct >= 85 ? 'r' : pct >= 60 ? 'y' : 'g';
-    const left = Math.max(0, budget - w.cost);
-    const bar = budget > 0 ? `
-      <div class="pbar"><i class="${cls}" style="width:${pct}%"></i></div>
-      <div class="spent"><span>spent <b>${usd(w.cost)}</b> of ${usd(budget)}</span>
-        <span><b>${usd(left)}</b> left · ${Math.round(pct)}%</span></div>` : '';
+    const lim = limOf[w.label] || {};
+    const has = L.fetched > 0 && lim.utilization !== undefined;
+    const used = has ? lim.utilization*100 : 0;
+    const cls = used >= 85 ? 'r' : used >= 60 ? 'y' : 'g';
+    const st = stMap[lim.status] || ['ok', lim.status||''];
+    const pill = has && lim.status ? `<span class="lpill ${st[0]}">${st[1]}</span>` : '';
+    const binding = has && L.representative === claimOf[w.label] ? `<span class="badge">binding</span>` : '';
+    const bar = has ? `
+      <div class="big">${(100-used).toFixed(0)}%<small> left</small></div>
+      <div class="pbar"><i class="${cls}" style="width:${used.toFixed(1)}%"></i></div>
+      <div class="spent"><span><b>${used.toFixed(0)}%</b> used</span><span>resets in ${until(lim.reset)}</span></div>`
+      : `<div class="big mut" style="font-size:1.15rem">quota unavailable</div>
+         <div class="note" style="margin:7px 0 2px">${esc(L.err||'probe pending…')}</div>`;
     return `
     <div class="win">
-      <div class="h"><span class="lab">${esc(w.label)}<small>${winLabel[w.label]||''}</small></span>
-        <span class="mut" style="font-size:.76rem">${w.turns} turns</span></div>
-      <div class="big">${tok(w.tokens)}<small> tokens</small></div>
+      <div class="h"><span class="lab">${winLabel[w.label]||esc(w.label)}${binding}</span>${pill}</div>
       ${bar}
       <div class="brk">
+        <span>${w.turns} turns</span>
         <span>in <b>${tok(w.in_tokens)}</b></span>
         <span>out <b>${tok(w.out_tokens)}</b></span>
         <span>cache <b>${tok(w.cache_read)}</b></span>
+        <span>cost <b>${usd(w.cost)}</b></span>
       </div>
     </div>`;
   }).join('');
+
+  const limNote = L.fetched > 0
+    ? `Live from the <code>anthropic-ratelimit-unified-*</code> response headers via a read-only probe every 5&nbsp;min — the same quota <code>/status</code> shows. Utilization is the share of each window consumed. Last checked ${ago(L.fetched)}${L.ok?'':' — <b>stale, last probe failed</b>'}. The breakdown below each bar is what our telemetry observed in that rolling window.`
+    : `Probing… this reads the account's real per-window quota straight from the API's rate-limit headers.`;
 
   const maxAvg = Math.max(0.001, ...d.buckets.map(b => b.avg_sec));
   const buckets = d.buckets.map(b => `
@@ -182,9 +206,9 @@ function render(d) {
       <div class="kpi"><div class="n">${usd(d.total_cost)}</div><div class="l">total cost</div></div>
     </div>
 
-    <h2>Consumption windows — usage against the plan's reset periods</h2>
+    <h2>Usage limits — real remaining quota</h2>
     <div class="windows">${windows}</div>
-    <div class="note">The bar fills against a <b>self-set spend budget</b> (green → amber → red), not the plan's real remaining quota — Claude Code doesn't expose that. It's a usage-intensity gauge over the two windows a subscription resets on (a ~5-hour session window and the weekly one); tune the ceilings in the service if they're off.</div>
+    <div class="note">${limNote}</div>
 
     <h2>Performance under load — seconds per turn by how much the task produced</h2>
     <div class="buckets">${buckets}</div>

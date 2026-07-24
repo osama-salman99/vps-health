@@ -18,14 +18,14 @@ type Snapshot struct {
 	Tools    []ToolStat   `json:"tools"`
 	Recent   []Turn       `json:"recent"`
 	Windows  []ConsumptionWindow `json:"windows"`
+	Limits   Limits       `json:"limits"` // real remaining quota from the rate-limit headers
 	Updated  int64        `json:"updated"`
 }
 
-// ConsumptionWindow sums usage over a trailing time window — mirroring the two
-// windows a subscription plan actually resets on (a ~5-hour session window and a
-// weekly window). We can't read the plan's remaining quota — Claude Code never
-// exports it — so instead of a fuel gauge this shows how hard the fleet has
-// leaned on the plan lately, which is the answerable half of "are we near a limit".
+// ConsumptionWindow sums the usage *our telemetry observed* over a trailing
+// window (rolling last-5h and last-7d): tokens and cost the fleet ran through.
+// It sits alongside Limits — the real remaining quota — as the "what did we
+// spend it on" context; the authoritative "how much is left" comes from Limits.
 type ConsumptionWindow struct {
 	Label     string  `json:"label"` // "5h" | "7d"
 	Turns     int     `json:"turns"`
@@ -34,16 +34,6 @@ type ConsumptionWindow struct {
 	CacheRead float64 `json:"cache_read"`
 	Tokens    float64 `json:"tokens"` // in + out + cache_read
 	Cost      float64 `json:"cost"`
-	Budget    float64 `json:"budget"` // self-set $ ceiling for the progress bar (0 = none)
-}
-
-// windowBudgetUSD is the denominator behind each window's progress bar. Claude
-// Code never exposes the plan's real remaining quota, so these are a *self-set*
-// spend ceiling, not the true limit — tune them here (dollars of API-equivalent
-// cost per window) and the bar fills green → amber → red as spend approaches it.
-var windowBudgetUSD = map[string]float64{
-	"5h": 25,
-	"7d": 100,
 }
 
 // LoadBucket is the metric this whole thread was after: an average session's
@@ -205,9 +195,8 @@ func (s *Store) Snapshot() Snapshot {
 		snap.Tools = snap.Tools[:12]
 	}
 
-	win5h.Budget = windowBudgetUSD["5h"]
-	win7d.Budget = windowBudgetUSD["7d"]
 	snap.Windows = []ConsumptionWindow{*win5h, *win7d}
+	snap.Limits = s.limits
 
 	// Recent turns, newest first.
 	n := len(s.turns)

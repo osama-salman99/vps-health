@@ -135,6 +135,7 @@ type Store struct {
 	tools    []ToolCall
 	sessions map[string]struct{}
 	file     *os.File
+	limits   Limits // real rate-limit quota, refreshed by RunLimits
 }
 
 // newStore is the in-memory store with no persistence — the seam tests use so

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -40,6 +41,17 @@ func main() {
 	// separate from the loopback-only dashboard.
 	telemetry := otel.NewStore()
 	go startOTLP(telemetry)
+
+	// Probe the account's real rate-limit quota (utilization + reset per window)
+	// by reading the current OAuth token out of the Coder container read-only and
+	// making a 1-token request just to harvest the anthropic-ratelimit-unified-*
+	// headers. Read-only on purpose: refreshing would rotate the token and log the
+	// running Claude Code out.
+	container := os.Getenv("CODER_CONTAINER")
+	if container == "" {
+		container = "workspace-container"
+	}
+	go telemetry.RunLimits(container, 5*time.Minute)
 
 	// Watch the portal APIs' published OpenAPI specs and page on a contract change
 	// (e.g. a newly-required parameter) before it breaks a live application.
