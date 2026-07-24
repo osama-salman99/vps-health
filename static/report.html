@@ -41,6 +41,23 @@
   .doc-head .sub { color:var(--ink-soft); font-size:.86rem; margin-top:5px; }
   .doc-head .src { margin-top:8px; font-size:.78rem; font-family:var(--mono); }
 
+  /* ---- per-objective table ---- */
+  .obj-sec { margin-top:22px; }
+  .obj-sec h2 { font-size:1.15rem; font-weight:660; letter-spacing:-.01em; margin:0 0 10px; }
+  .obj-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  table.obj-table { border-collapse:collapse; width:100%; min-width:640px; font-size:.86rem; }
+  table.obj-table th, table.obj-table td { padding:9px 13px; text-align:left; vertical-align:top;
+    border-bottom:1px solid var(--line-soft); }
+  table.obj-table th { font-size:.66rem; letter-spacing:.09em; text-transform:uppercase; color:var(--ink-faint);
+    font-weight:600; font-family:var(--mono); background:var(--panel-2); white-space:nowrap; }
+  table.obj-table tr:last-child td { border-bottom:none; }
+  table.obj-table td.obj { font-weight:600; white-space:nowrap; }
+  table.obj-table td:nth-child(3) { color:var(--ink-soft); } /* what it did */
+  table.obj-table td:nth-child(4) { color:var(--ink-soft); } /* what it missed */
+  .st { display:inline-block; font-family:var(--mono); font-size:.66rem; font-weight:600; letter-spacing:.02em;
+    padding:2px 8px; border-radius:999px; border:1px solid; white-space:nowrap; }
+  .dash { color:var(--ink-faint); }
+
   /* ---- rendered markdown (matches the /cleanup card renderer) ---- */
   .md { padding:6px 2px 0; font-size:.95rem; color:var(--ink); }
   .md h1,.md h2,.md h3,.md h4 { font-weight:660; letter-spacing:-.01em; margin:26px 0 10px; line-height:1.25; }
@@ -128,6 +145,38 @@ function mdToHtml(src){
   return out.join('\n');
 }
 
+// ---- per-objective table: every mission lens, its status, what it did & missed ----
+const LENS_STATUS = [
+  ['shipped','Shipped','var(--green)'],
+  ['reviewed','Reviewed','var(--blue)'],
+  ['carry_forward','Carry-forward','var(--amber)'],
+  ['not_covered','Not covered','var(--ink-faint)'],
+];
+function objectivesTable(m){
+  const L = m.lenses||{}, notes = m.lens_notes||{};
+  const rows = [];
+  for(const [key,label,color] of LENS_STATUS){
+    for(const lens of (L[key]||[])){
+      const n = notes[lens]||{};
+      const cell = (v)=> v ? esc(v) : '<span class="dash">—</span>';
+      rows.push(`<tr>
+        <td class="obj">${esc(lens)}</td>
+        <td><span class="st" style="color:${color};border-color:${color}">${label}</span></td>
+        <td>${cell(n.did)}</td>
+        <td>${cell(n.missed)}</td>
+      </tr>`);
+    }
+  }
+  if(!rows.length) return '';
+  return `<div class="obj-sec">
+    <h2>Objectives — what it did &amp; what it missed</h2>
+    <div class="obj-wrap"><table class="obj-table">
+      <thead><tr><th>Objective</th><th>Status</th><th>What it did</th><th>What it missed</th></tr></thead>
+      <tbody>${rows.join('')}</tbody>
+    </table></div>
+  </div>`;
+}
+
 function show(html){ document.getElementById('root').innerHTML = html; }
 function fail(msg){ show(`<div class="err">${esc(msg)}</div>`); }
 
@@ -151,7 +200,7 @@ else {
           <div class="src"><a href="${srcUrl}" target="_blank" rel="noopener">${esc(s.report||'')} ↗</a></div>
         </div>
       </div>`;
-    show(head + `<div class="md">${mdToHtml(s.markdown)}</div>`);
+    show(head + objectivesTable(m) + `<div class="md">${mdToHtml(s.markdown)}</div>`);
   }).catch(e=>fail("Couldn't load report: "+e.message));
 }
 </script>
