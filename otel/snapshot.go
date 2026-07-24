@@ -34,6 +34,16 @@ type ConsumptionWindow struct {
 	CacheRead float64 `json:"cache_read"`
 	Tokens    float64 `json:"tokens"` // in + out + cache_read
 	Cost      float64 `json:"cost"`
+	Budget    float64 `json:"budget"` // self-set $ ceiling for the progress bar (0 = none)
+}
+
+// windowBudgetUSD is the denominator behind each window's progress bar. Claude
+// Code never exposes the plan's real remaining quota, so these are a *self-set*
+// spend ceiling, not the true limit — tune them here (dollars of API-equivalent
+// cost per window) and the bar fills green → amber → red as spend approaches it.
+var windowBudgetUSD = map[string]float64{
+	"5h": 25,
+	"7d": 100,
 }
 
 // LoadBucket is the metric this whole thread was after: an average session's
@@ -46,6 +56,10 @@ type LoadBucket struct {
 	AvgSec float64 `json:"avg_sec"`
 	P50Sec float64 `json:"p50_sec"`
 	P95Sec float64 `json:"p95_sec"`
+	// TokPerSec is aggregate output throughput for the bucket (Σ out ÷ Σ duration).
+	// It separates "slow" from "just big": flat across buckets = healthy, a drop
+	// only at high load = a real regression to chase.
+	TokPerSec float64 `json:"tok_per_sec"`
 }
 
 type ModelStat struct {
@@ -95,6 +109,7 @@ func (s *Store) Snapshot() Snapshot {
 
 	// Group durations by load bucket, and tally totals + per-model as we go.
 	byBucket := map[string][]float64{}
+	bucketOut := map[string]float64{} // Σ output tokens per bucket, for throughput
 	type macc struct {
 		n    int
 		sum  float64
@@ -130,6 +145,7 @@ func (s *Store) Snapshot() Snapshot {
 
 		b := bucketOf(t.OutTokens)
 		byBucket[b] = append(byBucket[b], t.DurSec)
+		bucketOut[b] += t.OutTokens
 
 		m := models[t.Model]
 		if m == nil {
@@ -144,13 +160,18 @@ func (s *Store) Snapshot() Snapshot {
 	for _, name := range []string{"low", "medium", "high"} {
 		d := byBucket[name]
 		sort.Float64s(d)
+		var tps float64
+		if sumDur := sum(d); sumDur > 0 {
+			tps = bucketOut[name] / sumDur
+		}
 		snap.Buckets = append(snap.Buckets, LoadBucket{
-			Name:   name,
-			Range:  bucketRange[name],
-			Count:  len(d),
-			AvgSec: mean(d),
-			P50Sec: pctl(d, 50),
-			P95Sec: pctl(d, 95),
+			Name:      name,
+			Range:     bucketRange[name],
+			Count:     len(d),
+			AvgSec:    mean(d),
+			P50Sec:    pctl(d, 50),
+			P95Sec:    pctl(d, 95),
+			TokPerSec: tps,
 		})
 	}
 
@@ -184,6 +205,8 @@ func (s *Store) Snapshot() Snapshot {
 		snap.Tools = snap.Tools[:12]
 	}
 
+	win5h.Budget = windowBudgetUSD["5h"]
+	win7d.Budget = windowBudgetUSD["7d"]
 	snap.Windows = []ConsumptionWindow{*win5h, *win7d}
 
 	// Recent turns, newest first.
@@ -194,13 +217,17 @@ func (s *Store) Snapshot() Snapshot {
 	return snap
 }
 
+func sum(d []float64) float64 {
+	var s float64
+	for _, v := range d {
+		s += v
+	}
+	return s
+}
+
 func mean(d []float64) float64 {
 	if len(d) == 0 {
 		return 0
 	}
-	var sum float64
-	for _, v := range d {
-		sum += v
-	}
-	return sum / float64(len(d))
+	return sum(d) / float64(len(d))
 }

@@ -46,7 +46,7 @@
   .bk.low   .bar i { background:var(--green); }
   .bk.medium .bar i { background:var(--blue); }
   .bk.high  .bar i { background:var(--amber); }
-  .bk .pp { display:flex; gap:16px; color:var(--faint); font-size:.76rem; }
+  .bk .pp { display:flex; flex-wrap:wrap; gap:8px 15px; color:var(--faint); font-size:.76rem; }
   .bk .pp b { color:var(--soft); font-variant-numeric:tabular-nums; }
 
   .windows { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
@@ -58,6 +58,13 @@
   .win .big small { font-size:.85rem; color:var(--faint); font-weight:600; }
   .win .brk { display:flex; gap:14px; color:var(--faint); font-size:.76rem; margin-top:11px; flex-wrap:wrap; }
   .win .brk b { color:var(--soft); font-variant-numeric:tabular-nums; }
+  .win .pbar { height:8px; background:var(--line-soft); border-radius:5px; overflow:hidden; margin:12px 0 7px; }
+  .win .pbar i { display:block; height:100%; border-radius:5px; transition:width .5s ease,background .3s ease; }
+  .win .pbar i.g { background:var(--green); }
+  .win .pbar i.y { background:var(--amber); }
+  .win .pbar i.r { background:var(--red); }
+  .win .spent { display:flex; justify-content:space-between; gap:10px; font-size:.76rem; color:var(--faint); }
+  .win .spent b { color:var(--soft); font-variant-numeric:tabular-nums; }
   .note { color:var(--faint); font-size:.74rem; margin:9px 2px 0; }
 
   table { width:100%; border-collapse:collapse; font-size:.83rem; }
@@ -113,18 +120,28 @@ function render(d) {
   }
 
   const winLabel = {'5h':'last 5 hours','7d':'last 7 days'};
-  const windows = (d.windows||[]).map(w => `
+  const windows = (d.windows||[]).map(w => {
+    const budget = w.budget || 0;
+    const pct = budget > 0 ? Math.min(100, 100*w.cost/budget) : 0;
+    const cls = pct >= 85 ? 'r' : pct >= 60 ? 'y' : 'g';
+    const left = Math.max(0, budget - w.cost);
+    const bar = budget > 0 ? `
+      <div class="pbar"><i class="${cls}" style="width:${pct}%"></i></div>
+      <div class="spent"><span>spent <b>${usd(w.cost)}</b> of ${usd(budget)}</span>
+        <span><b>${usd(left)}</b> left · ${Math.round(pct)}%</span></div>` : '';
+    return `
     <div class="win">
       <div class="h"><span class="lab">${esc(w.label)}<small>${winLabel[w.label]||''}</small></span>
         <span class="mut" style="font-size:.76rem">${w.turns} turns</span></div>
       <div class="big">${tok(w.tokens)}<small> tokens</small></div>
+      ${bar}
       <div class="brk">
-        <span>cost <b>${usd(w.cost)}</b></span>
         <span>in <b>${tok(w.in_tokens)}</b></span>
         <span>out <b>${tok(w.out_tokens)}</b></span>
         <span>cache <b>${tok(w.cache_read)}</b></span>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 
   const maxAvg = Math.max(0.001, ...d.buckets.map(b => b.avg_sec));
   const buckets = d.buckets.map(b => `
@@ -134,6 +151,7 @@ function render(d) {
       <div class="bar"><i style="width:${b.count ? Math.max(3,100*b.avg_sec/maxAvg) : 0}%"></i></div>
       <div class="pp"><span>p50 <b>${b.count?secs(b.p50_sec):'—'}</b></span>
         <span>p95 <b>${b.count?secs(b.p95_sec):'—'}</b></span>
+        <span>tok/s <b>${b.count?Math.round(b.tok_per_sec):'—'}</b></span>
         <span>n <b>${b.count}</b></span></div>
     </div>`).join('');
 
@@ -166,7 +184,7 @@ function render(d) {
 
     <h2>Consumption windows — usage against the plan's reset periods</h2>
     <div class="windows">${windows}</div>
-    <div class="note">Claude Code doesn't expose remaining plan quota, so this isn't a fuel gauge — it's how hard the fleet leaned on Claude over the two windows a subscription resets on (a ~5-hour session window and the weekly one).</div>
+    <div class="note">The bar fills against a <b>self-set spend budget</b> (green → amber → red), not the plan's real remaining quota — Claude Code doesn't expose that. It's a usage-intensity gauge over the two windows a subscription resets on (a ~5-hour session window and the weekly one); tune the ceilings in the service if they're off.</div>
 
     <h2>Performance under load — seconds per turn by how much the task produced</h2>
     <div class="buckets">${buckets}</div>
