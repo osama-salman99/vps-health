@@ -142,7 +142,10 @@ func HandleWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	// 25 MiB — GitHub's max webhook payload. The HMAC is computed over this exact body, so a
+	// cap below the real payload size truncates it and the signature never matches (a release
+	// with large auto-generated notes was silently 401'd, deploying only via the 10-min poll).
+	body, err := io.ReadAll(io.LimitReader(r.Body, 25<<20))
 	if err != nil {
 		http.Error(w, "cannot read body", http.StatusBadRequest)
 		return
