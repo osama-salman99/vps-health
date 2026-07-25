@@ -203,19 +203,19 @@
    Redesign layer — "instrument panel" console (shared identity)
    ============================================================ */
 :root {
-  --bg:#0b0e10; --bg-2:#0e1315;
-  --panel:#14181b; --panel-2:#1b2126;
-  --line:#252c32; --line-soft:#191f24;
-  --ink:#e8edf0; --ink-soft:#c3ccd3; --ink-faint:#606b73;
-  --blue:#5aa7ff; --blue-bg:rgba(90,167,255,.13);
-  --green:#46c66a; --green-bg:rgba(70,198,106,.13);
-  --amber:#e0a83a; --amber-bg:rgba(224,168,58,.14);
-  --red:#f2564a; --red-bg:rgba(242,86,74,.13);
-  --signal:#4fd6c4; --signal-bg:rgba(79,214,196,.12);
-  --r:12px;
+  --bg:#f6f9f7; --bg-2:#f1f5f2;
+  --panel:#ffffff; --panel-2:#eef3f0;
+  --line:#e4e9e5; --line-soft:#eef2ef;
+  --ink:#17211b; --ink-soft:#55635b; --ink-faint:#667469;
+  --blue:#2f6fed; --blue-bg:rgba(47,111,237,.10);
+  --green:#0f9e58; --green-bg:rgba(16,179,100,.12);
+  --amber:#bd7d10; --amber-bg:rgba(224,147,42,.15);
+  --red:#dc2f36; --red-bg:rgba(229,72,77,.10);
+  --signal:#0f9e58; --signal-bg:rgba(16,179,100,.12);
+  --r:14px;
 }
 body { background:
-    radial-gradient(1200px 320px at 50% -140px, rgba(79,214,196,.05), transparent 70%),
+    radial-gradient(1200px 320px at 50% -140px, rgba(16,179,100,.05), transparent 70%),
     var(--bg); }
 .wrap { max-width:940px; padding:0 18px 80px; }
 
@@ -223,7 +223,7 @@ header.console {
   position:sticky; top:0; z-index:30;
   margin:0 -18px 0; padding:12px 18px;
   display:flex; align-items:center; gap:14px; flex-wrap:wrap;
-  background:linear-gradient(180deg, rgba(14,19,21,.94), rgba(11,14,16,.84));
+  background:linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.76));
   -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
   border-bottom:1px solid var(--line);
 }
@@ -236,7 +236,7 @@ header.console::after {
   font-family:var(--mono); font-size:.98rem; letter-spacing:-.01em; }
 .wordmark span:first-of-type { color:var(--ink); font-weight:600; }
 .wordmark span:last-of-type { color:var(--ink-soft); font-weight:500; }
-.wordmark i { color:var(--signal); font-style:normal; margin:0 1px; text-shadow:0 0 10px rgba(79,214,196,.65); }
+.wordmark i { color:var(--signal); font-style:normal; margin:0 1px; text-shadow:none; }
 .wordmark:hover span:last-of-type { color:var(--ink); }
 header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; }
 .navlink { text-decoration:none; color:var(--ink-soft); font-size:.82rem; font-weight:550;
@@ -257,22 +257,29 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 h2 { font-family:var(--mono); letter-spacing:.12em; color:var(--ink-faint);
   display:flex; align-items:center; gap:8px; }
 h2::before { content:""; width:11px; height:2px; background:var(--signal); border-radius:2px;
-  box-shadow:0 0 8px rgba(79,214,196,.55); flex:none; }
+  box-shadow:0 0 8px rgba(16,179,100,.55); flex:none; }
 
 /* surfaces */
 .stat, .svc, details.settings, .toast { border-radius:var(--r); }
-.stat, .svc { box-shadow:inset 0 1px 0 rgba(255,255,255,.02); }
+.stat, .svc { box-shadow:0 1px 2px rgba(20,45,32,.05); }
 .stat .l { font-family:var(--mono); letter-spacing:.06em; }
 .stat .n { font-family:var(--mono); letter-spacing:-.02em; }
 
 /* controls */
-button.primary { background:var(--green); border-color:var(--green); color:#04140a; }
-button.primary:hover:not(:disabled) { background:#57d67a; border-color:#57d67a; }
-button.link:hover { color:var(--signal); }
-.sw input:checked + span { background:rgba(70,198,106,.35); }
+button { background:var(--panel-2); border-color:var(--line); color:var(--ink); }
+button:hover:not(:disabled) { background:#e6ece8; border-color:#c8d2cb; }
+button.primary { background:var(--green); border-color:var(--green); color:#ffffff; }
+button.primary:hover:not(:disabled) { background:#0c8a4c; border-color:#0c8a4c; }
+button.link { color:var(--ink-faint); }
+button.link:hover { color:var(--signal); background:none; }
+.sw span { background:#d3dbd5; }
+.sw span::before { background:#ffffff; }
+.sw input:checked + span { background:rgba(16,179,100,.35); }
 .sw input:checked + span::before { background:var(--green); }
+.f input { background:#ffffff; }
 .f input:focus { outline:2px solid var(--signal); outline-offset:-1px; border-color:var(--signal); }
-.savebar { background:rgba(11,14,16,.92); }
+.savebar { background:rgba(246,249,247,.94); }
+.toast { box-shadow:0 8px 28px rgba(20,40,30,.14); }
 .ok-chip { color:var(--green); background:var(--green-bg); }
 
 @media (max-width:560px){ header.console .nav { width:100%; margin-left:0; } }

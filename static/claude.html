@@ -103,18 +103,18 @@
    readouts, one header shared across every page. Dark, committed.
    ============================================================ */
 :root {
-  --bg:#0b0e10; --bg-2:#0e1315;
-  --panel:#14181b; --panel2:#1b2126; --panel-2:#1b2126;
-  --line:#252c32; --line-soft:#191f24;
-  --ink:#e8edf0; --soft:#c3ccd3; --faint:#606b73;
-  --blue:#5aa7ff; --green:#46c66a; --amber:#e0a83a; --red:#f2564a;
-  --pink:#e08fce; --cyan:#4fd6c4;
-  --signal:#4fd6c4; --signal-bg:rgba(79,214,196,.12);
-  --r:12px;
+  --bg:#f6f9f7; --bg-2:#f1f5f2;
+  --panel:#ffffff; --panel2:#eef3f0; --panel-2:#eef3f0;
+  --line:#e4e9e5; --line-soft:#eef2ef;
+  --ink:#17211b; --soft:#55635b; --faint:#667469;
+  --blue:#2f6fed; --green:#0f9e58; --amber:#bd7d10; --red:#dc2f36;
+  --pink:#c9459a; --cyan:#0f9e58;
+  --signal:#0f9e58; --signal-bg:rgba(16,179,100,.12);
+  --r:14px;
 }
 body {
   background:
-    radial-gradient(1200px 320px at 50% -140px, rgba(79,214,196,.05), transparent 70%),
+    radial-gradient(1200px 320px at 50% -140px, rgba(16,179,100,.05), transparent 70%),
     var(--bg);
   padding:0 18px 72px; max-width:1160px;
 }
@@ -124,7 +124,7 @@ header.console {
   position:sticky; top:0; z-index:30;
   margin:0 -18px 0; padding:12px 18px;
   display:flex; align-items:center; gap:14px; flex-wrap:wrap;
-  background:linear-gradient(180deg, rgba(14,19,21,.94), rgba(11,14,16,.84));
+  background:linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.76));
   -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
   border-bottom:1px solid var(--line);
 }
@@ -137,7 +137,7 @@ header.console::after {
   font-family:var(--mono); font-size:.98rem; letter-spacing:-.01em; }
 .wordmark span:first-of-type { color:var(--ink); font-weight:600; }
 .wordmark span:last-of-type { color:var(--soft); font-weight:500; }
-.wordmark i { color:var(--signal); font-style:normal; margin:0 1px; text-shadow:0 0 10px rgba(79,214,196,.65); }
+.wordmark i { color:var(--signal); font-style:normal; margin:0 1px; text-shadow:none; }
 .wordmark:hover span:last-of-type { color:var(--ink); }
 header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; }
 .navlink { text-decoration:none; color:var(--soft); font-size:.82rem; font-weight:550;
@@ -157,9 +157,9 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 h2 { font-family:var(--mono); letter-spacing:.12em; color:var(--faint);
   display:flex; align-items:center; gap:8px; }
 h2::before { content:""; width:11px; height:2px; background:var(--signal); border-radius:2px;
-  box-shadow:0 0 8px rgba(79,214,196,.55); flex:none; }
+  box-shadow:0 0 8px rgba(16,179,100,.55); flex:none; }
 .kpi, .bk, .win, .wrap, .empty { border-radius:var(--r); }
-.kpi, .bk, .win, .panel { box-shadow:inset 0 1px 0 rgba(255,255,255,.02); }
+.kpi, .bk, .win, .panel { box-shadow:0 1px 2px rgba(20,45,32,.05); }
 .kpi .n, .bk .big, .win .big, .kpi .l { font-family:var(--mono); }
 .kpi .n { letter-spacing:-.02em; }
 .kpi .l, .bk .rng { color:var(--faint); }
@@ -180,7 +180,7 @@ h2::before { content:""; width:11px; height:2px; background:var(--signal); borde
 
 /* tables */
 th { font-family:var(--mono); letter-spacing:.06em; color:var(--faint); }
-.mbar i { background:rgba(79,214,196,.13); }
+.mbar i { background:rgba(16,179,100,.13); }
 .note code { background:var(--panel2); }
 
 .foot { color:var(--faint); font-family:var(--mono); }
