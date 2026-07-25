@@ -353,20 +353,140 @@
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 </style>
+
+<style>
+/* ============================================================
+   Redesign layer — "instrument panel" console
+   A calm control room for one small server: warm-neutral ink,
+   one aqua signal accent for everything live, mono-forward
+   readouts, and a single header shared across every page.
+   This layer intentionally overrides the GitHub-dark base above.
+   ============================================================ */
+:root {
+  --bg:#0b0e10; --bg-2:#0e1315;
+  --panel:#14181b; --panel-2:#1b2126;
+  --line:#252c32; --line-soft:#191f24;
+  --ink:#e8edf0; --ink-soft:#9aa5ad; --ink-faint:#606b73;
+  --blue:#5aa7ff; --blue-bg:rgba(90,167,255,.13);
+  --green:#46c66a; --green-bg:rgba(70,198,106,.13);
+  --amber:#e0a83a; --amber-bg:rgba(224,168,58,.14);
+  --red:#f2564a;  --red-bg:rgba(242,86,74,.13);
+  --signal:#4fd6c4; --signal-2:#38b6a7; --signal-bg:rgba(79,214,196,.12);
+  --r:12px;
+}
+body {
+  background:
+    radial-gradient(1200px 320px at 50% -140px, rgba(79,214,196,.05), transparent 70%),
+    var(--bg);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+}
+.wrap { max-width:1160px; padding:0 18px 72px; }
+
+/* ---- shared console header ---- */
+header.console {
+  position:sticky; top:0; z-index:30;
+  margin:0 -18px 22px; padding:12px 18px;
+  display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  background:linear-gradient(180deg, rgba(14,19,21,.94), rgba(11,14,16,.84));
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+header.console::after {   /* faint scanline — the one texture, only in the bar */
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(180deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px);
+  -webkit-mask:linear-gradient(180deg,#000,transparent);
+  mask:linear-gradient(180deg,#000,transparent);
+}
+.wordmark { display:flex; align-items:center; text-decoration:none;
+  font-family:var(--mono); font-size:.98rem; letter-spacing:-.01em; }
+.wordmark span:first-of-type { color:var(--ink); font-weight:600; }
+.wordmark span:last-of-type { color:var(--ink-soft); font-weight:500; }
+.wordmark i { color:var(--signal); font-style:normal; margin:0 1px;
+  text-shadow:0 0 10px rgba(79,214,196,.65); }
+.wordmark:hover span:last-of-type { color:var(--ink); }
+header.console .host { color:var(--ink-faint); font-size:.78rem; }
+header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; }
+.navlink { text-decoration:none; color:var(--ink-soft); font-size:.82rem; font-weight:550;
+  padding:6px 11px; border-radius:8px; border:1px solid transparent; white-space:nowrap;
+  transition:color .15s, background-color .15s, border-color .15s; }
+.navlink:hover { color:var(--ink); background:var(--panel); }
+.navlink.current { color:var(--signal); border-color:var(--line); background:var(--panel);
+  box-shadow:inset 0 -2px 0 var(--signal); }
+.navlink:focus-visible { outline:2px solid var(--signal); outline-offset:2px; }
+
+/* live pill */
+.pill { border:1px solid var(--line); background:var(--panel); color:var(--ink-soft);
+  border-radius:999px; padding:5px 11px 5px 9px; font-size:.75rem; }
+.pill .lamp { width:7px; height:7px; }
+.pill.live { border-color:rgba(79,214,196,.32); color:var(--signal); }
+.pill.live .lamp { background:var(--signal); box-shadow:0 0 8px rgba(79,214,196,.85);
+  animation:sig 1.8s ease-in-out infinite; }
+.pill.stale { border-color:var(--amber); color:var(--amber); }
+.pill.stale .lamp { background:var(--amber); box-shadow:none; animation:none; }
+@keyframes sig { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ---- verdict: the hero readout ---- */
+.verdict { gap:16px; padding:18px 20px; border:1px solid var(--line);
+  border-left:3px solid var(--line); border-radius:var(--r);
+  background:linear-gradient(180deg,var(--panel),var(--bg-2)); }
+.verdict .glyph { width:36px; height:36px; border-radius:9px; font-size:16px; }
+.verdict h2 { font-size:1.12rem; letter-spacing:-.01em; }
+.verdict p { color:var(--ink-soft); font-size:.86rem; }
+.verdict.busy { border-left-color:var(--blue); }
+
+/* ---- KPI readouts ---- */
+.kpi { background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
+  padding:13px 15px; box-shadow:inset 0 1px 0 rgba(255,255,255,.02); }
+.kpi .l { font-family:var(--mono); font-size:.65rem; letter-spacing:.11em; color:var(--ink-faint); }
+.kpi .v { font-family:var(--mono); font-size:1.5rem; font-weight:650; letter-spacing:-.02em; }
+.kpi .v small { font-family:var(--mono); color:var(--ink-faint); }
+.kpi .s { font-size:.74rem; color:var(--ink-faint); }
+.kpi.warn { border-color:rgba(224,168,58,.4); }
+.kpi.bad  { border-color:rgba(242,86,74,.45); }
+
+/* ---- section eyebrows ---- */
+h3 { font-family:var(--mono); font-size:.72rem; letter-spacing:.12em; color:var(--ink-faint);
+  display:flex; align-items:center; gap:8px; }
+h3::before { content:""; width:11px; height:2px; background:var(--signal); border-radius:2px;
+  box-shadow:0 0 8px rgba(79,214,196,.55); }
+.sec-note { color:var(--ink-faint); font-size:.74rem; font-family:var(--mono); }
+
+/* ---- surfaces ---- */
+.membar, .split-bar { background:var(--line-soft); }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.02); }
+a.card:hover { border-color:rgba(79,214,196,.35); background:var(--panel-2); }
+.card.down { border-color:rgba(242,86,74,.5); }
+.card.busy { border-color:rgba(90,167,255,.5); }
+.card-name { font-weight:600; }
+.card-meta b, .mem-legend b, .split-legend b { color:var(--ink-soft); }
+
+.infra { background:var(--line-soft); border:1px solid var(--line); border-radius:var(--r); }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.02); }
+.panel-head .t { font-family:var(--mono); letter-spacing:.08em; }
+.panel-head .v { font-family:var(--mono); }
+.foot { color:var(--ink-faint); font-family:var(--mono); font-size:.72rem; }
+
+@media (max-width:560px) {
+  header.console .host { display:none; }
+  header.console .nav { width:100%; margin-left:0; }
+}
+</style>
 </head>
 <body>
 <div class="wrap">
 
-  <header>
-    <div class="brand">
-      <h1>VPS Health</h1>
-      <span class="host mono" id="hostname"></span>
-    </div>
-    <div class="hactions">
+  <header class="console">
+    <a class="wordmark" href="/"><span>osmosis</span><i>·</i><span>health</span></a>
+    <span class="host mono" id="hostname"></span>
+    <div class="nav">
       <span class="pill" id="conn"><span class="lamp na"></span><span id="conn-text">connecting…</span></span>
-      <a class="btn" href="/claude">Claude</a>
-      <a class="btn" href="/cleanup">QA Reports</a>
-      <a class="btn" href="/config">Deployments</a>
+      <a class="navlink current" href="/">Overview</a>
+      <a class="navlink" href="/claude">Claude</a>
+      <a class="navlink" href="/cleanup">QA</a>
+      <a class="navlink" href="/config">Deploy</a>
     </div>
   </header>
 
@@ -455,9 +575,9 @@
         <div class="chart"><canvas id="mem-chart"></canvas></div>
         <div class="meter" style="margin-top:10px"><i id="mem-bar" style="width:0%"></i></div>
         <div class="legend">
-          <span><i style="background:#f78166"></i>Used <b id="l-used">—</b></span>
-          <span><i style="background:#3fb950"></i>Cached <b id="l-cached">—</b></span>
-          <span><i style="background:#d2a8ff"></i>Buffers <b id="l-buf">—</b></span>
+          <span><i style="background:#e8a06a"></i>Used <b id="l-used">—</b></span>
+          <span><i style="background:#46c66a"></i>Cached <b id="l-cached">—</b></span>
+          <span><i style="background:#b79cff"></i>Buffers <b id="l-buf">—</b></span>
           <span id="l-swap-wrap" hidden>Swap <b id="l-swap">—</b></span>
         </div>
       </div>
@@ -548,8 +668,8 @@ function setHTML(el, html) {
 const series = () => new Array(WINDOW).fill(null);
 function push(arr, v) { arr.push(v); if (arr.length > WINDOW) arr.shift(); }
 
-const GRID = '#21262d';
-const AXIS = '#6e7681';
+const GRID = '#191f24';
+const AXIS = '#606b73';
 
 function drawChart(canvas, opts) {
   const dpr = window.devicePixelRatio || 1;
@@ -653,24 +773,24 @@ function redraw() { charts.forEach(fn => fn()); }
 charts.push(() => drawChart($('cpu-chart'), {
   max: 100,
   tick: (v) => Math.round(v) + '%',
-  series: [{ data: cpuData, color: '#58a6ff', width: 2, fill: 'rgba(88,166,255,.28)' }],
+  series: [{ data: cpuData, color: '#4fd6c4', width: 2, fill: 'rgba(79,214,196,.22)' }],
 }));
 
 charts.push(() => drawChart($('mem-chart'), {
   max: memTotal,
   tick: (v) => (memTotal >= 2048 ? (v / 1024).toFixed(1) + 'G' : Math.round(v) + 'M'),
   series: [
-    { data: memUsed,    color: '#f78166', width: 2,   fill: 'rgba(247,129,102,.22)' },
-    { data: memCached,  color: '#3fb950', width: 1.5 },
-    { data: memBuffers, color: '#d2a8ff', width: 1.5, dash: [3, 3] },
+    { data: memUsed,    color: '#e8a06a', width: 2,   fill: 'rgba(232,160,106,.20)' },
+    { data: memCached,  color: '#46c66a', width: 1.5 },
+    { data: memBuffers, color: '#b79cff', width: 1.5, dash: [3, 3] },
   ],
 }));
 
 charts.push(() => {
   const s = [];
   Object.keys(netRx).forEach((iface) => {
-    s.push({ data: netRx[iface], color: '#3fb950', width: 2, fill: 'rgba(63,185,80,.18)' });
-    s.push({ data: netTx[iface], color: '#58a6ff', width: 1.5, dash: [4, 3] });
+    s.push({ data: netRx[iface], color: '#46c66a', width: 2, fill: 'rgba(70,198,106,.16)' });
+    s.push({ data: netTx[iface], color: '#4fd6c4', width: 1.5, dash: [4, 3] });
   });
   drawChart($('net-chart'), { max: netMax, tick: (v) => fmtRate(v).replace('/s', ''), series: s, padL: 54 });
 });
@@ -1217,8 +1337,8 @@ function apply(d) {
     const tx = nets.reduce((a, n) => a + n.tx_mbs, 0);
     setText($('net-val'), fmtRate(rx + tx));
     setHTML($('net-legend'), nets.map(n =>
-      `<span><i style="background:#3fb950"></i>${esc(n.iface)} in <b>${fmtRate(n.rx_mbs)}</b></span>
-       <span><i style="background:#58a6ff"></i>${esc(n.iface)} out <b>${fmtRate(n.tx_mbs)}</b></span>`
+      `<span><i style="background:#46c66a"></i>${esc(n.iface)} in <b>${fmtRate(n.rx_mbs)}</b></span>
+       <span><i style="background:#4fd6c4"></i>${esc(n.iface)} out <b>${fmtRate(n.tx_mbs)}</b></span>`
     ).join(''));
   }
 

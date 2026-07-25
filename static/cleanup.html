@@ -88,15 +88,84 @@
   .empty { padding:40px 20px; text-align:center; color:var(--ink-faint); }
   .err { border:1px solid var(--red); background:var(--red-bg); color:var(--ink); border-radius:10px; padding:14px 16px; font-size:.9rem; }
   @media (max-width:680px){ .lenses { grid-template-columns:repeat(2,1fr); } }
+
+/* ============================================================
+   Redesign layer — "instrument panel" console (shared identity)
+   ============================================================ */
+:root {
+  --bg:#0b0e10; --bg-2:#0e1315;
+  --panel:#14181b; --panel-2:#1b2126;
+  --line:#252c32; --line-soft:#191f24;
+  --ink:#e8edf0; --ink-soft:#c3ccd3; --ink-faint:#606b73;
+  --blue:#5aa7ff; --blue-bg:rgba(90,167,255,.13);
+  --green:#46c66a; --green-bg:rgba(70,198,106,.13);
+  --amber:#e0a83a; --amber-bg:rgba(224,168,58,.14);
+  --red:#f2564a; --red-bg:rgba(242,86,74,.13);
+  --signal:#4fd6c4; --signal-bg:rgba(79,214,196,.12);
+  --r:12px;
+}
+body { background:
+    radial-gradient(1200px 320px at 50% -140px, rgba(79,214,196,.05), transparent 70%),
+    var(--bg); }
+.wrap { max-width:1160px; padding:0 18px 72px; }
+
+header.console {
+  position:sticky; top:0; z-index:30;
+  margin:0 -18px 0; padding:12px 18px;
+  display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  background:linear-gradient(180deg, rgba(14,19,21,.94), rgba(11,14,16,.84));
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+header.console::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(180deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px);
+  -webkit-mask:linear-gradient(180deg,#000,transparent); mask:linear-gradient(180deg,#000,transparent);
+}
+.wordmark { display:flex; align-items:center; text-decoration:none;
+  font-family:var(--mono); font-size:.98rem; letter-spacing:-.01em; }
+.wordmark span:first-of-type { color:var(--ink); font-weight:600; }
+.wordmark span:last-of-type { color:var(--ink-soft); font-weight:500; }
+.wordmark i { color:var(--signal); font-style:normal; margin:0 1px; text-shadow:0 0 10px rgba(79,214,196,.65); }
+.wordmark:hover span:last-of-type { color:var(--ink); }
+header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; }
+.navlink { text-decoration:none; color:var(--ink-soft); font-size:.82rem; font-weight:550;
+  padding:6px 11px; border-radius:8px; border:1px solid transparent; white-space:nowrap;
+  transition:color .15s, background-color .15s, border-color .15s; }
+.navlink:hover { color:var(--ink); background:var(--panel); }
+.navlink.current { color:var(--signal); border-color:var(--line); background:var(--panel);
+  box-shadow:inset 0 -2px 0 var(--signal); }
+.navlink:focus-visible { outline:2px solid var(--signal); outline-offset:2px; }
+
+.pagehead { margin:24px 0 4px; }
+.pagehead h1 { font-size:1.5rem; font-weight:680; letter-spacing:-.015em; }
+.lede { color:var(--ink-soft); font-size:.9rem; margin:6px 0 0; }
+
+.sec { color:var(--ink-faint); }
+.sec::before { content:""; width:11px; height:2px; background:var(--signal); border-radius:2px;
+  box-shadow:0 0 8px rgba(79,214,196,.55); flex:none; }
+.trend-wrap, .shift, .err, .empty { border-radius:var(--r); }
+.shift { box-shadow:inset 0 1px 0 rgba(255,255,255,.02); }
+table.trend th { font-family:var(--mono); color:var(--ink-faint); }
+.report-link:hover { color:var(--signal); }
+@media (max-width:560px){ header.console .nav { width:100%; margin-left:0; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div class="brand"><h1>QA Reports</h1><span class="host mono">nightly &amp; ad-hoc shifts</span></div>
-    <a class="btn" href="/">← Health</a>
+  <header class="console">
+    <a class="wordmark" href="/"><span>osmosis</span><i>·</i><span>health</span></a>
+    <div class="nav">
+      <a class="navlink" href="/">Overview</a>
+      <a class="navlink" href="/claude">Claude</a>
+      <a class="navlink current" href="/cleanup">QA</a>
+      <a class="navlink" href="/config">Deploy</a>
+    </div>
   </header>
-  <p class="lede">The autonomous QA agent's shift reports and metrics, newest first. Source: <span class="mono">owner/qa-reports · REPORTS/</span></p>
+  <div class="pagehead">
+    <h1>QA reports</h1>
+    <p class="lede">The autonomous QA agent's shift reports and metrics, newest first. Source: <span class="mono">owner/qa-reports · REPORTS/</span></p>
+  </div>
 
   <div id="root"><div class="empty">Loading reports…</div></div>
 </div>

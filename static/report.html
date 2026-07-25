@@ -77,14 +77,78 @@
 
   .empty { padding:48px 20px; text-align:center; color:var(--ink-faint); }
   .err { border:1px solid var(--red); background:var(--red-bg); color:var(--ink); border-radius:10px; padding:14px 16px; font-size:.9rem; }
+
+/* ============================================================
+   Redesign layer — "instrument panel" console (shared identity)
+   ============================================================ */
+:root {
+  --bg:#0b0e10; --bg-2:#0e1315;
+  --panel:#14181b; --panel-2:#1b2126;
+  --line:#252c32; --line-soft:#191f24;
+  --ink:#e8edf0; --ink-soft:#c3ccd3; --ink-faint:#606b73;
+  --blue:#5aa7ff; --blue-bg:rgba(90,167,255,.13);
+  --green:#46c66a; --green-bg:rgba(70,198,106,.13);
+  --amber:#e0a83a; --amber-bg:rgba(224,168,58,.14);
+  --red:#f2564a; --red-bg:rgba(242,86,74,.13);
+  --signal:#4fd6c4; --signal-bg:rgba(79,214,196,.12);
+  --r:12px;
+}
+body { background:
+    radial-gradient(1200px 320px at 50% -140px, rgba(79,214,196,.05), transparent 70%),
+    var(--bg); }
+.wrap { max-width:900px; padding:0 18px 96px; }
+a { color:var(--signal); }
+
+header.console {
+  position:sticky; top:0; z-index:30;
+  margin:0 -18px 0; padding:12px 18px;
+  display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  background:linear-gradient(180deg, rgba(14,19,21,.94), rgba(11,14,16,.84));
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+header.console::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(180deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px);
+  -webkit-mask:linear-gradient(180deg,#000,transparent); mask:linear-gradient(180deg,#000,transparent);
+}
+.wordmark { display:flex; align-items:center; text-decoration:none;
+  font-family:var(--mono); font-size:.98rem; letter-spacing:-.01em; }
+.wordmark span:first-of-type { color:var(--ink); font-weight:600; }
+.wordmark span:last-of-type { color:var(--ink-soft); font-weight:500; }
+.wordmark i { color:var(--signal); font-style:normal; margin:0 1px; text-shadow:0 0 10px rgba(79,214,196,.65); }
+.wordmark:hover span:last-of-type { color:var(--ink); }
+header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; }
+.navlink { text-decoration:none; color:var(--ink-soft); font-size:.82rem; font-weight:550;
+  padding:6px 11px; border-radius:8px; border:1px solid transparent; white-space:nowrap;
+  transition:color .15s, background-color .15s, border-color .15s; }
+.navlink:hover { color:var(--ink); background:var(--panel); }
+.navlink.current { color:var(--signal); border-color:var(--line); background:var(--panel);
+  box-shadow:inset 0 -2px 0 var(--signal); }
+.navlink:focus-visible { outline:2px solid var(--signal); outline-offset:2px; }
+
+.backlink { display:inline-block; margin:20px 0 4px; font-family:var(--mono); font-size:.8rem;
+  color:var(--ink-faint); text-decoration:none; }
+.backlink:hover { color:var(--signal); }
+
+.doc-head, .obj-wrap, .err, .md pre, .md table { border-radius:var(--r); }
+.doc-head { box-shadow:inset 0 1px 0 rgba(255,255,255,.02); }
+table.obj-table th, .md th { font-family:var(--mono); color:var(--ink-faint); }
+.md h2 { border-bottom-color:var(--line-soft); }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <a class="btn" href="/cleanup">← QA Reports</a>
-    <a class="btn" href="/">Health</a>
+  <header class="console">
+    <a class="wordmark" href="/"><span>osmosis</span><i>·</i><span>health</span></a>
+    <div class="nav">
+      <a class="navlink" href="/">Overview</a>
+      <a class="navlink" href="/claude">Claude</a>
+      <a class="navlink current" href="/cleanup">QA</a>
+      <a class="navlink" href="/config">Deploy</a>
+    </div>
   </header>
+  <a class="backlink" href="/cleanup">← All QA reports</a>
   <div id="root"><div class="empty">Loading report…</div></div>
 </div>
 
