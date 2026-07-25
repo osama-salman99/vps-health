@@ -366,7 +366,7 @@
   --bg:#f3f7f4; --bg-2:#e9f0ec;
   --panel:#ffffff; --panel-2:#f1f6f2;
   --line:#e6ede8; --line-soft:#eef3f0;
-  --ink:#12241a; --ink-soft:#53625a; --ink-faint:#7f8d85;
+  --ink:#12241a; --ink-soft:#53625a; --ink-faint:#61706a;
   --green:#0a8f52; --green-solid:#13b970; --green-bg:#e6f7ee;
   --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
   --red:#d92d20;   --red-solid:#f04438;   --red-bg:#fdecea;
@@ -548,8 +548,10 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
     font-weight:700; font-size:1rem; line-height:1; transition:transform .2s; }
   .card.expanded .card-top::after { transform:rotate(90deg); }
   .card .card-meta, .card .split { display:none; }
-  .apps .card:not(.expanded) .card-ver:not([hidden]) { display:block; margin-top:auto; font-size:.74rem; }
-  .apps .card:not(.expanded) .card-up { display:block; font-size:.74rem; }
+  .apps .card:not(.expanded) .card-ver:not([hidden]) { display:block; margin-top:auto;
+    font-size:.74rem; color:#4f6f9c; }
+  .apps .card:not(.expanded) .card-up { display:block; font-size:.74rem; font-weight:600;
+    color:var(--green); }
   .card.expanded { grid-column:1 / -1; }
   .card.expanded .ico:not([hidden]) { display:block; }
   .card.expanded .card-meta { display:flex; margin-top:11px; }
