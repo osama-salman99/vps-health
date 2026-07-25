@@ -135,12 +135,57 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .doc-head { box-shadow:0 1px 2px rgba(20,45,32,.05); }
 table.obj-table th, .md th { font-family:var(--mono); color:var(--ink-faint); }
 .md h2 { border-bottom-color:var(--line-soft); }
+
+/* ============================================================
+   Fresh "health app" restyle — friendly light look
+   ============================================================ */
+:root{
+  color-scheme:light;
+  --bg:#f3f7f4; --bg-2:#e9f0ec; --panel:#ffffff; --panel-2:#f1f6f2;
+  --line:#e6ede8; --line-soft:#eef3f0;
+  --ink:#12241a; --ink-soft:#53625a; --ink-faint:#7f8d85;
+  --green:#0a8f52; --green-solid:#13b970; --green-bg:#e6f7ee;
+  --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
+  --red:#d92d20; --red-solid:#f04438; --red-bg:#fdecea;
+  --blue:#2563eb; --blue-solid:#3b82f6; --blue-bg:#e9f1fe;
+  --signal:#0a8f52;
+  --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --shadow:0 1px 2px rgba(18,40,28,.05), 0 8px 24px -12px rgba(18,40,28,.14);
+  --r:16px;
+}
+body{ background:
+  radial-gradient(900px 380px at 88% -120px,#e3f3ea,transparent 70%),
+  radial-gradient(760px 320px at 6% -80px,#eaf2fb,transparent 70%),
+  var(--bg); color:var(--ink); font-family:var(--sans); }
+a{ color:var(--green); }
+header.console{ background:rgba(243,247,244,.82);
+  -webkit-backdrop-filter:blur(12px) saturate(1.4); backdrop-filter:blur(12px) saturate(1.4); border-bottom:1px solid var(--line); }
+header.console::after{ display:none; }
+.wordmark{ display:flex; align-items:center; gap:9px; text-decoration:none; font-family:var(--display); font-size:1.06rem; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
+.wordmark .mk{ width:26px; height:26px; border-radius:9px; flex:none; position:relative; background:linear-gradient(150deg,#1ccb7b,#0f9a5c); box-shadow:0 3px 9px rgba(19,185,112,.42); }
+.wordmark .mk::after{ content:""; position:absolute; inset:0; margin:auto; width:9px; height:9px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.4); }
+.wordmark span.dim{ color:var(--ink-faint); font-weight:650; }
+.navlink{ color:var(--ink-soft); font-weight:600; font-size:.85rem; padding:7px 14px; border-radius:999px; border:none; box-shadow:none; transition:color .15s,background-color .15s; }
+.navlink:hover{ color:var(--ink); background:var(--panel-2); }
+.navlink.current{ color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(19,185,112,.55); }
+.navlink:focus-visible{ outline:2px solid var(--green-solid); outline-offset:2px; }
+.backlink{ color:var(--ink-faint); font-family:var(--sans); }
+.backlink:hover{ color:var(--green); }
+.doc-head,.obj-wrap{ border-radius:var(--r); box-shadow:var(--shadow); border-color:var(--line); }
+.doc-head h1{ font-family:var(--display); font-weight:770; letter-spacing:-.02em; }
+.gbox{ font-family:var(--display); border-radius:13px; }
+.obj-sec h2{ font-family:var(--display); letter-spacing:-.01em; }
+table.obj-table th{ font-family:var(--sans); text-transform:none; letter-spacing:0; color:var(--ink-faint); }
+.md h1,.md h2,.md h3,.md h4{ font-family:var(--display); letter-spacing:-.01em; }
+.md pre,.md table{ border-radius:12px; }
+.md code{ background:var(--panel-2); }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="console">
-    <a class="wordmark" href="/"><span>osmosis</span><i>·</i><span>health</span></a>
+    <a class="wordmark" href="/"><span class="mk"></span>osmosis&nbsp;<span class="dim">health</span></a>
     <div class="nav">
       <a class="navlink" href="/">Overview</a>
       <a class="navlink" href="/claude">Claude</a>

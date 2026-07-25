@@ -3,58 +3,63 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Not found — osmosis·health</title>
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
+<title>Not found — osmosis health</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
   :root {
-    --bg:#0b0e10; --panel:#14181b; --line:#252c32; --line-soft:#191f24;
-    --ink:#e8edf0; --ink-soft:#c3ccd3; --ink-faint:#606b73;
-    --signal:#4fd6c4;
-    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --bg:#f3f7f4; --panel:#ffffff; --line:#e6ede8;
+    --ink:#12241a; --ink-soft:#53625a; --ink-faint:#7f8d85;
+    --green:#0a8f52; --green-solid:#13b970;
+    --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --shadow:0 1px 2px rgba(18,40,28,.05), 0 8px 24px -12px rgba(18,40,28,.14);
   }
   *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
   body {
     background:
-      radial-gradient(1200px 320px at 50% -140px, rgba(79,214,196,.05), transparent 70%),
+      radial-gradient(900px 380px at 88% -120px,#e3f3ea,transparent 70%),
+      radial-gradient(760px 320px at 6% -80px,#eaf2fb,transparent 70%),
       var(--bg);
     color:var(--ink); min-height:100vh; display:flex; flex-direction:column;
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; font-size:15px;
+    font-family:var(--sans); font-size:15px;
   }
-  header.console {
-    display:flex; align-items:center; gap:14px; padding:12px 18px;
-    border-bottom:1px solid var(--line); background:linear-gradient(180deg,rgba(14,19,21,.94),rgba(11,14,16,.84));
-  }
-  .wordmark { display:flex; align-items:center; text-decoration:none;
-    font-family:var(--mono); font-size:.98rem; letter-spacing:-.01em; }
-  .wordmark span:first-of-type { color:var(--ink); font-weight:600; }
-  .wordmark span:last-of-type { color:var(--ink-soft); font-weight:500; }
-  .wordmark i { color:var(--signal); font-style:normal; margin:0 1px; text-shadow:0 0 10px rgba(79,214,196,.65); }
+  header.console { display:flex; align-items:center; gap:14px; padding:14px 20px;
+    border-bottom:1px solid var(--line); background:rgba(243,247,244,.82);
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
+  .wordmark { display:flex; align-items:center; gap:9px; text-decoration:none;
+    font-family:var(--display); font-size:1.06rem; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
+  .wordmark .mk { width:26px; height:26px; border-radius:9px; flex:none; position:relative;
+    background:linear-gradient(150deg,#1ccb7b,#0f9a5c); box-shadow:0 3px 9px rgba(19,185,112,.42); }
+  .wordmark .mk::after { content:""; position:absolute; inset:0; margin:auto; width:9px; height:9px;
+    border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.4); }
+  .wordmark .dim { color:var(--ink-faint); font-weight:650; }
 
-  main {
-    flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:14px; text-align:center; padding:40px 20px;
-  }
-  .code { font-family:var(--mono); font-size:3.4rem; font-weight:700; letter-spacing:-.03em;
-    color:var(--ink); line-height:1; }
-  .code b { color:var(--signal); font-weight:700; }
-  h2 { font-size:1.15rem; font-weight:650; }
-  p { font-size:.88rem; color:var(--ink-soft); max-width:40ch; line-height:1.6; }
-  a.home { margin-top:6px; padding:8px 16px; font-size:.84rem; font-weight:600; font-family:var(--mono);
-    color:var(--signal); border:1px solid var(--line); border-radius:8px; text-decoration:none;
-    transition:border-color .15s, background .15s; }
-  a.home:hover { background:var(--panel); border-color:var(--signal); }
+  main { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:16px; text-align:center; padding:40px 20px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:22px;
+    box-shadow:var(--shadow); padding:40px 44px; display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .code { font-family:var(--display); font-size:3.6rem; font-weight:800; letter-spacing:-.03em; line-height:1; color:var(--ink); }
+  .code b { color:var(--green-solid); }
+  h2 { font-family:var(--display); font-size:1.2rem; font-weight:750; }
+  p { font-size:.9rem; color:var(--ink-soft); max-width:40ch; line-height:1.6; }
+  a.home { margin-top:4px; padding:9px 18px; font-size:.86rem; font-weight:700;
+    color:#fff; background:var(--green-solid); border-radius:999px; text-decoration:none;
+    box-shadow:0 3px 11px -2px rgba(19,185,112,.55); transition:background .15s; }
+  a.home:hover { background:#0fa862; }
 </style>
 </head>
 <body>
 <header class="console">
-  <a class="wordmark" href="/"><span>osmosis</span><i>·</i><span>health</span></a>
+  <a class="wordmark" href="/"><span class="mk"></span>osmosis&nbsp;<span class="dim">health</span></a>
 </header>
 <main>
-  <div class="code">4<b>0</b>4</div>
-  <h2>Nothing monitoring here.</h2>
-  <p>The VPS is running fine — this page just doesn't exist.</p>
-  <a class="home" href="/">← Back to overview</a>
+  <div class="card">
+    <div class="code">4<b>0</b>4</div>
+    <h2>Nothing monitoring here</h2>
+    <p>The VPS is running fine — this page just doesn't exist.</p>
+    <a class="home" href="/">Back to overview</a>
+  </div>
 </main>
 </body>
 </html>
