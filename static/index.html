@@ -535,13 +535,14 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
     gap:5px; padding:13px 13px 12px; }
   .card-top { gap:6px; min-width:0; }
   .card .ico { display:none; }
-  .card-name { font-size:.92rem; }
-  /* In a square box there's room to show the whole name — wrap it (long
-     hyphenated names have no space to break at, so allow anywhere) instead of
-     truncating to a few characters. */
-  .apps .card:not(.expanded) .card-top { align-items:flex-start; }
-  .apps .card:not(.expanded) .card-name { white-space:normal; overflow:visible;
-    overflow-wrap:anywhere; line-height:1.2; }
+  /* Put the lamp + status badge + chevron on a compact top row, and give the
+     name its own full-width line below so it reads in full (only the longest
+     names wrap, and then at the hyphen). */
+  .apps .card:not(.expanded) .card-top { flex-wrap:wrap; row-gap:9px; }
+  .apps .card:not(.expanded) .card-top .badge { margin-left:auto; }
+  .apps .card:not(.expanded) .card-name { order:2; flex-basis:100%;
+    white-space:normal; overflow:visible; overflow-wrap:break-word;
+    line-height:1.2; font-size:.96rem; }
   .card .badge { font-size:.56rem; padding:2px 6px; }
   .card-top::after { content:"\203A"; padding-left:1px; color:var(--ink-faint);
     font-weight:700; font-size:1rem; line-height:1; transition:transform .2s; }
