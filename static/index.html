@@ -164,19 +164,22 @@
   .memseg:first-child { border-radius: 6px 0 0 6px; }
   .memseg:last-child  { border-radius: 0 6px 6px 0; }
 
-  /* Every slice on the bar gets its own line here, so the key explains the whole
-     bar — not just the tail. Laid out as an aligned grid (swatch · label · value)
-     that wraps into as many columns as fit, rather than one crowded row. */
-  .mem-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 2px 30px; font-size: 0.75rem; color: var(--ink-faint); }
-  .mem-legend span { display: grid; grid-template-columns: auto 1fr auto; align-items: center;
-    gap: 9px; padding: 4px 0; min-width: 0; }
-  .mem-legend .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mem-legend b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums;
-    justify-self: end; }
+  /* An unstacked, ranked read of the same bar: one row per slice, biggest first,
+     each with a mini proportion bar (scaled to the largest slice) so the order is
+     legible at a glance and the row uses its width instead of stranding the value
+     far to the right. Four fixed columns — swatch · label · bar · value — keep
+     everything aligned like a small horizontal bar chart; inline-grid keeps the
+     whole block only as wide as it needs rather than stretching across the page. */
+  .mem-legend { display: inline-grid;
+    grid-template-columns: auto auto minmax(120px, 200px) auto;
+    align-items: center; gap: 5px 15px; font-size: 0.8rem; }
+  .mem-legend .lbl { white-space: nowrap; color: var(--ink-soft); }
+  .mem-legend .rail { height: 7px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
+  .mem-legend .rail > i { display: block; height: 100%; border-radius: 4px; min-width: 2px; }
+  .mem-legend b { justify-self: end; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* A full-width hairline (spans every column) between the per-service rows and
      the system/cache/free rows, so the two groups read apart without a heading. */
-  .mem-legend .legend-div { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 6px 0; }
+  .mem-legend .legend-div { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 5px 0; }
 
   /* the swatch that ties a service to its slice */
   .sw {
@@ -484,8 +487,9 @@ h3::before { display:none; }
 /* ---- memory bar ---- */
 .membar { height:30px; border-radius:10px; background:var(--line-soft); }
 .memseg:first-child { border-radius:10px 0 0 10px; } .memseg:last-child { border-radius:0 10px 10px 0; }
-.mem-legend { font-size:.78rem; color:var(--ink-faint); }
-.mem-legend b, .card-meta b, .split-legend b { color:var(--ink-soft); }
+.mem-legend { font-size:.79rem; }
+.mem-legend b { color:var(--ink); }
+.card-meta b, .split-legend b { color:var(--ink-soft); }
 
 /* ---- service cards ---- */
 .apps { gap:12px; }
@@ -576,7 +580,11 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
     font-weight:700; display:inline-block; transition:transform .2s; }
   #mem-section.mem-expanded h3::after { transform:rotate(90deg); }
   #mem-section .mem-legend { display:none; }
-  #mem-section.mem-expanded .mem-legend { display:grid; margin-top:10px; }
+  /* On a phone the stacked bar already carries the proportions, so drop the mini
+     bars and lay the key out as plain name-left / value-right rows that fit the
+     narrow width without wrapping the value. */
+  #mem-section.mem-expanded .mem-legend { display:grid; grid-template-columns:auto 1fr auto; margin-top:10px; }
+  #mem-section .mem-legend .rail { display:none; }
 }
 </style>
 </head>
@@ -1021,8 +1029,8 @@ function renderMemBar(d) {
   const segs = [
     ...named.map(s => ({ label: s.name, mb: s.mem_mb, colour: colourFor(s.name) })),
     { label: `${rest.length} smaller services`, mb: restMB, colour: REST, sys: true },
-    { label: 'Everything else running', mb: other, colour: 'var(--sys)', sys: true },
-    { label: 'Cached files — free when needed', mb: cache, colour: 'var(--cache)', sys: true },
+    { label: 'Everything else', title: 'Everything else running on the VPS — the OS, postgres, dockerd, the kernel', mb: other, colour: 'var(--sys)', sys: true },
+    { label: 'Cached (reclaimable)', title: 'Cached files — yours back the moment you ask, at the cost of a disk read', mb: cache, colour: 'var(--cache)', sys: true },
     { label: 'Free', mb: free, colour: 'var(--free)', sys: true },
   ].filter(x => x.mb > 0);
 
@@ -1031,17 +1039,22 @@ function renderMemBar(d) {
           title="${esc(x.label)} — ${fmtBytesMB(x.mb)} (${(100 * x.mb / total).toFixed(1)}%)"></div>`
   ).join(''));
 
-  // Name every slice on the bar, top (biggest) to bottom, so the key explains the
-  // whole bar. The named services come first, then a divider, then the four things
-  // that are not services (smaller-services / system / cache / free — the last 4).
-  const item = x =>
-    `<span title="${esc(x.label)}"><i class="sw" style="background:${x.colour}"></i>` +
-    `<span class="lbl">${esc(x.label)}</span> <b>${fmtBytesMB(x.mb)}</b></span>`;
+  // An unstacked, ranked read of the bar: one row per slice with a mini bar scaled
+  // to the largest slice, so rank is obvious. Named services first, then a divider,
+  // then the four non-service slices (smaller-services / system / cache / free).
+  const maxMb = Math.max(...segs.map(x => x.mb), 1);
+  const row = x => {
+    const w = Math.max(2, 100 * x.mb / maxMb).toFixed(1);
+    return `<i class="sw" style="background:${x.colour}"></i>` +
+      `<span class="lbl" title="${esc(x.title || x.label)}">${esc(x.label)}</span>` +
+      `<span class="rail"><i style="width:${w}%;background:${x.colour}"></i></span>` +
+      `<b>${fmtBytesMB(x.mb)}</b>`;
+  };
   const svcSegs = segs.filter(x => !x.sys), sysSegs = segs.filter(x => x.sys);
   setHTML($('mem-legend'),
-    svcSegs.map(item).join('') +
+    svcSegs.map(row).join('') +
     (svcSegs.length ? '<div class="legend-div"></div>' : '') +
-    sysSegs.map(item).join(''));
+    sysSegs.map(row).join(''));
 
   setText($('mem-note'), `${fmtBytesMB(total - free)} used of ${fmtBytesMB(total)}`);
 }
