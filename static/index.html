@@ -522,6 +522,35 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
   header.console .host { display:none; }
   header.console .nav { width:100%; margin-left:0; }
   .verdict { padding:18px; } .verdict .glyph { width:44px; height:44px; font-size:20px; }
+
+  /* Services: two compact blocks per row. Only the essentials show; a tap
+     expands the block to full width and reveals the details (memory, uptime,
+     health, the container breakdown, version). */
+  .apps { grid-template-columns:1fr 1fr; gap:9px; }
+  .card { padding:12px; cursor:pointer; }
+  .card-top { gap:7px; }
+  .card .ico { display:none; }
+  .card-name { font-size:.9rem; }
+  .card .badge { font-size:.58rem; padding:2px 6px; }
+  .card-top::after { content:"\203A"; padding-left:2px; color:var(--ink-faint);
+    font-weight:700; font-size:1.05rem; line-height:1; transition:transform .2s; }
+  .card.expanded .card-top::after { transform:rotate(90deg); }
+  .card .card-meta, .card .split, .card .card-ver { display:none; }
+  .card.expanded { grid-column:1 / -1; }
+  .card.expanded .ico:not([hidden]) { display:block; }
+  .card.expanded .card-meta { display:flex; margin-top:11px; }
+  .card.expanded .split:not([hidden]) { display:block; }
+  .card.expanded .card-ver:not([hidden]) { display:block; }
+
+  /* Memory: show only the bar (+ the used/total note); tap the section to
+     reveal the per-service legend. */
+  #mem-section { cursor:pointer; }
+  #mem-section h3 { display:inline-block; }
+  #mem-section h3::after { content:"\203A"; margin-left:7px; color:var(--ink-faint);
+    font-weight:700; display:inline-block; transition:transform .2s; }
+  #mem-section.mem-expanded h3::after { transform:rotate(90deg); }
+  #mem-section .mem-legend { display:none; }
+  #mem-section.mem-expanded .mem-legend { display:flex; margin-top:10px; }
 }
 </style>
 </head>
@@ -576,7 +605,7 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
     </div>
   </div>
 
-  <section>
+  <section id="mem-section">
     <div class="sec-head">
       <h3>Memory</h3>
       <span class="sec-note" id="mem-note"></span>
@@ -657,6 +686,9 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
 
 const WINDOW = 60;                       // samples kept per series (1/s → one minute)
 const $ = (id) => document.getElementById(id);
+// Phones show services as two compact blocks per row and the memory legend
+// collapsed; a tap expands them. Wider screens are untouched (cards stay links).
+const isNarrow = () => window.matchMedia('(max-width: 560px)').matches;
 
 /* ── formatting ─────────────────────────────────────────── */
 const fmt1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
@@ -1167,8 +1199,22 @@ function renderApps(services) {
   const cards = apps.map(s => {
     const card = appCard(s);
     const p = card._parts;
+    // On phones a tap expands the block; bind once (the element is reused across
+    // frames). preventDefault only fires on narrow screens, so on desktop the
+    // card keeps working as a link to the service.
+    if (!card._tapBound) {
+      card._tapBound = true;
+      card.addEventListener('click', (e) => {
+        if (!isNarrow()) return;
+        e.preventDefault();
+        card.setAttribute('aria-expanded', card.classList.toggle('expanded') ? 'true' : 'false');
+      });
+    }
     const [badgeCls, badgeText] = svcBadge(s);
-    setClass(card, 'card' + (isDeploying(s) ? ' busy' : isDown(s) ? ' down' : ''));
+    // Keep the expanded state across the per-second re-render: setClass rewrites
+    // the whole className, which would otherwise drop the tapped-open state.
+    const openCls = card.classList.contains('expanded') ? ' expanded' : '';
+    setClass(card, 'card' + (isDeploying(s) ? ' busy' : isDown(s) ? ' down' : '') + openCls);
     setClass(p.lamp, 'lamp ' + svcLamp(s));
     setIcon(p.ico, s.name);
     setText(p.name, s.name);
@@ -1441,6 +1487,12 @@ async function loadDeployInfo() {
 }
 
 window.addEventListener('resize', redraw);
+
+// On phones the memory section shows only the bar; tap it to reveal the legend.
+$('mem-section')?.addEventListener('click', () => {
+  if (isNarrow()) $('mem-section').classList.toggle('mem-expanded');
+});
+
 loadDeployInfo();
 setInterval(loadDeployInfo, 60000);
 connect();
