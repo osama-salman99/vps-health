@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // The whole point of these tests is one property: whatever goes wrong,
@@ -376,5 +377,53 @@ func TestFailedTarballDeployIsStillRememberedAfterRollback(t *testing.T) {
 	}
 	if got := failedTag(s); got != "v2-broken" {
 		t.Fatalf("the failure was lost with the swapped-out tree: %q — the poller would retry the broken release", got)
+	}
+}
+
+// A normal service can be rolled back in-process, so after a good deploy every
+// backup is dead weight and pruneBackups clears all of them.
+func TestPruneBackupsRemovesAllForANormalService(t *testing.T) {
+	s, _ := jarService(t) // no Unit -> not the self service
+	write(t, backupPath(s, "v1"), "old-1")
+	write(t, backupPath(s, "v2"), "old-2")
+
+	pruneBackups(s)
+
+	if got := backups(s); len(got) != 0 {
+		t.Fatalf("expected all backups pruned for a normal service, still have %v", got)
+	}
+}
+
+// vps-health cannot roll itself back, so pruneBackups must keep the newest backup
+// (the last-known-good binary) as the only route home after a bad self-deploy,
+// while still clearing older ones so they do not pile up.
+func TestPruneBackupsKeepsTheLatestForSelf(t *testing.T) {
+	dir := t.TempDir()
+	s := Service{Name: "vps-health", Kind: KindBinary, Unit: "vps-health.service",
+		Target: filepath.Join(dir, "vps-health")}
+
+	older := backupPath(s, "v1")
+	newer := backupPath(s, "v2")
+	write(t, older, "good-v1")
+	write(t, newer, "good-v2")
+
+	// Make v2 unambiguously newer by mtime; hard-linked backups carry the install
+	// time of the binary they copy, and each deploy installs a newer one.
+	old := time.Now().Add(-1 * time.Hour)
+	recent := time.Now()
+	if err := os.Chtimes(older, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(newer, recent, recent); err != nil {
+		t.Fatal(err)
+	}
+
+	pruneBackups(s)
+
+	if usable(older, KindBinary) {
+		t.Fatalf("older backup should have been pruned")
+	}
+	if !usable(newer, KindBinary) {
+		t.Fatalf("the last-known-good binary was destroyed on self-deploy — a bad self-deploy would restart-loop with nothing to restore")
 	}
 }

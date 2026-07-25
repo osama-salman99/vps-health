@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Swapping the artifact under a running service is the one place in this program
@@ -227,9 +228,54 @@ func backups(s Service) []string {
 
 // pruneBackups clears the copies out after a deploy that worked. Only called on
 // success: while a deploy is in flight these files are the only way back.
+//
+// vps-health deploys itself, and a process cannot roll itself back: verify() and
+// restart() both short-circuit for the self unit, and the actual restart happens
+// ~2s later in a detached goroutine — so by the time the new binary comes up (and
+// possibly panics on a config error or a failed port-bind), this function has
+// already run. Pruning every backup here would delete the last-known-good binary
+// seconds before it is needed, leaving a restart-loop with nothing to restore but
+// a manual rebuild. So on the self path, keep the most recent backup as the
+// last-known-good and only clear older ones, which is enough for a manual (or
+// future automated) recovery to copy the good binary back into place.
 func pruneBackups(s Service) {
+	if isSelf(s) {
+		keepLatestBackup(s)
+		return
+	}
 	for _, m := range backups(s) {
 		os.RemoveAll(m)
+	}
+}
+
+// isSelf reports whether this service is vps-health deploying itself — the one
+// unit that cannot be rolled back in-process.
+func isSelf(s Service) bool {
+	return s.Unit == "vps-health.service"
+}
+
+// keepLatestBackup removes every backup beside the target except the newest by
+// mtime. A backup is a hard link to the binary that was live before its deploy,
+// so it carries that binary's install time; the newest is therefore the
+// last-known-good. Keeping exactly one bounds disk use while never destroying the
+// only route back from a bad self-deploy.
+func keepLatestBackup(s Service) {
+	all := backups(s)
+	var newest string
+	var newestT time.Time
+	for _, m := range all {
+		fi, err := os.Stat(m)
+		if err != nil {
+			continue
+		}
+		if newest == "" || fi.ModTime().After(newestT) {
+			newest, newestT = m, fi.ModTime()
+		}
+	}
+	for _, m := range all {
+		if m != newest {
+			os.RemoveAll(m)
+		}
 	}
 }
 

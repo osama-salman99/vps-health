@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -404,9 +405,25 @@ type ghRelease struct {
 }
 
 // Release lookups sit on the path that serves the config page, so a stalled
-// connection to GitHub must not hang it. Asset downloads keep the default
-// (unbounded) client — a jar can legitimately take a while.
+// connection to GitHub must not hang it.
 var ghClient = &http.Client{Timeout: 10 * time.Second}
+
+// downloadClient fetches release assets. It runs while holding the per-service
+// deploy lock, so a stalled or black-holed transfer must eventually fail and
+// release the lock rather than wedge that service's deploys until vps-health is
+// restarted (they no-op with "already running" in the meantime). http.DefaultClient
+// has no timeout at all. This one fails fast on a connection that opens but then
+// goes silent (dial/TLS/response-header deadlines), while allowing a large jar the
+// generous overall ceiling a legitimate transfer needs.
+var downloadClient = &http.Client{
+	Timeout: 10 * time.Minute,
+	Transport: &http.Transport{
+		DialContext:           (&net.Dialer{Timeout: 30 * time.Second}).DialContext,
+		TLSHandshakeTimeout:   30 * time.Second,
+		ResponseHeaderTimeout: 60 * time.Second,
+		IdleConnTimeout:       90 * time.Second,
+	},
+}
 
 // ntfy is a third-party host; a POST that connects but never responds would
 // otherwise hang forever — and the notify below fires on the deploy-failure/
@@ -531,7 +548,7 @@ func download(a ghAsset) (string, error) {
 		req.Header.Set("Authorization", "Bearer "+t)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := downloadClient.Do(req)
 	if err != nil {
 		return "", err
 	}
