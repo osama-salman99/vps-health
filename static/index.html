@@ -485,6 +485,7 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
 .card.down { border-color:#f3cdc7; background:linear-gradient(120deg,#fdeeec,#fff 72%); }
 .card.busy { border-color:#cfe0fb; background:linear-gradient(120deg,#eef3fe,#fff 72%); }
 .card-name { font-family:var(--display); font-weight:700; font-size:1rem; }
+.card-up { display:none; font-family:var(--mono); color:var(--ink-faint); }
 .lamp { width:9px; height:9px; }
 .lamp.up   { background:var(--green-solid); box-shadow:0 0 0 3px rgba(19,185,112,.18); }
 .lamp.down { background:var(--red-solid);   box-shadow:0 0 0 3px rgba(240,68,56,.18); }
@@ -523,19 +524,25 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
   header.console .nav { width:100%; margin-left:0; }
   .verdict { padding:18px; } .verdict .glyph { width:44px; height:44px; font-size:20px; }
 
-  /* Services: two compact blocks per row. Only the essentials show; a tap
-     expands the block to full width and reveals the details (memory, uptime,
-     health, the container breakdown, version). */
-  .apps { grid-template-columns:1fr 1fr; gap:9px; }
-  .card { padding:12px; cursor:pointer; }
-  .card-top { gap:7px; }
+  /* Services: two square blocks per row. Each shows only the bare values —
+     name, status, version and how long it's been up. min-width:0 lets a long
+     single-word service name shrink instead of forcing the column (and the
+     page) wider than the screen. A tap expands the block to full width for the
+     memory, health and container breakdown. */
+  .apps { grid-template-columns:1fr 1fr; gap:10px; }
+  .card { cursor:pointer; min-width:0; overflow:hidden; }
+  .apps .card:not(.expanded) { aspect-ratio:1 / 1; display:flex; flex-direction:column;
+    gap:5px; padding:13px 13px 12px; }
+  .card-top { gap:6px; min-width:0; }
   .card .ico { display:none; }
-  .card-name { font-size:.9rem; }
-  .card .badge { font-size:.58rem; padding:2px 6px; }
-  .card-top::after { content:"\203A"; padding-left:2px; color:var(--ink-faint);
-    font-weight:700; font-size:1.05rem; line-height:1; transition:transform .2s; }
+  .card-name { font-size:.92rem; }
+  .card .badge { font-size:.56rem; padding:2px 6px; }
+  .card-top::after { content:"\203A"; padding-left:1px; color:var(--ink-faint);
+    font-weight:700; font-size:1rem; line-height:1; transition:transform .2s; }
   .card.expanded .card-top::after { transform:rotate(90deg); }
-  .card .card-meta, .card .split, .card .card-ver { display:none; }
+  .card .card-meta, .card .split { display:none; }
+  .apps .card:not(.expanded) .card-ver:not([hidden]) { display:block; margin-top:auto; font-size:.74rem; }
+  .apps .card:not(.expanded) .card-up { display:block; font-size:.74rem; }
   .card.expanded { grid-column:1 / -1; }
   .card.expanded .ico:not([hidden]) { display:block; }
   .card.expanded .card-meta { display:flex; margin-top:11px; }
@@ -1152,10 +1159,11 @@ function appCard(s) {
     </div>
     <div class="card-meta"></div>
     <div class="split" hidden></div>
-    <div class="card-ver"></div>`,
+    <div class="card-ver"></div>
+    <div class="card-up"></div>`,
     appCards,
     { lamp: '.lamp', ico: '.ico', name: '.card-name', badge: '.badge', meta: '.card-meta',
-      split: '.split', ver: '.card-ver' });
+      split: '.split', ver: '.card-ver', up: '.card-up' });
 }
 
 function infraRow(s) {
@@ -1227,6 +1235,11 @@ function renderApps(services) {
     const verHTML = svcVer(s);
     setHTML(p.ver, verHTML);
     setHidden(p.ver, !verHTML);   // an empty version line must not take its margin
+
+    // How long it has been up — i.e. running since its last (re)start or deploy.
+    // Shown as a bare value on the compact mobile block; hidden on desktop.
+    setText(p.up, s.uptime_sec ? 'up ' + fmtDuration(s.uptime_sec) : '');
+    setHidden(p.up, !s.uptime_sec);
     return card;
   });
   place(el, cards, appCards);
