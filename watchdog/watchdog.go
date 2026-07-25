@@ -109,6 +109,10 @@ func restart(unit string) {
 	}
 }
 
+// ntfy is third-party; without a deadline a hung POST stalls the whole
+// service-watchdog ticker loop (no unit gets monitored/restarted meanwhile).
+var notifyClient = &http.Client{Timeout: 10 * time.Second}
+
 func notify(title, message, tag, priority string) {
 	req, err := http.NewRequest("POST", ntfyURL, bytes.NewBufferString(message))
 	if err != nil {
@@ -119,7 +123,7 @@ func notify(title, message, tag, priority string) {
 	req.Header.Set("Tags", tag)
 	req.Header.Set("Priority", priority)
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := notifyClient.Do(req)
 	if err != nil {
 		log.Printf("watchdog: ntfy send error: %v", err)
 		return

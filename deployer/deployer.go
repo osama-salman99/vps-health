@@ -408,6 +408,12 @@ type ghRelease struct {
 // (unbounded) client — a jar can legitimately take a while.
 var ghClient = &http.Client{Timeout: 10 * time.Second}
 
+// ntfy is a third-party host; a POST that connects but never responds would
+// otherwise hang forever — and the notify below fires on the deploy-failure/
+// rollback path while holding the per-service deploy lock, wedging future
+// deploys/rollbacks for that service. Give it a deadline.
+var notifyClient = &http.Client{Timeout: 10 * time.Second}
+
 func fetchRelease(repo, tag string) (ghRelease, error) {
 	var rel ghRelease
 	url := fmt.Sprintf("https://api.github.com/repos/%s/releases/tags/%s", repo, tag)
@@ -670,7 +676,7 @@ var notify = func(title, message, tag, priority string) {
 	req.Header.Set("Title", title)
 	req.Header.Set("Tags", tag)
 	req.Header.Set("Priority", priority)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := notifyClient.Do(req)
 	if err != nil {
 		return
 	}
