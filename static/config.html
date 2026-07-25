@@ -334,11 +334,14 @@ h2::before{ display:none !important; }
 .lamp.busy{ background:var(--blue-solid); box-shadow:0 0 0 3px rgba(59,130,246,.2); }
 .badge.up{ color:var(--green); background:var(--green-bg); } .badge.down{ color:var(--red); background:var(--red-bg); }
 .badge.paused,.badge.stale{ color:var(--amber); background:var(--amber-bg); } .badge.busy{ color:var(--blue); background:var(--blue-bg); }
+.badge.failed{ color:var(--red); background:var(--red-bg); }
 .ver{ color:var(--ink-soft); } .fresh-txt{ color:var(--green); }
 button{ border-radius:10px; }
 button:hover:not(:disabled){ background:var(--panel-2); border-color:#cdd8d0; }
 button.primary{ background:var(--green-solid); border-color:var(--green-solid); color:#fff; }
 button.primary:hover:not(:disabled){ background:#0fa862; border-color:#0fa862; }
+button.retry{ background:var(--red-solid); border-color:var(--red-solid); color:#fff; }
+button.retry:hover:not(:disabled){ background:#e0362b; border-color:#e0362b; }
 button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); background:none; }
 .sw span{ background:#d3dbd5; } .sw span::before{ background:#fff; }
 .sw input:checked + span{ background:rgba(19,185,112,.4); } .sw input:checked + span::before{ background:var(--green-solid); }
@@ -526,12 +529,15 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
           : '';
 
       const staleBadge = stale ? ' <span class="badge stale">Update available</span>' : '';
+      // Shown when the newest release used up all its retries and gave up: the poller
+      // will not try it again on its own, so the Retry button below is the way back.
+      const failedBadge = st.failed ? ' <span class="badge failed" title="The latest release failed every retry. Press Retry to try again.">Deploy failed</span>' : '';
 
       card.innerHTML = `
         <div class="svc-main">
           <span class="lamp ${lamp}"></span>
           <div class="svc-id">
-            <div class="svc-name">${nameHTML} ${badge}${staleBadge}</div>
+            <div class="svc-name">${nameHTML} ${badge}${staleBadge}${failedBadge}</div>
             <div class="svc-sub">
               ${verHTML}
               ${freshness}
@@ -540,7 +546,7 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
             </div>
           </div>
           <div class="svc-act">
-            <button data-act="redeploy" ${busy ? 'disabled' : ''}>${busy ? 'Deploying…' : stale ? 'Update' : 'Redeploy'}</button>
+            <button class="${st.failed ? 'retry' : ''}" data-act="redeploy" ${busy ? 'disabled' : ''}>${busy ? 'Deploying…' : st.failed ? 'Retry' : stale ? 'Update' : 'Redeploy'}</button>
             <button class="link" data-act="adv">Details</button>
             <label class="sw" title="Auto-deploy">
               <input type="checkbox" ${svc.enabled ? 'checked' : ''} data-act="toggle">

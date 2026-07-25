@@ -55,6 +55,8 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 		LatestErr  string `json:"latest_err"`  // why we cannot tell, if we cannot
 		Deploying  bool   `json:"deploying"`   // being installed right now
 		DeployTag  string `json:"deploy_tag"`  // the version going in
+		Failed     bool   `json:"failed"`      // newest release exhausted its retries and gave up
+		FailedTag  string `json:"failed_tag"`  // the tag that failed
 	}
 
 	services := Get().Services
@@ -69,6 +71,11 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 			defer wg.Done()
 			tag := deployedTag(s)
 			rel := latestFor(s.Repo)
+			// A recorded failure only matters while the newest release is the one that
+			// failed and it is not what is running: that is the state a human can act on
+			// with Retry. An older failed tag that a newer release has since superseded
+			// is stale noise.
+			ft := failedTag(s)
 			out[i] = row{
 				Name:       s.Name,
 				Repo:       s.Repo,
@@ -80,6 +87,8 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 				Latest:     rel.Tag,
 				UpToDate:   tag != "" && rel.Tag != "" && tag == rel.Tag,
 				LatestErr:  rel.Err,
+				FailedTag:  ft,
+				Failed:     ft != "" && ft == rel.Tag && ft != tag,
 			}
 			if s.HealthURL != "" {
 				out[i].Healthy = httpOK(s.HealthURL)

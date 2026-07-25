@@ -293,8 +293,26 @@ func unitState(s Service) string {
 	return st
 }
 
-// Deploy installs the given release tag of a service. It is the single entry
-// point used by the webhook, the poller and the redeploy button.
+// retryDelays are the waits before each retry after the first attempt fails:
+// immediately, then tripling — 0, 3s, 9s, 27s, 81s. A deploy therefore gets one
+// initial try plus len(retryDelays) retries before the release is written off.
+//
+// The failure this is here for is transient: the memory-tight VPS occasionally
+// can't start a second JVM while another is still warming up, or GitHub hiccups
+// mid-download. A short backoff clears that without a human, and only a run that
+// fails every one of these attempts is worth paging about — or pressing the
+// Retry button for.
+var retryDelays = []time.Duration{
+	0,
+	3 * time.Second,
+	9 * time.Second,
+	27 * time.Second,
+	81 * time.Second,
+}
+
+// Deploy installs the given release tag of a service, retrying with a backoff if
+// an attempt does not come up. It is the single entry point used by the webhook,
+// the poller and the redeploy button.
 func Deploy(s Service, tag string) error {
 	// One deploy per service at a time. Two overlapping runs are what turned a
 	// bad release into an outage: the second backed the *broken* jar up over the
@@ -315,13 +333,58 @@ func Deploy(s Service, tag string) error {
 	}
 	log.Printf("deployer: %s -> %s", s.Name, tag)
 
-	// Published for the whole deploy, rollback included: the restart it does on
-	// the way out looks just as much like an outage as the one on the way in.
-	beginDeploy(s.Name, tag)
+	// Published for the whole deploy, retries and rollbacks included: the restarts
+	// they do look just as much like an outage as the one on the way in. The marker
+	// is re-asserted before every attempt (below) so a long retry sequence — a slow
+	// health check, times several tries — cannot outlive its TTL and let the
+	// dashboard read a deploy-in-progress as a service that is down.
 	defer endDeploy(s.Name)
 
-	// If an earlier run left the target missing, the unit is restart-looping right
-	// now. Put the last good artifact back before doing anything else.
+	var err error
+	for attempt := 0; attempt <= len(retryDelays); attempt++ {
+		if attempt > 0 {
+			delay := retryDelays[attempt-1]
+			if delay > 0 {
+				log.Printf("deployer: %s %s failed (%v) — retry %d/%d in %s", s.Name, tag, err, attempt, len(retryDelays), delay)
+				time.Sleep(delay)
+			} else {
+				log.Printf("deployer: %s %s failed (%v) — retry %d/%d now", s.Name, tag, err, attempt, len(retryDelays))
+			}
+		}
+		beginDeploy(s.Name, tag)
+
+		if err = deployOnce(s, tag); err == nil {
+			_ = os.WriteFile(deployedTagPath(s), []byte(tag), 0o644)
+			clearFailure(s)
+			markDeployed(s.Repo, tag)
+			pruneBackups(s)
+			// Successful deploys are routine — only failures are worth interrupting for.
+			if attempt > 0 {
+				log.Printf("deployer: %s %s deployed OK on retry %d", s.Name, tag, attempt)
+			} else {
+				log.Printf("deployer: %s %s deployed OK", s.Name, tag)
+			}
+			return nil
+		}
+	}
+
+	// Every attempt is spent. Remember the tag so the poller stops retrying it, and
+	// page a human — once, now, not once per attempt.
+	markFailed(s, tag, err)
+	return err
+}
+
+// deployOnce is one install attempt: stage the artifact, restart the unit and
+// verify it. On failure it rolls the service back to the version that was running
+// before, so the backoff and the next attempt see a healthy previous version
+// rather than a down unit — but it neither records the failure nor pages anyone,
+// because a later attempt may still succeed. Deploy owns that final verdict.
+//
+// It is a var so a test can drive Deploy's retry loop without a network or a real
+// systemd unit behind it.
+var deployOnce = func(s Service, tag string) error {
+	// If an earlier run (or attempt) left the target missing, the unit is
+	// restart-looping right now. Put the last good artifact back before anything else.
 	selfHeal(s)
 
 	asset, err := findAsset(s, tag)
@@ -342,43 +405,28 @@ func Deploy(s Service, tag string) error {
 		if backup != "" {
 			os.RemoveAll(backup)
 		}
-		recordFailure(s, tag)
-		notify("Deploy failed", fmt.Sprintf("%s %s: install failed (%v). The previous version is still running.", s.Name, tag, err), "rotating_light", "high")
 		return fmt.Errorf("install: %w", err)
 	}
 
 	if err := restart(s); err != nil {
-		undo(s, tag, backup, "restart failed")
+		rollbackAttempt(s, tag, backup, "restart failed")
 		return fmt.Errorf("restart: %w", err)
 	}
 
 	if err := verify(s); err != nil {
-		undo(s, tag, backup, "unhealthy")
+		rollbackAttempt(s, tag, backup, "unhealthy")
 		return fmt.Errorf("verify: %w", err)
 	}
-
-	_ = os.WriteFile(deployedTagPath(s), []byte(tag), 0o644)
-	clearFailure(s)
-	markDeployed(s.Repo, tag)
-	pruneBackups(s)
-	// Successful deploys are routine — only failures are worth interrupting for.
-	log.Printf("deployer: %s %s deployed OK", s.Name, tag)
 	return nil
 }
 
-// undo rolls a failed deploy back and reports what actually happened. The old
-// code sent "rolled back" unconditionally — including the one time the rollback
-// had failed and the service was left with no jar at all.
-func undo(s Service, tag, backup, why string) {
-	err := rollback(s, backup)
-
-	// Written after the restore, not before: for a static site the markers live
-	// *inside* the directory being swapped, so a failure recorded first would be
-	// carried away with the tree it was written into — and the poller would
-	// cheerfully retry the broken release ten minutes later.
-	recordFailure(s, tag)
-
-	if err != nil {
+// rollbackAttempt restores the version a failed attempt replaced. A successful
+// rollback is silent: whether the deploy as a whole has failed is not decided
+// until the retries run out, and Deploy pages then. A *failed* rollback is never
+// silent — it can leave the service with no working artifact right now, which is
+// the one thing here that always needs a human immediately, retries or not.
+func rollbackAttempt(s Service, tag, backup, why string) {
+	if err := rollback(s, backup); err != nil {
 		// The safety net tore. This is the alert that has to reach a human.
 		log.Printf("deployer: ROLLBACK FAILED for %s: %v", s.Name, err)
 		notify("ROLLBACK FAILED",
@@ -387,8 +435,21 @@ func undo(s Service, tag, backup, why string) {
 		return
 	}
 	log.Printf("deployer: %s %s %s — rolled back", s.Name, tag, why)
+}
+
+// markFailed is the deploy's final verdict once every retry is spent: remember
+// the tag so the poller stops retrying it, and page a human once.
+//
+// It runs after the last attempt's rollback has restored the previous version, so
+// for a static site — whose markers live *inside* the tree being swapped — the
+// record lands in the tree that is actually live. Recording it earlier threw it
+// away with the swapped-out tree, and the poller cheerfully retried the broken
+// release ten minutes later.
+func markFailed(s Service, tag string, err error) {
+	recordFailure(s, tag)
+	log.Printf("deployer: %s %s failed after %d attempts — giving up (redeploy to force)", s.Name, tag, len(retryDelays)+1)
 	notify("Deploy failed",
-		fmt.Sprintf("%s %s: %s. Rolled back to the previous version, which is running.", s.Name, tag, why),
+		fmt.Sprintf("%s %s failed after %d attempts (%v). The previous version is running.", s.Name, tag, len(retryDelays)+1, err),
 		"rotating_light", "high")
 }
 

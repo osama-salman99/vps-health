@@ -1,6 +1,7 @@
 package deployer
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -308,7 +309,7 @@ func TestUndoTellsTheTruthWhenTheRollbackFails(t *testing.T) {
 	s, _ := jarService(t)
 	write(t, s.Target, "bad jar") // the broken deploy is live
 
-	undo(s, "v7-a1221b5", "", "unhealthy") // no backup to restore
+	rollbackAttempt(s, "v7-a1221b5", "", "unhealthy") // no backup to restore
 
 	if len(*sent) != 1 {
 		t.Fatalf("expected exactly one alert, got %d", len(*sent))
@@ -337,14 +338,21 @@ func TestUndoReportsASuccessfulRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	undo(s, "v7-a1221b5", backup, "unhealthy")
-
-	msg := (*sent)[0]
-	if !strings.HasPrefix(msg, "Deploy failed") || strings.Contains(msg, "ROLLBACK FAILED") {
-		t.Fatalf("a successful rollback should report a plain deploy failure: %q", msg)
+	// A successful per-attempt rollback is silent — Deploy decides the verdict only
+	// once the retries run out, and markFailed pages then.
+	rollbackAttempt(s, "v7-a1221b5", backup, "unhealthy")
+	if len(*sent) != 0 {
+		t.Fatalf("a successful rollback should not page anyone on its own: %v", *sent)
 	}
 	if got := read(t, s.Target); got != "good jar" {
 		t.Fatalf("the previous jar was not restored: %q", got)
+	}
+
+	markFailed(s, "v7-a1221b5", errors.New("unhealthy"))
+
+	msg := (*sent)[0]
+	if !strings.HasPrefix(msg, "Deploy failed") || strings.Contains(msg, "ROLLBACK FAILED") {
+		t.Fatalf("giving up after a good rollback should report a plain deploy failure: %q", msg)
 	}
 	if failedTag(s) != "v7-a1221b5" {
 		t.Fatal("the bad tag must be remembered so the poller stops retrying it")
@@ -370,7 +378,8 @@ func TestFailedTarballDeployIsStillRememberedAfterRollback(t *testing.T) {
 	write(t, filepath.Join(backup, "index.html"), "<h1>live</h1>")
 	write(t, filepath.Join(backup, ".deployed-tag"), "v1-good")
 
-	undo(s, "v2-broken", backup, "unhealthy")
+	rollbackAttempt(s, "v2-broken", backup, "unhealthy")
+	markFailed(s, "v2-broken", errors.New("unhealthy"))
 
 	if got := read(t, filepath.Join(s.Target, "index.html")); got != "<h1>live</h1>" {
 		t.Fatalf("the site was not restored: %q", got)
