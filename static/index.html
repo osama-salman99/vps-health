@@ -50,7 +50,10 @@
   .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
   .brand h1 { font-size: 1.35rem; font-weight: 650; letter-spacing: -0.01em; }
   .brand .host { color: var(--ink-faint); font-size: 0.85rem; font-family: var(--mono); }
-  .hactions { display: flex; align-items: center; gap: 10px; }
+  /* wrap on narrow screens: the pill + Claude/QA Reports/Deployments buttons are
+     ~460px wide and were overflowing a ~360px phone viewport, forcing the whole page
+     to scroll horizontally. flex-wrap lets them flow onto a second line; no-op on desktop. */
+  .hactions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 
   .pill {
     display: inline-flex; align-items: center; gap: 7px;
