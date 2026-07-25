@@ -24,13 +24,14 @@ type MemMetric struct {
 }
 
 type Snapshot struct {
-	Timestamp int64                   `json:"ts"`
-	Host      metrics.HostInfo        `json:"host"`
-	CPU       CPUMetric               `json:"cpu"`
-	Mem       MemMetric               `json:"mem"`
-	Disks     []metrics.DiskCapacity  `json:"disks"`
-	Nets      []metrics.NetMetric     `json:"nets"`
-	Services  []metrics.ServiceStatus `json:"services"`
+	Timestamp int64                    `json:"ts"`
+	Host      metrics.HostInfo         `json:"host"`
+	CPU       CPUMetric                `json:"cpu"`
+	Mem       MemMetric                `json:"mem"`
+	Disks     []metrics.DiskCapacity   `json:"disks"`
+	Storage   metrics.StorageBreakdown `json:"storage"`
+	Nets      []metrics.NetMetric      `json:"nets"`
+	Services  []metrics.ServiceStatus  `json:"services"`
 }
 
 // infraServices keep the VPS running but are not deployed from GitHub, so the
@@ -45,6 +46,7 @@ var infraServices = []metrics.ServiceTarget{
 
 var latest atomic.Value
 var latestServices atomic.Value
+var latestStorage atomic.Value
 
 func Latest() (Snapshot, bool) {
 	v := latest.Load()
@@ -122,8 +124,27 @@ func runServices() {
 	}
 }
 
+// Storage is du'd on its own slow clock: a full scan of the container's overlay
+// storage costs real I/O and the numbers barely move minute to minute, so it runs
+// far less often than the per-second metrics and every snapshot reads the cached
+// result.
+func runStorage() {
+	update := func() {
+		if sb, err := metrics.ReadStorageBreakdown(); err == nil {
+			latestStorage.Store(sb)
+		}
+	}
+	update()
+	ticker := time.NewTicker(15 * time.Minute)
+	defer ticker.Stop()
+	for range ticker.C {
+		update()
+	}
+}
+
 func Run() {
 	go runServices()
+	go runStorage()
 
 	prevCPU, _ := metrics.ReadCPU()
 	prevNet, _ := metrics.ReadNetSamples()
@@ -154,6 +175,11 @@ func Run() {
 			services = v.([]metrics.ServiceStatus)
 		}
 
+		var storage metrics.StorageBreakdown
+		if v := latestStorage.Load(); v != nil {
+			storage = v.(metrics.StorageBreakdown)
+		}
+
 		snap := Snapshot{
 			Timestamp: now.Unix(),
 			Host:      metrics.ReadHost(len(cores)),
@@ -171,6 +197,7 @@ func Run() {
 				SwapUsedMB:  mem.SwapUsedMB,
 			},
 			Disks:    disks,
+			Storage:  storage,
 			Nets:     metrics.NetMetrics(prevNet, currNet, elapsed),
 			Services: services,
 		}

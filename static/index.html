@@ -572,19 +572,19 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
   .card.expanded .split:not([hidden]) { display:block; }
   .card.expanded .card-ver:not([hidden]) { display:block; }
 
-  /* Memory: show only the bar (+ the used/total note); tap the section to
-     reveal the per-service legend. */
-  #mem-section { cursor:pointer; }
-  #mem-section h3 { display:inline-block; }
-  #mem-section h3::after { content:"\203A"; margin-left:7px; color:var(--ink-faint);
+  /* Memory & Storage: show only the bar (+ the used/total note); tap the section
+     to reveal the per-slice legend. */
+  #mem-section, #storage-section { cursor:pointer; }
+  #mem-section h3, #storage-section h3 { display:inline-block; }
+  #mem-section h3::after, #storage-section h3::after { content:"\203A"; margin-left:7px; color:var(--ink-faint);
     font-weight:700; display:inline-block; transition:transform .2s; }
-  #mem-section.mem-expanded h3::after { transform:rotate(90deg); }
-  #mem-section .mem-legend { display:none; }
+  #mem-section.mem-expanded h3::after, #storage-section.mem-expanded h3::after { transform:rotate(90deg); }
+  #mem-section .mem-legend, #storage-section .mem-legend { display:none; }
   /* On a phone the stacked bar already carries the proportions, so drop the mini
      bars and lay the key out as plain name-left / value-right rows that fit the
      narrow width without wrapping the value. */
-  #mem-section.mem-expanded .mem-legend { display:grid; grid-template-columns:auto 1fr auto; margin-top:10px; }
-  #mem-section .mem-legend .rail { display:none; }
+  #mem-section.mem-expanded .mem-legend, #storage-section.mem-expanded .mem-legend { display:grid; grid-template-columns:auto 1fr auto; margin-top:10px; }
+  #mem-section .mem-legend .rail, #storage-section .mem-legend .rail { display:none; }
 }
 </style>
 </head>
@@ -648,6 +648,15 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
     <div class="mem-legend" id="mem-legend"></div>
   </section>
 
+  <section id="storage-section">
+    <div class="sec-head">
+      <h3>Storage</h3>
+      <span class="sec-note" id="storage-note"></span>
+    </div>
+    <div class="membar" id="storagebar"></div>
+    <div class="mem-legend" id="storage-legend"></div>
+  </section>
+
   <section>
     <div class="sec-head">
       <h3>Services</h3>
@@ -704,11 +713,6 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
         <div class="legend" id="net-legend"></div>
       </div>
 
-      <div class="panel">
-        <div class="panel-head"><span class="t">Disk</span></div>
-        <div class="disks" id="disks"></div>
-      </div>
-
     </div>
   </section>
 
@@ -736,6 +740,14 @@ function fmtGB(gb) {
   if (gb >= 1000) return (gb / 1000).toFixed(2) + ' TB';
   if (gb >= 1) return gb.toFixed(1) + ' GB';
   return Math.round(gb * 1024) + ' MB';
+}
+// Storage is reported in bytes; scale to the unit that reads cleanly (decimal, to
+// match df and the disk KPI).
+function fmtBytes(b) {
+  if (b >= 1e9) return (b / 1e9).toFixed(1) + ' GB';
+  if (b >= 1e6) return Math.round(b / 1e6) + ' MB';
+  if (b >= 1e3) return Math.round(b / 1e3) + ' KB';
+  return Math.round(b) + ' B';
 }
 // The VPS idles at a few KB/s, which reads as a flat "0.0 MB/s" — scale the unit
 // to the traffic instead of forcing everything into megabytes.
@@ -1057,6 +1069,58 @@ function renderMemBar(d) {
     sysSegs.map(row).join(''));
 
   setText($('mem-note'), `${fmtBytesMB(total - free)} used of ${fmtBytesMB(total)}`);
+}
+
+/* ── storage (root filesystem, by category) ─────────────────
+   Same shape as the memory bar: a stacked bar of where the disk goes, plus a
+   ranked key. Categories group by purpose, not by directory, because the space
+   for one concern is scattered across roots (apps in /opt, the dev container in
+   /var/lib/docker, the OS in /usr). Colours are assigned per category name. */
+const STORAGE_COLOURS = {
+  'Workspace & containers': '#58a6ff',
+  'Applications':           '#7d8fd6',
+  'System & OS':            '#656c76',
+  'Admin & scratch':        '#f0883e',
+  'Databases':              '#f778ba',
+  'Logs':                   '#39c5cf',
+};
+const STORAGE_OTHER = '#8b949e';
+
+function renderStorageBar(d) {
+  const s = d.storage;
+  // du runs a few seconds after boot and then every 15 min; until the first scan
+  // lands there is nothing to draw.
+  if (!s || !s.total_bytes) { setText($('storage-note'), 'measuring…'); return; }
+  const total = s.total_bytes;
+
+  const segs = [
+    ...(s.categories || []).map(c => ({ label: c.name, bytes: c.bytes, colour: STORAGE_COLOURS[c.name] || STORAGE_OTHER })),
+    { label: 'Other', title: 'Used space no category claimed — the package DB, apt lists, and other bits of /var', bytes: s.other_bytes, colour: STORAGE_OTHER, sys: true },
+    { label: 'Free', bytes: s.free_bytes, colour: 'var(--free)', sys: true },
+  ].filter(x => x.bytes > 0);
+
+  setHTML($('storagebar'), segs.map(x =>
+    `<div class="memseg" style="width:${(100 * x.bytes / total).toFixed(2)}%;background:${x.colour}"
+          title="${esc(x.label)} — ${fmtBytes(x.bytes)} (${(100 * x.bytes / total).toFixed(1)}%)"></div>`
+  ).join(''));
+
+  // A ranked read of the same bar (mini bars scaled to the largest slice), with a
+  // divider between the real categories and the Other/Free tail.
+  const maxB = Math.max(...segs.map(x => x.bytes), 1);
+  const row = x => {
+    const w = Math.max(2, 100 * x.bytes / maxB).toFixed(1);
+    return `<i class="sw" style="background:${x.colour}"></i>` +
+      `<span class="lbl" title="${esc(x.title || x.label)}">${esc(x.label)}</span>` +
+      `<span class="rail"><i style="width:${w}%;background:${x.colour}"></i></span>` +
+      `<b>${fmtBytes(x.bytes)}</b>`;
+  };
+  const catSegs = segs.filter(x => !x.sys), tailSegs = segs.filter(x => x.sys);
+  setHTML($('storage-legend'),
+    catSegs.map(row).join('') +
+    (catSegs.length ? '<div class="legend-div"></div>' : '') +
+    tailSegs.map(row).join(''));
+
+  setText($('storage-note'), `${fmtBytes(s.used_bytes)} used of ${fmtBytes(total)}`);
 }
 
 /* ── what is inside a container ──────────────────────────
@@ -1405,19 +1469,6 @@ function renderKPIs(d) {
   setText($('k-up-sub'), d.host.kernel || '');
 }
 
-/* ── disks ──────────────────────────────────────────────── */
-function renderDisks(disks) {
-  setHTML($('disks'), disks.map(x => `
-    <div>
-      <div class="disk-h">
-        <span class="disk-m">${esc(x.mount)}<span class="disk-d">${esc(x.device)}</span></span>
-        <span class="disk-s">${fmtGB(x.used_gb)} / ${fmtGB(x.total_gb)}</span>
-      </div>
-      <div class="meter"><i class="${level(x.used_pct)}" style="width:${x.used_pct.toFixed(1)}%"></i></div>
-      <div class="disk-f">${fmt1(x.used_pct)}% used · ${fmtGB(x.free_gb)} free</div>
-    </div>`).join(''));
-}
-
 /* ── per-core strip ─────────────────────────────────────── */
 function renderCores(cores) {
   const el = $('cores');
@@ -1493,7 +1544,7 @@ function apply(d) {
   setText($('hostname'), d.host.hostname || '');
   renderKPIs(d);
   renderMemBar(d);
-  if (d.disks?.length) renderDisks(d.disks);
+  renderStorageBar(d);
   if (d.services?.length) {
     renderApps(d.services);
     renderInfra(d.services);
@@ -1539,9 +1590,12 @@ async function loadDeployInfo() {
 
 window.addEventListener('resize', redraw);
 
-// On phones the memory section shows only the bar; tap it to reveal the legend.
+// On phones the memory & storage sections show only the bar; tap to reveal the legend.
 $('mem-section')?.addEventListener('click', () => {
   if (isNarrow()) $('mem-section').classList.toggle('mem-expanded');
+});
+$('storage-section')?.addEventListener('click', () => {
+  if (isNarrow()) $('storage-section').classList.toggle('mem-expanded');
 });
 
 loadDeployInfo();
