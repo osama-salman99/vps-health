@@ -536,6 +536,12 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
   .card-top { gap:6px; min-width:0; }
   .card .ico { display:none; }
   .card-name { font-size:.92rem; }
+  /* In a square box there's room to show the whole name — wrap it (long
+     hyphenated names have no space to break at, so allow anywhere) instead of
+     truncating to a few characters. */
+  .apps .card:not(.expanded) .card-top { align-items:flex-start; }
+  .apps .card:not(.expanded) .card-name { white-space:normal; overflow:visible;
+    overflow-wrap:anywhere; line-height:1.2; }
   .card .badge { font-size:.56rem; padding:2px 6px; }
   .card-top::after { content:"\203A"; padding-left:1px; color:var(--ink-faint);
     font-weight:700; font-size:1rem; line-height:1; transition:transform .2s; }
