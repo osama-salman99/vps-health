@@ -22,7 +22,7 @@ jobs:
       # deployer picks the one matching its own runtime.GOARCH (see selfAssetPattern),
       # so a mismatched binary would take the deployer down with it.
       - name: Build linux/amd64
-        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o vps-health-linux-amd64 .
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-X main.version=v${GITHUB_RUN_NUMBER}" -o vps-health-linux-amd64 .
 
       - name: Resolve tag
         id: art

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -20,6 +21,33 @@ import (
 
 //go:embed static
 var staticFS embed.FS
+
+// Build version, set at link time via -ldflags "-X main.version=v<run>".
+// Served uncached at /version and baked into every HTML page's bottom-left
+// badge, so a stale cached tab shows red against the running build.
+var version = "dev"
+
+// versionBadge is injected before </body> of every served HTML page. The
+// version literal rides in the (tab-cached) HTML; the script compares it to the
+// uncached /version and goes red when this tab is behind the running build.
+func versionBadge() []byte {
+	const tmpl = `<style>#osmosis-ver{position:fixed;left:0;bottom:0;z-index:2147483000;padding:2px 5px;border-top-right-radius:4px;background:#fff;border-top:1px solid rgba(0,0,0,.12);border-right:1px solid rgba(0,0,0,.12);box-shadow:0 -1px 3px rgba(0,0,0,.06);font:600 10px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:#1a7f37;user-select:none;pointer-events:none}#osmosis-ver.stale{color:#d1242f}</style><div id="osmosis-ver">%s</div><script>(function(){var el=document.getElementById('osmosis-ver');var BAKED=el.textContent.trim();el.title='Version '+BAKED;function check(){fetch('/version',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.version)return;var stale=d.version!==BAKED;el.classList.toggle('stale',stale);el.title=stale?('Running '+d.version+'; this tab has cached '+BAKED+'. Reload to update.'):('Version '+BAKED+' (latest)');}).catch(function(){});}check();setInterval(check,60000);})();</script>`
+	return []byte(fmt.Sprintf(tmpl, version))
+}
+
+// withBadge inserts the version badge just before the last </body> in an HTML
+// document. If there is no </body> it returns the document unchanged.
+func withBadge(data []byte) []byte {
+	i := bytes.LastIndex(data, []byte("</body>"))
+	if i < 0 {
+		return data
+	}
+	out := make([]byte, 0, len(data)+220)
+	out = append(out, data[:i]...)
+	out = append(out, versionBadge()...)
+	out = append(out, data[i:]...)
+	return out
+}
 
 func main() {
 	// Load first: the collector reads the deployer's service list, so an empty
@@ -61,6 +89,12 @@ func main() {
 	// The whole dashboard is gated now (the catch-all "/" and the live feed);
 	// only the login page, static assets, and the GitHub webhook stay public.
 	mux.HandleFunc("/", deployer.RequireAuth(serveIndex))
+	// Public + uncached: the frontend badge polls this to detect a stale tab.
+	mux.HandleFunc("/version", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		fmt.Fprintf(w, "{\"version\":%q}", version)
+	})
 	mux.HandleFunc("/favicon.svg", serveFavicon)
 	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
 	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
@@ -124,7 +158,7 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(data)
+	w.Write(withBadge(data))
 }
 
 func serve404(w http.ResponseWriter) {
@@ -135,7 +169,7 @@ func serve404(w http.ResponseWriter) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusNotFound)
-	w.Write(data)
+	w.Write(withBadge(data))
 }
 
 func serveFavicon(w http.ResponseWriter, r *http.Request) {
@@ -179,6 +213,9 @@ func serveStaticFile(path, contentType string) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Content-Type", contentType)
+		if strings.HasPrefix(contentType, "text/html") {
+			data = withBadge(data)
+		}
 		w.Write(data)
 	}
 }
