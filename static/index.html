@@ -552,24 +552,37 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
   /* Put the lamp + status badge + chevron on a compact top row, and give the
      name its own full-width line below so it reads in full (only the longest
      names wrap, and then at the hyphen). */
-  .apps .card:not(.expanded) .card-top { flex-wrap:wrap; row-gap:9px; }
-  .apps .card:not(.expanded) .card-top .badge { margin-left:auto; }
-  .apps .card:not(.expanded) .card-name { order:2; flex-basis:100%;
+  /* The header row is the same open or closed, so expanding never jerks the name
+     or badge sideways — only the detail fold below moves. */
+  .apps .card .card-top { flex-wrap:wrap; row-gap:9px; }
+  .apps .card .card-top .badge { margin-left:auto; }
+  .apps .card .card-name { order:2; flex-basis:100%;
     white-space:normal; overflow:visible; overflow-wrap:break-word;
     line-height:1.2; font-size:.96rem; }
   .card .badge { font-size:.56rem; padding:2px 6px; }
   .card-top::after { content:"\203A"; padding-left:1px; color:var(--ink-faint);
-    font-weight:700; font-size:1rem; line-height:1; transition:transform .2s; }
+    font-weight:700; font-size:1rem; line-height:1; transition:transform .25s ease; }
   .card.expanded .card-top::after { transform:rotate(90deg); }
-  .card .card-meta, .card .split { display:none; }
+
+  /* The details (memory, health, container split) sit in a fold that animates its
+     own height via the grid 0fr↔1fr trick — a genuine height transition, so the
+     cards below slide instead of snapping — and fade in as it opens. */
+  .card-fold { display:grid; grid-template-rows:0fr;
+    transition:grid-template-rows .34s cubic-bezier(.4,0,.2,1); }
+  .card-fold-in { overflow:hidden; min-height:0; opacity:0;
+    transition:opacity .22s ease .06s; }
+  .apps .card:not(.expanded) .card-fold { margin-top:-6px; }  /* absorb the flex gap while closed */
+  .card.expanded .card-fold { grid-template-rows:1fr; }
+  .card.expanded .card-fold-in { opacity:1; }
+  @media (prefers-reduced-motion: reduce) {
+    .card-fold, .card-fold-in, .card-top::after { transition:none; }
+  }
+
   .apps .card:not(.expanded) .card-ver:not([hidden]) { display:block; margin-top:auto;
     font-size:.74rem; color:#4f6f9c; }
   .apps .card:not(.expanded) .card-up { display:block; font-size:.74rem; font-weight:600;
     color:var(--green); }
   .card.expanded { grid-column:1 / -1; }
-  .card.expanded .ico:not([hidden]) { display:block; }
-  .card.expanded .card-meta { display:flex; margin-top:11px; }
-  .card.expanded .split:not([hidden]) { display:block; }
   .card.expanded .card-ver:not([hidden]) { display:block; }
 
   /* Memory & Storage: show only the bar (+ the used/total note); tap the section
@@ -1259,8 +1272,10 @@ function appCard(s) {
       <span class="card-name"></span>
       <span class="badge"></span>
     </div>
-    <div class="card-meta"></div>
-    <div class="split" hidden></div>
+    <div class="card-fold"><div class="card-fold-in">
+      <div class="card-meta"></div>
+      <div class="split" hidden></div>
+    </div></div>
     <div class="card-ver"></div>
     <div class="card-up"></div>`,
     appCards,
