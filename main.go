@@ -259,6 +259,25 @@ func serveSSE(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
+	send := func() {
+		snap, ok := collector.Latest()
+		if !ok {
+			return
+		}
+		data, err := json.Marshal(snap)
+		if err != nil {
+			return
+		}
+		fmt.Fprintf(w, "data: %s\n\n", data)
+		flusher.Flush()
+	}
+
+	// Send the current reading immediately on connect, then once a second. Waiting
+	// a full tick first left the dashboard showing "Waiting for the first reading…"
+	// for up to a second on every (re)connect — very visible now that switching to
+	// Overview reconnects the stream.
+	send()
+
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 
@@ -267,16 +286,7 @@ func serveSSE(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-ticker.C:
-			snap, ok := collector.Latest()
-			if !ok {
-				continue
-			}
-			data, err := json.Marshal(snap)
-			if err != nil {
-				continue
-			}
-			fmt.Fprintf(w, "data: %s\n\n", data)
-			flusher.Flush()
+			send()
 		}
 	}
 }

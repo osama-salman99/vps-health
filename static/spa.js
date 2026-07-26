@@ -18,6 +18,13 @@
   if (window.__spaBoost) return;
   window.__spaBoost = true;
 
+  // Reserve the scrollbar gutter always, so navigating between a page that scrolls
+  // and one that doesn't (QA is short, the others are tall) can't toggle the
+  // scrollbar — which would otherwise shift the whole centered layout, and the
+  // full-bleed header's 50vw math, sideways on every such navigation. Runs in
+  // <head> before first paint, and the <html> element survives every swap.
+  try { document.documentElement.style.scrollbarGutter = 'stable'; } catch (_) {}
+
   // ---- track what each page starts, to tear it down on the way out ----
   const timers = [], sources = [], listeners = [];
   const _setInterval = window.setInterval.bind(window);
