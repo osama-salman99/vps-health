@@ -543,8 +543,11 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
 @media (max-width:560px) {
   header.console .host { display:none; }
   header.console .nav { width:100%; margin-left:0; }
-  /* Full-width nav on phones wraps freely, so the pill can hug its text here. */
-  .conn-slot { width:auto; }
+  /* On phones the nav is a full-width left-aligned wrap, so a content-hugging pill
+     would drag the tabs sideways as it changes ("connecting…"→"live"). Give the
+     pill its own full-width row instead: the tabs wrap onto the next line, fully
+     independent of the pill's width, so they never move. */
+  .conn-slot { width:100%; justify-content:flex-start; }
   .verdict { padding:18px; } .verdict .glyph { width:44px; height:44px; font-size:20px; }
 
   /* Services: two square blocks per row. Each shows only the bare values —
