@@ -39,7 +39,25 @@
   .doc-head h1 { font-size:1.3rem; font-weight:660; letter-spacing:-.01em; }
   .doc-head h1 small { color:var(--ink-faint); font-weight:400; font-family:var(--mono); font-size:.8rem; margin-left:8px; }
   .doc-head .sub { color:var(--ink-soft); font-size:.86rem; margin-top:5px; }
-  .doc-head .src { margin-top:8px; font-size:.78rem; font-family:var(--mono); }
+  .doc-head .src { margin-top:10px; font-size:.78rem; font-family:var(--mono); }
+
+  /* ---- at-a-glance header: KPI tiles + lens chips + clamped headline ---- */
+  .dkpis { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 2px; }
+  .dk { flex:1 1 0; min-width:78px; background:var(--panel-2); border:1px solid var(--line-soft); border-radius:11px; padding:8px 12px; }
+  .dv { font-family:var(--mono); font-weight:700; font-size:1.18rem; color:var(--ink); line-height:1.05; }
+  .dv .dsl { color:var(--ink-faint); font-weight:400; font-size:.8rem; }
+  .dl { font-size:.62rem; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-faint); font-family:var(--mono); margin-top:4px; white-space:nowrap; }
+  .doc-head .sub.clamp { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .doc-head .sub.expanded { -webkit-line-clamp:unset; }
+  .sub-more { display:inline-block; margin-top:5px; font-size:.78rem; font-weight:600; color:var(--green); cursor:pointer; user-select:none; }
+  .lchipwrap { margin-top:11px; display:flex; flex-direction:column; gap:6px; }
+  .lchips { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; }
+  .lclab { flex:none; font-size:.6rem; letter-spacing:.07em; text-transform:uppercase; font-family:var(--mono); font-weight:700; width:58px; }
+  .lchips.ship .lclab { color:var(--green); } .lchips.rev .lclab { color:var(--blue); } .lchips.cf .lclab { color:var(--amber); }
+  .lchip { font-size:.76rem; padding:2px 9px; border-radius:999px; }
+  .lchips.ship .lchip { background:var(--green-bg); color:var(--green); }
+  .lchips.rev .lchip { background:var(--blue-bg); color:var(--blue); }
+  .lchips.cf .lchip { background:var(--amber-bg); color:var(--amber); }
 
   /* ---- per-objective table ---- */
   .obj-sec { margin-top:22px; }
@@ -393,6 +411,17 @@ function sectionize(md){
 
 function enhanceReport(){
   const root = document.getElementById('root');
+
+  // headline: offer "Show more" only when it actually overflows the 3-line clamp
+  const sub = root.querySelector('.doc-head .sub.clamp');
+  if(sub && sub.scrollHeight - sub.clientHeight > 4){
+    const more = document.createElement('span'); more.className = 'sub-more'; more.textContent = 'Show more';
+    sub.after(more);
+    more.addEventListener('click', () => {
+      const ex = sub.classList.toggle('expanded'); more.textContent = ex ? 'Show less' : 'Show more';
+    });
+  }
+
   const md = root.querySelector('.md');
   const mdSecs = md ? sectionize(md) : null;
 
@@ -456,11 +485,25 @@ else {
     const shiftLabel = m.shift || s.shift || s.name;
     document.title = `${shiftLabel} · ${m.date||s.date||''} — QA Report`;
     const srcUrl = `https://github.com/osama-salman99/qa-reports/blob/master/${s.report}`;
+    const L = m.lenses || {};
+    const covered = (L.shipped||[]).length + (L.reviewed||[]).length;
+    const nCommits = (m.commits||[]).length;
+    const kpi = (v,k,c) => `<div class="dk"><div class="dv"${c?` style="color:${c}"`:''}>${v}</div><div class="dl">${k}</div></div>`;
+    const kpis = m.grade ? `<div class="dkpis">
+        ${kpi(m.deploys!=null?esc(m.deploys):'—','deploys','var(--green)')}
+        ${nCommits?kpi(nCommits,'commits'):''}
+        ${kpi(`${covered}<span class="dsl">/20</span>`,'lenses')}
+        ${m.decisions_pending?kpi(esc(m.decisions_pending),'for you','var(--amber)'):''}
+      </div>` : '';
+    const chipRow = (lab,arr,cls) => (arr&&arr.length) ? `<div class="lchips ${cls}"><span class="lclab">${lab}</span>${arr.map(x=>`<span class="lchip">${esc(x)}</span>`).join('')}</div>` : '';
+    const chips = L.shipped ? `<div class="lchipwrap">${chipRow('Shipped',L.shipped,'ship')}${chipRow('Reviewed',L.reviewed,'rev')}${chipRow('Carry',L.carry_forward,'cf')}</div>` : '';
     const head = `<div class="doc-head">
         <div class="gbox" style="color:${g.c};background:${g.b};border-color:${g.c}">${esc(m.grade||'—')}</div>
         <div class="meta">
           <h1>${esc(shiftLabel)} <small>${esc(m.date||s.date||'')}${m.window?' · '+esc(m.window):''}</small></h1>
-          ${m.headline?`<div class="sub">${esc(m.headline)}</div>`:''}
+          ${kpis}
+          ${m.headline?`<div class="sub clamp">${esc(m.headline)}</div>`:''}
+          ${chips}
           <div class="src"><a href="${srcUrl}" target="_blank" rel="noopener">${esc(s.report||'')} ↗</a></div>
         </div>
       </div>`;
