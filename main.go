@@ -38,6 +38,13 @@ func versionBadge() []byte {
 // withBadge inserts the version badge just before the last </body> in an HTML
 // document. If there is no </body> it returns the document unchanged.
 func withBadge(data []byte) []byte {
+	// Cache-bust the shared nav script per deploy: /spa.js is edge-cached for hours
+	// (a proxy rule overrides its no-cache), so without a version query a fix to it
+	// would not reach browsers. The HTML itself is no-cache, so a fresh page always
+	// points at the current version.
+	if version != "dev" {
+		data = bytes.Replace(data, []byte(`src="/spa.js"`), []byte(`src="/spa.js?v=`+version+`"`), 1)
+	}
 	i := bytes.LastIndex(data, []byte("</body>"))
 	if i < 0 {
 		return data

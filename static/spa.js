@@ -99,9 +99,12 @@
       }
     };
 
+    // Swap synchronously (no View-Transition crossfade). Every page shares the
+    // same shell, so a cross-fade just double-exposes two near-identical pages —
+    // a visible flicker. An instant swap of the shell is imperceptible, and the
+    // content simply changes in one paint.
     if (push) history.pushState({ spa: true }, '', url);
-    if (document.startViewTransition) document.startViewTransition(swap);
-    else swap();
+    swap();
   }
 
   _docAdd('click', (e) => {
