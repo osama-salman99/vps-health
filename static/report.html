@@ -132,10 +132,13 @@
   .err { border:1px solid var(--red); background:var(--red-bg); color:var(--ink); border-radius:10px; padding:14px 16px; font-size:.9rem; }
 
   /* ---- in-report navigation: sticky section jump bar + collapsible sections + back-to-top ---- */
-  header.console { position:static; }   /* on a report, the jump bar is the sticky nav */
+  /* on a report the jump bar is the sticky nav; the header scrolls away and drops its
+     backdrop blur — a sticky/fixed backdrop-filter re-renders every scroll frame (mobile jank).
+     (higher specificity so it wins over the later redesign layers) */
+  body header.console { position:static; -webkit-backdrop-filter:none; backdrop-filter:none; }
   .jumpbar { position:sticky; top:0; z-index:40; display:flex; align-items:center; gap:8px;
     margin:14px -18px 16px; padding:9px 14px; border-top:1px solid var(--line); border-bottom:1px solid var(--line);
-    background:rgba(243,247,244,.9); -webkit-backdrop-filter:blur(12px) saturate(1.4); backdrop-filter:blur(12px) saturate(1.4); }
+    background:var(--bg); }   /* solid, not a backdrop blur — a sticky blur re-renders every scroll frame (mobile jank) */
   .jump-back { flex:none; display:inline-flex; align-items:center; gap:5px; text-decoration:none; font-size:.8rem;
     font-weight:600; color:var(--ink-soft); padding:6px 11px; border-radius:999px; border:1px solid var(--line);
     background:var(--panel); white-space:nowrap; }
