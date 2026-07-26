@@ -161,7 +161,19 @@
   details.rsec[open] > summary .rchev { transform:rotate(90deg); }
   details.rsec > summary:hover .rsec-h { color:var(--green); }
   .rsec-body { padding:0 2px 8px; }
-  /* detail-on-demand: each list item shows a one-line summary; tap to read the rest */
+  /* achievements: show a numbered list of headlines; tap one to reveal its detail */
+  .ach-head { display:flex; gap:9px; align-items:baseline; padding:10px 0; border-top:1px solid var(--line-soft); }
+  .ach-head.has-detail { cursor:pointer; }
+  .ach-head .ach-n { flex:none; font-family:var(--mono); font-weight:700; font-size:.82rem; color:var(--green); }
+  .ach-head .ach-t { flex:1; min-width:0; color:var(--ink); }
+  .ach-head .ach-t strong { font-weight:700; }
+  .ach-head.has-detail::after { content:"+"; flex:none; color:var(--ink-faint); font-family:var(--mono); font-size:1.05rem; line-height:1; }
+  .ach-head.has-detail.open::after { content:"\2013"; }
+  .ach-head.has-detail:hover .ach-t { color:var(--green); }
+  .ach-detail { display:none; padding:0 0 12px 24px; color:var(--ink-soft); font-size:.92rem; }
+  .ach-detail.open { display:block; }
+  .ach-detail > *:first-child { margin-top:6px; }
+  /* other lists (decisions / carry-forward / …): one-line summary, tap to expand */
   .rsec-body li { cursor:pointer; }
   .rsec-body li > .li-clamp { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .rsec-body li > .li-clamp.open { display:block; -webkit-line-clamp:unset; }
@@ -490,17 +502,48 @@ function enhanceReport(){
     items.forEach(([id]) => { const el = document.getElementById(id); if(el) io.observe(el); });
   }
 
-  // detail-on-demand per list item: collapse each to a one-line summary, tap to expand
+  // Achievements are written as "headline (<ol>) + detail siblings until the next <ol>".
+  // Collapse each to a numbered headline; the detail reveals on tap. -> a scannable changelog.
+  root.querySelectorAll('.rsec-body').forEach(body => {
+    const kids = [...body.children];
+    let n = 0;
+    for(const el of kids){
+      if(el.tagName !== 'OL') continue;
+      const li = el.querySelector(':scope > li'); if(!li) continue;
+      n++;
+      const head = document.createElement('div'); head.className = 'ach-head';
+      const num = document.createElement('span'); num.className = 'ach-n'; num.textContent = n + '.';
+      const t = document.createElement('span'); t.className = 'ach-t';
+      while(li.firstChild) t.appendChild(li.firstChild);
+      head.append(num, t);
+      el.replaceWith(head);
+      const detail = document.createElement('div'); detail.className = 'ach-detail';
+      let sib = head.nextSibling;
+      while(sib){
+        const next = sib.nextSibling;
+        if(sib.nodeType === 1 && sib.tagName === 'OL') break;
+        detail.appendChild(sib);                           // moves the node out of the body
+        sib = next;
+      }
+      if(detail.childNodes.length){ head.classList.add('has-detail'); head.after(detail); }
+    }
+  });
+  // remaining plain list items (decisions / carry-forward / …): one-line summary, tap to expand
   root.querySelectorAll('.rsec-body li').forEach(li => {
-    if(li.querySelector('ul,ol,pre,table')) return;      // leave items that contain their own blocks
+    if(li.closest('.ach-detail')) return;                  // detail lists stay as written
+    if(li.querySelector('ul,ol,pre,table')) return;
     const span = document.createElement('span'); span.className = 'li-clamp';
     while(li.firstChild) span.appendChild(li.firstChild);
     li.appendChild(span);
   });
   root.addEventListener('click', e => {
-    if(e.target.closest('a')) return;                    // don't hijack links
-    const li = e.target.closest('.rsec-body li'); if(!li) return;
-    const c = li.querySelector(':scope > .li-clamp'); if(c) c.classList.toggle('open');
+    if(e.target.closest('a')) return;                      // don't hijack links
+    const head = e.target.closest('.ach-head.has-detail');
+    if(head){ const d = head.nextElementSibling;
+      if(d && d.classList.contains('ach-detail')){ const o = d.classList.toggle('open'); head.classList.toggle('open', o); }
+      return; }
+    const li = e.target.closest('.rsec-body li');
+    if(li){ const c = li.querySelector(':scope > .li-clamp'); if(c) c.classList.toggle('open'); }
   });
 
   const top = document.createElement('button');
