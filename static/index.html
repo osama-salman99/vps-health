@@ -437,13 +437,11 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .navlink.current { color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(19,185,112,.55); }
 .navlink:focus-visible { outline:2px solid var(--green-solid); outline-offset:2px; }
 
-/* live pill */
-/* Reserve the pill's widest footprint (it swings from "live" to "reconnecting…")
-   so the nav's width never changes with the connection state. Left inside the nav,
-   that width swing would — mid-wrap — shove the tabs onto a second row. The pill
-   itself still hugs its text, right-aligned toward the tabs; the slack sits to its
-   left as invisible gap. */
-.conn-slot { display:flex; justify-content:flex-end; align-items:center; width:150px; flex:none; }
+/* live pill — the stream-freshness badge. It lives in the Overview hero (the
+   verdict card), not the nav, so the header stays identical on every page and
+   nothing appears/disappears there when switching tabs. */
+#verdict { position:relative; }
+#verdict .pill { margin-left:auto; align-self:flex-start; }
 .pill { border:1px solid var(--line); background:var(--panel); color:var(--ink-soft);
   border-radius:999px; padding:6px 13px 6px 10px; font-size:.76rem; font-weight:600; box-shadow:var(--shadow);
   white-space:nowrap; }
@@ -555,10 +553,7 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
   header.console .nav { width:100%; margin-left:0; }
   /* On phones the nav is a full-width left-aligned wrap. Rather than let the pill
      sit in the tab row (where its width would shove the tabs) or take its own row
-     (which would drop the tabs a row below every other page), float it to the
-     top-right corner on the wordmark's line. Every page's nav row is then just the
-     four tabs, in the same place — with or without a pill. */
-  .conn-slot { position:absolute; top:12px; right:18px; width:auto; }
+     the four tabs, in the same place, on every page. */
   .verdict { padding:18px; } .verdict .glyph { width:44px; height:44px; font-size:20px; }
 
   /* Services: two square blocks per row. Each shows only the bare values —
@@ -629,9 +624,7 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
 
   <header class="console">
     <a class="wordmark" href="/"><span class="mk"></span>osmosis&nbsp;<span class="dim">health</span></a>
-    <span class="host" id="hostname"></span>
     <div class="nav">
-      <span class="conn-slot"><span class="pill" id="conn"><span class="lamp na"></span><span id="conn-text">connecting…</span></span></span>
       <a class="navlink current" href="/">Overview</a>
       <a class="navlink" href="/claude">Claude</a>
       <a class="navlink" href="/cleanup">QA</a>
@@ -645,6 +638,7 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
       <h2 id="verdict-title">Waiting for the first reading…</h2>
       <p id="verdict-sub">Connecting to the metrics stream.</p>
     </div>
+    <span class="pill" id="conn"><span class="lamp na"></span><span id="conn-text">connecting…</span></span>
   </div>
 
   <div class="kpis">
@@ -1594,8 +1588,7 @@ function apply(d) {
     ).join(''));
   }
 
-  // Host, services, verdict
-  setText($('hostname'), d.host.hostname || '');
+  // Services, verdict
   renderKPIs(d);
   renderMemBar(d);
   renderStorageBar(d);

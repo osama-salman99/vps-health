@@ -250,9 +250,15 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .navlink.signout:hover { color:var(--red); }
 .navlink:focus-visible { outline:2px solid var(--signal); outline-offset:2px; }
 
-.pagehead { margin:24px 0 4px; }
+.pagehead { margin:24px 0 4px; display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
 .pagehead h1 { font-size:1.5rem; font-weight:680; letter-spacing:-.015em; }
 .tagline { color:var(--ink-faint); font-size:.88rem; margin:6px 0 0; }
+/* Sign out lives here (in the page, not the nav) so the header is identical to
+   every other page and nothing shifts in it when you switch tabs. */
+.signout { flex:none; text-decoration:none; color:var(--ink-faint); font-size:.85rem; font-weight:600;
+  padding:7px 13px; border-radius:999px; border:1px solid var(--line); background:var(--panel);
+  transition:color .15s, border-color .15s, background-color .15s; }
+.signout:hover { color:var(--red); border-color:#f3cdc7; background:var(--red-bg); }
 
 /* section eyebrow */
 h2 { font-family:var(--mono); letter-spacing:.12em; color:var(--ink-faint);
@@ -285,13 +291,6 @@ button.link:hover { color:var(--signal); background:none; }
 
 @media (max-width:560px){
   header.console .nav { width:100%; margin-left:0; }
-  /* Float Sign out to the top-right corner (on the wordmark's line) so the phone's
-     full-width nav row is just the four tabs, in the same spot as every other page
-     — instead of Sign out leading the row and shoving them around. */
-  /* header.console … beats the later .navlink.signout desktop rule (which sets the
-     divider) on specificity, so the divider and padding reset actually take. */
-  header.console .navlink.signout { position:absolute; top:12px; right:18px;
-    margin:0; padding:6px 4px; border-right:none; }
 }
 </style>
 
@@ -372,7 +371,6 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
   <header class="console">
     <a class="wordmark" href="/"><span class="mk"></span>osmosis&nbsp;<span class="dim">health</span></a>
     <div class="nav">
-      <a class="navlink signout" href="/logout">Sign out</a>
       <a class="navlink" href="/">Overview</a>
       <a class="navlink" href="/claude">Claude</a>
       <a class="navlink" href="/cleanup">QA</a>
@@ -380,8 +378,11 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
     </div>
   </header>
   <div class="pagehead">
-    <h1>Deployments</h1>
-    <p class="tagline">Push to <span class="mono">master</span> and it ships itself. This is where you watch it.</p>
+    <div>
+      <h1>Deployments</h1>
+      <p class="tagline">Push to <span class="mono">master</span> and it ships itself. This is where you watch it.</p>
+    </div>
+    <a class="signout" href="/logout">Sign out</a>
   </div>
 
   <div class="summary" id="summary"></div>
