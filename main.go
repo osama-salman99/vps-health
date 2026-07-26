@@ -174,6 +174,9 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// Always revalidate: the SPA fetches these pages on navigation, and a stale
+	// cached copy would swap in an old layout after a deploy.
+	w.Header().Set("Cache-Control", "no-cache")
 	w.Write(withBadge(data))
 }
 
@@ -231,6 +234,8 @@ func serveStaticFile(path, contentType string) http.HandlerFunc {
 		w.Header().Set("Content-Type", contentType)
 		if strings.HasPrefix(contentType, "text/html") {
 			data = withBadge(data)
+			// Revalidate HTML on every load so the SPA never swaps in a stale page.
+			w.Header().Set("Cache-Control", "no-cache")
 		}
 		w.Write(data)
 	}
