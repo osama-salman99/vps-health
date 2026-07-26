@@ -293,9 +293,14 @@ func buildFleet() []byte {
 		wg.Add(1)
 		go func(i int, s Service) {
 			defer wg.Done()
-			up := unitState(s) == "active"
-			// A running unit with a health URL still has to answer it; one without
-			// (static sites) is judged up on the unit being active.
+			// Judge on what there is to judge: a systemd unit must be active, a
+			// health URL must answer. A pure static site (no unit, no health — e.g.
+			// osmosis-index, served straight from Caddy) has nothing to fail, so it
+			// counts as up rather than being falsely reported down.
+			up := true
+			if s.Unit != "" {
+				up = unitState(s) == "active"
+			}
 			if up && s.HealthURL != "" {
 				up = httpOK(s.HealthURL)
 			}
