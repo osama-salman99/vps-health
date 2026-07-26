@@ -68,6 +68,7 @@ func serviceTargets() []metrics.ServiceTarget {
 			Unit:      s.Unit,
 			HealthURL: s.HealthURL,
 			PublicURL: s.PublicURL,
+			Repo:      s.Repo,
 			Group:     metrics.GroupApp,
 		})
 	}

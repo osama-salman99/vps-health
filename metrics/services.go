@@ -27,6 +27,7 @@ type ServiceTarget struct {
 	Unit      string // empty = nothing to ask systemd about (e.g. a static site)
 	HealthURL string // empty = no HTTP check
 	PublicURL string // where a human can go and look at it
+	Repo      string // owner/name on GitHub; empty for infra with no repo
 	Group     string
 }
 
@@ -58,6 +59,7 @@ type ServiceStatus struct {
 	HasHealth   bool      `json:"has_health"`
 	HTTPOk      bool      `json:"http_ok"`
 	PublicURL   string    `json:"url"`
+	Repo        string    `json:"repo,omitempty"` // owner/name on GitHub, for the source link
 
 	// What is running inside, for the things that are not one program. A unit is a
 	// single service and its memory figure explains itself; the Coder workspace is
@@ -130,6 +132,7 @@ func describe(t ServiceTarget, props map[string]string, bootUptime float64) Serv
 		Group:     t.Group,
 		State:     "n/a",
 		PublicURL: t.PublicURL,
+		Repo:      t.Repo,
 		HasHealth: t.HealthURL != "",
 	}
 	if s.Group == "" {

@@ -213,6 +213,15 @@
   .card.busy { border-color: rgba(88,166,255,.5); background: linear-gradient(var(--blue-bg), var(--blue-bg)), var(--panel); }
 
   .card-top { display: flex; align-items: center; gap: 7px; }
+  /* Small GitHub mark → the service's repo. It's a button (not a link) because the
+     card is already an <a>, and its click is stopped from opening the service. */
+  .gh { flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; padding: 0; border: none; background: none; cursor: pointer;
+    color: var(--ink-faint); border-radius: 7px; transition: color .15s, background-color .15s; }
+  .gh:hover { color: var(--ink); background: var(--panel-2); }
+  .gh:focus-visible { outline: 2px solid var(--green-solid); outline-offset: 1px; }
+  .gh[hidden] { display: none; }
+  .gh svg { display: block; }
   /* The icon says which service; the lamp says how it is doing. Different jobs,
      so they stay separate marks rather than one coloured blob. Kept small: the
      name is the thing being read, and the icon is what your eye lands on first. */
@@ -404,10 +413,10 @@ body {
 /* ---- header ---- */
 header.console {
   position:sticky; top:0; z-index:30;
-  margin:0 -20px 24px; padding:14px 20px;
+  margin:0 calc(50% - 50vw) 22px; padding:12px max(18px, calc(50vw - 560px));
   display:flex; align-items:center; gap:14px; flex-wrap:wrap;
-  background:rgba(243,247,244,.82);
-  -webkit-backdrop-filter:blur(12px) saturate(1.4); backdrop-filter:blur(12px) saturate(1.4);
+  background:linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.76));
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
   border-bottom:1px solid var(--line);
 }
 header.console::after { display:none; }
@@ -549,7 +558,7 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
      (which would drop the tabs a row below every other page), float it to the
      top-right corner on the wordmark's line. Every page's nav row is then just the
      four tabs, in the same place — with or without a pill. */
-  .conn-slot { position:absolute; top:13px; right:20px; width:auto; }
+  .conn-slot { position:absolute; top:12px; right:18px; width:auto; }
   .verdict { padding:18px; } .verdict .glyph { width:44px; height:44px; font-size:20px; }
 
   /* Services: two square blocks per row. Each shows only the bare values —
@@ -1285,6 +1294,7 @@ function appCard(s) {
       <img class="ico" alt="" hidden>
       <span class="card-name"></span>
       <span class="badge"></span>
+      <button type="button" class="gh" hidden title="View source on GitHub" aria-label="View source on GitHub"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></button>
     </div>
     <div class="card-fold"><div class="card-fold-in">
       <div class="card-meta"></div>
@@ -1293,7 +1303,7 @@ function appCard(s) {
     <div class="card-ver"></div>
     <div class="card-up"></div>`,
     appCards,
-    { lamp: '.lamp', ico: '.ico', name: '.card-name', badge: '.badge', meta: '.card-meta',
+    { lamp: '.lamp', ico: '.ico', name: '.card-name', badge: '.badge', gh: '.gh', meta: '.card-meta',
       split: '.split', ver: '.card-ver', up: '.card-up' });
 }
 
@@ -1360,6 +1370,21 @@ function renderApps(services) {
     p.name.title = s.name;   // the card is narrow; the name may be cut short
     setClass(p.badge, 'badge ' + badgeCls);
     setText(p.badge, badgeText);
+    // A small GitHub mark links to the service's repo. It sits inside the card
+    // (which is itself a link to the running service), so the click must be caught
+    // and stopped from opening the service too.
+    setHidden(p.gh, !s.repo);
+    if (s.repo) {
+      p.gh.dataset.repo = s.repo;
+      if (!p.gh._bound) {
+        p.gh._bound = true;
+        p.gh.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          window.open('https://github.com/' + p.gh.dataset.repo, '_blank', 'noopener');
+        });
+      }
+    }
     setHTML(p.meta, loadPill(s) + svcMeta(s));
     renderSplit(p.split, s);
 
