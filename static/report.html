@@ -42,8 +42,8 @@
   .doc-head .src { margin-top:10px; font-size:.78rem; font-family:var(--mono); }
 
   /* ---- at-a-glance header: KPI tiles + lens chips + clamped headline ---- */
-  .dkpis { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 2px; }
-  .dk { flex:1 1 0; min-width:78px; background:var(--panel-2); border:1px solid var(--line-soft); border-radius:11px; padding:8px 12px; }
+  .dkpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(70px,1fr)); gap:7px; margin:12px 0 2px; }
+  .dk { background:var(--panel-2); border:1px solid var(--line-soft); border-radius:11px; padding:8px 12px; }
   .dv { font-family:var(--mono); font-weight:700; font-size:1.18rem; color:var(--ink); line-height:1.05; }
   .dv .dsl { color:var(--ink-faint); font-weight:400; font-size:.8rem; }
   .dl { font-size:.62rem; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-faint); font-family:var(--mono); margin-top:4px; white-space:nowrap; }
@@ -154,6 +154,8 @@
   details.rsec > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:14px 2px; }
   details.rsec > summary::-webkit-details-marker { display:none; }
   details.rsec > summary .rsec-h { font-family:var(--display); font-size:1.12rem; font-weight:700; letter-spacing:-.01em; color:var(--ink); }
+  .rsec-n { font-family:var(--mono); font-size:.72rem; font-weight:700; color:var(--ink-soft); background:var(--panel-2);
+    border:1px solid var(--line-soft); border-radius:999px; padding:1px 8px; }
   details.rsec > summary .rchev { margin-left:auto; flex:none; color:var(--ink-faint); font-size:.8rem; transition:transform .18s; }
   details.rsec[open] > summary .rchev { transform:rotate(90deg); }
   details.rsec > summary:hover .rsec-h { color:var(--green); }
@@ -365,8 +367,7 @@ function objectivesTable(m){
     }
   }
   if(!rows.length) return '';
-  const open = window.matchMedia('(min-width:681px)').matches ? ' open' : '';
-  return `<details class="obj-sec objd" id="s-objectives"${open}>
+  return `<details class="obj-sec objd" id="s-objectives">
     <summary><span class="objd-h">Objectives — what it did &amp; what it missed</span><span class="objd-hint">${rows.length} lenses</span><span class="rchev">▸</span></summary>
     <div class="obj-wrap"><table class="obj-table">
       <thead><tr><th>Objective</th><th>Status</th><th>What it did</th><th>What it missed</th></tr></thead>
@@ -404,19 +405,21 @@ function sectionize(md){
   const kids = [...md.childNodes];
   const parts = []; const pre = []; let cur = null;
   for(const n of kids){
+    if(n.nodeType===1 && n.tagName==='H1') continue;   // report title is redundant with the doc-head
     if(n.nodeType===1 && n.tagName==='H2'){ cur = {title:n.textContent.trim(), nodes:[]}; parts.push(cur); }
     else if(cur){ cur.nodes.push(n); }
     else { pre.push(n); }
   }
   if(parts.length < 2) return null;           // too short to bother
-  const mobile = window.matchMedia('(max-width:680px)').matches;
   const frag = document.createDocumentFragment();
-  pre.forEach(n => frag.appendChild(n));       // preamble (title / intro) stays open
+  pre.forEach(n => frag.appendChild(n));       // short intro / continuity note stays visible
   parts.forEach((p,i) => {
     const d = document.createElement('details'); d.className = 'rsec'; d.id = 's-md-'+i;
-    d.open = mobile ? i===0 : true;            // phone: outline you expand; desktop: full read
+    d.open = false;                            // the write-up opens as a scannable outline; tap a section to read it
+    const items = p.nodes.reduce((a,el)=> a + (el.querySelectorAll ? el.querySelectorAll('li').length : 0), 0);
+    const badge = items > 1 ? `<span class="rsec-n">${items}</span>` : '';
     const sum = document.createElement('summary');
-    sum.innerHTML = `<span class="rsec-h">${esc(p.title)}</span><span class="rchev">▸</span>`;
+    sum.innerHTML = `<span class="rsec-h">${esc(p.title)}</span>${badge}<span class="rchev">▸</span>`;
     d.appendChild(sum);
     const body = document.createElement('div'); body.className = 'rsec-body';
     p.nodes.forEach(n => body.appendChild(n));
