@@ -198,6 +198,46 @@ table.trend th{ font-family:var(--sans); text-transform:none; letter-spacing:0; 
 .report-link:hover{ color:var(--green); background:var(--panel-2); }
 .titlelink:hover{ color:var(--green); }
 </style>
+
+<style>
+/* ============================================================
+   Navigation pass — compact tappable shift list + collapsible compare table
+   ============================================================ */
+.shift { display:flex; align-items:flex-start; gap:14px; padding:15px 16px; margin-bottom:12px;
+  border:1px solid var(--line); border-radius:var(--r); background:var(--panel); box-shadow:var(--shadow);
+  text-decoration:none; color:inherit; overflow:visible;
+  transition:border-color .15s, box-shadow .15s, transform .06s; }
+a.shift:hover { border-color:var(--green); box-shadow:0 5px 18px -7px rgba(19,185,112,.45); }
+a.shift:active { transform:translateY(1px); }
+a.shift:focus-visible { outline:2px solid var(--green-solid); outline-offset:2px; }
+.shift .gbox { flex:none; width:48px; height:48px; border-radius:12px; display:grid; place-items:center;
+  font-family:var(--display); font-weight:800; font-size:1.1rem; border:1px solid; }
+.shift .meta { flex:1; min-width:0; }
+.cardhead { display:flex; align-items:baseline; gap:9px; flex-wrap:wrap; }
+.ctitle { font-family:var(--display); font-weight:720; font-size:1.04rem; letter-spacing:-.01em; color:var(--ink); }
+.cdate { font-family:var(--mono); font-size:.75rem; color:var(--ink-faint); }
+.chl { color:var(--ink-soft); font-size:.9rem; margin:5px 0 0; overflow-wrap:break-word;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.cardstats { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:11px; }
+.cs { font-size:.78rem; color:var(--ink-faint); white-space:nowrap; }
+.cs b { font-family:var(--mono); font-weight:700; font-size:.92rem; color:var(--ink); }
+.cs .muted { color:var(--ink-faint); font-weight:400; }
+.carrow { flex:none; align-self:center; color:var(--ink-faint); font-size:1.05rem; }
+a.shift:hover .carrow { color:var(--green); }
+
+.trend-details { margin-top:24px; border:1px solid var(--line); border-radius:var(--r); background:var(--panel);
+  box-shadow:var(--shadow); overflow:hidden; }
+.trend-details > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:14px 16px; }
+.trend-details > summary::-webkit-details-marker { display:none; }
+.trend-details > summary .tdchev { color:var(--ink-faint); font-size:.8rem; transition:transform .18s; }
+.trend-details[open] > summary .tdchev { transform:rotate(90deg); }
+.td-sum { font-family:var(--display); font-weight:700; font-size:1rem; color:var(--ink); }
+.td-hint { color:var(--ink-faint); font-size:.8rem; margin-left:auto; }
+.trend-details[open] > summary { border-bottom:1px solid var(--line-soft); }
+.trend-details .trend-wrap { border:none; border-radius:0; box-shadow:none; }
+@media (prefers-reduced-motion:reduce){ .tdchev { transition:none; } }
+@media (max-width:560px){ .td-hint { display:none; } }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -256,50 +296,41 @@ function renderTrend(shifts){
       <td>${L.shipped?covBar(L):'—'}</td>
     </tr>`;
   }).join('');
-  return `<div class="sec">Metrics · compared over time</div>
+  return `<details class="trend-details">
+    <summary><span class="tdchev">▸</span><span class="td-sum">Compare all shifts</span>
+      <span class="td-hint">grade · deploys · lens coverage over time</span></summary>
     <div class="trend-wrap"><table class="trend"><thead><tr>
       <th>Date</th><th>Shift</th><th>Grade</th><th>Deploys</th>
       <th>Shipped</th><th>Reviewed</th><th>Carry-fwd</th><th>Not cov.</th><th>Decisions</th><th>Lens coverage</th>
-    </tr></thead><tbody>${rows}</tbody></table></div>`;
-}
-
-const LGROUPS = [['shipped','ship','Shipped'],['reviewed','rev','Reviewed'],['carry_forward','cf','Carry-forward'],['not_covered','nc','Not covered']];
-function lensGroup(L,key,cls,label){
-  const items=(L[key]||[]);
-  const chips = items.length ? items.map(x=>`<span class="chip">${esc(x)}</span>`).join('') : `<span class="chip">—</span>`;
-  return `<div class="lg ${cls}"><h4><span class="dot"></span>${label} · ${items.length}</h4>${chips}</div>`;
+    </tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }
 
 function renderShift(s){
   const m=s.metrics||{}, L=m.lenses||{}, g=gradeColor(m.grade);
-  const lenses = L.shipped ? `<div class="lenses">${LGROUPS.map(([k,c,l])=>lensGroup(L,k,c,l)).join('')}</div>` : '';
-  const kpis = m.grade ? `<div class="kpis">
-      <div class="kpi"><div class="v" style="color:var(--green)">${m.deploys!=null?esc(m.deploys):'—'}</div><div class="k">deploys</div></div>
-      <div class="kpi"><div class="v">${(L.shipped||[]).length+(L.reviewed||[]).length}<span style="color:var(--ink-faint)">/20</span></div><div class="k">lenses</div></div>
-      <div class="kpi"><div class="v" style="color:var(--amber)">${m.decisions_pending!=null?esc(m.decisions_pending):'—'}</div><div class="k">for you</div></div>
-    </div>` : '';
-  const href = `/cleanup/report?name=${encodeURIComponent(s.name)}`;
+  const href = s.markdown ? `/cleanup/report?name=${encodeURIComponent(s.name)}` : null;
   const title = esc(m.shift||s.shift||s.name);
-  const heading = s.markdown ? `<a class="titlelink" href="${href}">${title}</a>` : title;
-  const report = s.markdown ? `<a class="report-link" href="${href}">Read full report — ${esc(s.report||'')} ↗</a>` : '';
-  return `<div class="shift">
-    <div class="top">
-      <div class="gbox" style="color:${g.c};background:${g.b};border-color:${g.c}">${esc(m.grade||'—')}</div>
-      <div class="meta">
-        <h3>${heading} <small>${esc(m.date||s.date||'')} · ${esc(m.window||'')}</small></h3>
-        <p>${esc(m.headline||'(no metrics.json for this shift)')}</p>
-        ${kpis}
-      </div>
+  const covered = (L.shipped||[]).length + (L.reviewed||[]).length;
+  const stats = m.grade ? `<div class="cardstats">
+      <span class="cs"><b style="color:var(--green)">${m.deploys!=null?esc(m.deploys):'—'}</b> deploys</span>
+      <span class="cs"><b>${covered}<span class="muted">/20</span></b> lenses</span>
+      ${m.decisions_pending?`<span class="cs"><b style="color:var(--amber)">${esc(m.decisions_pending)}</b> for you</span>`:''}
+      ${L.shipped?covBar(L):''}
+    </div>` : '';
+  const inner = `<div class="gbox" style="color:${g.c};background:${g.b};border-color:${g.c}">${esc(m.grade||'—')}</div>
+    <div class="meta">
+      <div class="cardhead"><span class="ctitle">${title}</span><span class="cdate">${esc(m.date||s.date||'')}${m.window?' · '+esc(m.window):''}</span></div>
+      <p class="chl">${esc(m.headline||'(no metrics.json for this shift)')}</p>
+      ${stats}
     </div>
-    ${lenses}
-    ${report}
-  </div>`;
+    ${href?'<span class="carrow">↗</span>':''}`;
+  return href ? `<a class="shift" href="${href}">${inner}</a>` : `<div class="shift">${inner}</div>`;
 }
 
 function render(shifts){
   const root=document.getElementById('root');
-  if(!shifts||!shifts.length){ root.innerHTML='<div class="empty">No shift reports found yet.</div>'; return; }
-  root.innerHTML = renderTrend(shifts) + `<div class="sec">Shifts · newest first</div>` + shifts.map(renderShift).join('');
+  if(!shifts||!shifts.length){ root.innerHTML='<div class="empty">No shift reports yet. The QA agent writes one after each shift.</div>'; return; }
+  root.innerHTML = `<div class="sec">Shifts · newest first</div>` + shifts.map(renderShift).join('') + renderTrend(shifts);
+  if(window.matchMedia('(min-width:681px)').matches){ const d=root.querySelector('.trend-details'); if(d) d.open=true; }
 }
 
 fetch('/api/qa-reports').then(r=>r.json()).then(d=>{

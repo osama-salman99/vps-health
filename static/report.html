@@ -76,14 +76,14 @@
     background:linear-gradient(90deg, transparent, var(--panel)); border-radius:0 var(--r) var(--r) 0; }
 
   /* ---- rendered markdown (matches the /cleanup card renderer) ---- */
-  .md { padding:6px 2px 0; font-size:.95rem; color:var(--ink); }
+  .md { padding:6px 2px 0; font-size:.95rem; color:var(--ink); overflow-wrap:break-word; }
   .md h1,.md h2,.md h3,.md h4 { font-weight:660; letter-spacing:-.01em; margin:26px 0 10px; line-height:1.25; }
   .md h1 { font-size:1.4rem; } .md h2 { font-size:1.2rem; padding-bottom:5px; border-bottom:1px solid var(--line-soft); }
   .md h3 { font-size:1.05rem; } .md h4 { font-size:.95rem; color:var(--ink-soft); }
   .md p { margin:10px 0; } .md ul,.md ol { margin:10px 0 10px 24px; } .md li { margin:4px 0; }
   .md strong { color:var(--ink); font-weight:680; } .md a { color:var(--blue); }
   .md code { font-family:var(--mono); font-size:.85em; background:var(--panel-2); border:1px solid var(--line-soft);
-    padding:1px 5px; border-radius:4px; }
+    padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
   .md pre { background:var(--panel-2); border:1px solid var(--line-soft); border-radius:8px; padding:12px 14px;
     overflow-x:auto; margin:12px 0; } .md pre code { background:none; border:none; padding:0; }
   .md table { border-collapse:collapse; margin:14px 0; font-size:.85rem; display:block; overflow-x:auto; }
@@ -94,6 +94,42 @@
 
   .empty { padding:48px 20px; text-align:center; color:var(--ink-faint); }
   .err { border:1px solid var(--red); background:var(--red-bg); color:var(--ink); border-radius:10px; padding:14px 16px; font-size:.9rem; }
+
+  /* ---- in-report navigation: sticky section jump bar + collapsible sections + back-to-top ---- */
+  header.console { position:static; }   /* on a report, the jump bar is the sticky nav */
+  .jumpbar { position:sticky; top:0; z-index:40; display:flex; align-items:center; gap:8px;
+    margin:14px -18px 16px; padding:9px 14px; border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+    background:rgba(243,247,244,.9); -webkit-backdrop-filter:blur(12px) saturate(1.4); backdrop-filter:blur(12px) saturate(1.4); }
+  .jump-back { flex:none; display:inline-flex; align-items:center; gap:5px; text-decoration:none; font-size:.8rem;
+    font-weight:600; color:var(--ink-soft); padding:6px 11px; border-radius:999px; border:1px solid var(--line);
+    background:var(--panel); white-space:nowrap; }
+  .jump-back:hover { color:var(--green); border-color:var(--green); }
+  .jump-scroll { flex:1; min-width:0; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .jump-scroll::-webkit-scrollbar { display:none; }
+  .jump-scroll a { flex:none; text-decoration:none; font-size:.8rem; font-weight:550; color:var(--ink-soft);
+    padding:6px 12px; border-radius:999px; background:var(--panel-2); white-space:nowrap; transition:color .15s, background-color .15s; }
+  .jump-scroll a:hover { color:var(--ink); }
+  .jump-scroll a.active { color:#fff; background:var(--green-solid); }
+  .jump-all { flex:none; font-family:var(--sans); font-size:.78rem; font-weight:600; color:var(--ink-soft);
+    background:none; border:none; cursor:pointer; padding:5px 4px; white-space:nowrap; }
+  .jump-all:hover { color:var(--green); }
+  [id^="s-"] { scroll-margin-top:66px; }   /* jumped-to sections land below the sticky bar */
+
+  details.rsec { border-top:1px solid var(--line-soft); }
+  details.rsec > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:14px 2px; }
+  details.rsec > summary::-webkit-details-marker { display:none; }
+  details.rsec > summary .rsec-h { font-family:var(--display); font-size:1.12rem; font-weight:700; letter-spacing:-.01em; color:var(--ink); }
+  details.rsec > summary .rchev { margin-left:auto; flex:none; color:var(--ink-faint); font-size:.8rem; transition:transform .18s; }
+  details.rsec[open] > summary .rchev { transform:rotate(90deg); }
+  details.rsec > summary:hover .rsec-h { color:var(--green); }
+  .rsec-body { padding:0 2px 8px; }
+  .rsec-body > *:first-child { margin-top:2px; }
+
+  .to-top { position:fixed; right:16px; bottom:16px; z-index:50; width:44px; height:44px; border-radius:50%;
+    display:none; place-items:center; background:var(--green-solid); color:#fff; border:none; cursor:pointer;
+    box-shadow:0 6px 18px -4px rgba(19,185,112,.6); font-size:1.15rem; line-height:1; }
+  .to-top.show { display:grid; }
+  @media (prefers-reduced-motion:reduce){ .rchev { transition:none; } }
 
 /* ============================================================
    Redesign layer — "instrument panel" console (shared identity)
@@ -294,7 +330,7 @@ function objectivesTable(m){
     }
   }
   if(!rows.length) return '';
-  return `<div class="obj-sec">
+  return `<div class="obj-sec" id="s-objectives">
     <h2>Objectives — what it did &amp; what it missed</h2>
     <div class="obj-wrap"><table class="obj-table">
       <thead><tr><th>Objective</th><th>Status</th><th>What it did</th><th>What it missed</th></tr></thead>
@@ -321,10 +357,88 @@ function timelineRail(m){
     </div>`;
   }).join('');
   const fade = items.length>4 ? '<div class="tl-fade"></div>' : '';
-  return `<div class="obj-sec">
+  return `<div class="obj-sec" id="s-timeline">
     <h2>Timeline</h2>
     <div class="tl-outer"><div class="tl-wrap"><div class="tl-rail">${nodes}</div></div>${fade}</div>
   </div>`;
+}
+
+// ---- turn the long flat markdown into collapsible, jump-navigable sections ----
+function sectionize(md){
+  const kids = [...md.childNodes];
+  const parts = []; const pre = []; let cur = null;
+  for(const n of kids){
+    if(n.nodeType===1 && n.tagName==='H2'){ cur = {title:n.textContent.trim(), nodes:[]}; parts.push(cur); }
+    else if(cur){ cur.nodes.push(n); }
+    else { pre.push(n); }
+  }
+  if(parts.length < 2) return null;           // too short to bother
+  const mobile = window.matchMedia('(max-width:680px)').matches;
+  const frag = document.createDocumentFragment();
+  pre.forEach(n => frag.appendChild(n));       // preamble (title / intro) stays open
+  parts.forEach((p,i) => {
+    const d = document.createElement('details'); d.className = 'rsec'; d.id = 's-md-'+i;
+    d.open = mobile ? i===0 : true;            // phone: outline you expand; desktop: full read
+    const sum = document.createElement('summary');
+    sum.innerHTML = `<span class="rsec-h">${esc(p.title)}</span><span class="rchev">▸</span>`;
+    d.appendChild(sum);
+    const body = document.createElement('div'); body.className = 'rsec-body';
+    p.nodes.forEach(n => body.appendChild(n));
+    d.appendChild(body); frag.appendChild(d);
+  });
+  md.innerHTML = '';          // drop the now-orphaned <h2> markers (their text lives in the summaries)
+  md.appendChild(frag);
+  return parts.map((p,i) => ['s-md-'+i, p.title]);
+}
+
+function enhanceReport(){
+  const root = document.getElementById('root');
+  const md = root.querySelector('.md');
+  const mdSecs = md ? sectionize(md) : null;
+
+  const items = [];
+  if(root.querySelector('#s-timeline'))   items.push(['s-timeline','Timeline']);
+  if(root.querySelector('#s-objectives')) items.push(['s-objectives','Objectives']);
+  (mdSecs||[]).forEach(([id,title]) => items.push([id, title]));
+
+  if(items.length >= 2){
+    const bar = document.createElement('div'); bar.className = 'jumpbar';
+    bar.innerHTML = `<a class="jump-back" href="/cleanup">← Reports</a>
+      <div class="jump-scroll">${items.map(([id,t])=>`<a href="#${id}">${esc(t)}</a>`).join('')}</div>
+      <button class="jump-all" type="button">Expand all</button>`;
+    const head = root.querySelector('.doc-head');
+    root.insertBefore(bar, head ? head.nextSibling : root.firstChild);
+
+    bar.querySelector('.jump-scroll').addEventListener('click', e => {
+      const a = e.target.closest('a'); if(!a) return;
+      e.preventDefault();
+      const el = document.getElementById(a.getAttribute('href').slice(1));
+      if(el){ if(el.tagName==='DETAILS') el.open = true; el.scrollIntoView({behavior:'smooth', block:'start'}); }
+    });
+    const allBtn = bar.querySelector('.jump-all');
+    const anyMd = () => [...root.querySelectorAll('details.rsec')];
+    if(!anyMd().length) allBtn.style.display='none';
+    allBtn.addEventListener('click', () => {
+      const secs = anyMd(); const open = secs.some(s=>!s.open);
+      secs.forEach(s => s.open = open); allBtn.textContent = open ? 'Collapse all' : 'Expand all';
+    });
+    // highlight the section you're in, and keep its pill in view
+    const links = [...bar.querySelectorAll('.jump-scroll a')];
+    const byId = Object.fromEntries(links.map(a => [a.getAttribute('href').slice(1), a]));
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if(e.isIntersecting){
+        links.forEach(l => l.classList.remove('active'));
+        const a = byId[e.target.id]; if(a){ a.classList.add('active'); a.scrollIntoView({block:'nearest', inline:'center'}); }
+      }});
+    }, {rootMargin:'-64px 0px -72% 0px', threshold:0});
+    items.forEach(([id]) => { const el = document.getElementById(id); if(el) io.observe(el); });
+  }
+
+  const top = document.createElement('button');
+  top.className = 'to-top'; top.type = 'button'; top.setAttribute('aria-label','Back to top'); top.textContent = '↑';
+  top.addEventListener('click', () => window.scrollTo({top:0, behavior:'smooth'}));
+  document.body.appendChild(top);
+  addEventListener('scroll', () => top.classList.toggle('show', scrollY > 700), {passive:true});
 }
 
 function show(html){ document.getElementById('root').innerHTML = html; }
@@ -351,6 +465,7 @@ else {
         </div>
       </div>`;
     show(head + timelineRail(m) + objectivesTable(m) + `<div class="md">${mdToHtml(s.markdown)}</div>`);
+    enhanceReport();
   }).catch(e=>fail("Couldn't load report: "+e.message));
 }
 </script>
