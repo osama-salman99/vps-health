@@ -509,23 +509,32 @@ function enhanceReport(){
     let n = 0;
     for(const el of kids){
       if(el.tagName !== 'OL') continue;
-      const li = el.querySelector(':scope > li'); if(!li) continue;
-      n++;
-      const head = document.createElement('div'); head.className = 'ach-head';
-      const num = document.createElement('span'); num.className = 'ach-n'; num.textContent = n + '.';
-      const t = document.createElement('span'); t.className = 'ach-t';
-      while(li.firstChild) t.appendChild(li.firstChild);
-      head.append(num, t);
-      el.replaceWith(head);
-      const detail = document.createElement('div'); detail.className = 'ach-detail';
-      let sib = head.nextSibling;
-      while(sib){
-        const next = sib.nextSibling;
-        if(sib.nodeType === 1 && sib.tagName === 'OL') break;
-        detail.appendChild(sib);                           // moves the node out of the body
-        sib = next;
-      }
-      if(detail.childNodes.length){ head.classList.add('has-detail'); head.after(detail); }
+      const lis = [...el.querySelectorAll(':scope > li')]; if(!lis.length) continue;
+      // sibling blocks after the <ol> belong to its LAST item (its detail)
+      const tail = []; let sib = el.nextSibling;
+      while(sib){ const next = sib.nextSibling; if(sib.nodeType === 1 && sib.tagName === 'OL') break; tail.push(sib); sib = next; }
+      const frag = document.createDocumentFragment();
+      lis.forEach((li, idx) => {
+        n++;
+        // split at the bold lead: headline = up to & incl. the first <strong>; the rest is detail
+        const t = document.createElement('span'); t.className = 'ach-t';
+        const inlineRest = []; let strongDone = false;
+        for(const node of [...li.childNodes]){
+          if(!strongDone){ t.appendChild(node); if(node.nodeType === 1 && node.tagName === 'STRONG') strongDone = true; }
+          else inlineRest.push(node);
+        }
+        const head = document.createElement('div'); head.className = 'ach-head';
+        const num = document.createElement('span'); num.className = 'ach-n'; num.textContent = n + '.';
+        head.append(num, t);
+        const detail = document.createElement('div'); detail.className = 'ach-detail';
+        if(inlineRest.some(x => (x.textContent || '').trim())){
+          const pd = document.createElement('p'); inlineRest.forEach(x => pd.appendChild(x)); detail.appendChild(pd);
+        }
+        if(idx === lis.length - 1) tail.forEach(x => detail.appendChild(x));   // last item owns the trailing blocks
+        frag.appendChild(head);
+        if(detail.childNodes.length){ head.classList.add('has-detail'); frag.appendChild(detail); }
+      });
+      el.replaceWith(frag);
     }
   });
   // remaining plain list items (decisions / carry-forward / …): one-line summary, tap to expand
