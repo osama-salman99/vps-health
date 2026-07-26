@@ -282,7 +282,16 @@ button.link:hover { color:var(--signal); background:none; }
 .toast { box-shadow:0 8px 28px rgba(20,40,30,.14); }
 .ok-chip { color:var(--green); background:var(--green-bg); }
 
-@media (max-width:560px){ header.console .nav { width:100%; margin-left:0; } }
+@media (max-width:560px){
+  header.console .nav { width:100%; margin-left:0; }
+  /* Float Sign out to the top-right corner (on the wordmark's line) so the phone's
+     full-width nav row is just the four tabs, in the same spot as every other page
+     — instead of Sign out leading the row and shoving them around. */
+  /* header.console … beats the later .navlink.signout desktop rule (which sets the
+     divider) on specificity, so the divider and padding reset actually take. */
+  header.console .navlink.signout { position:absolute; top:12px; right:18px;
+    margin:0; padding:6px 4px; border-right:none; }
+}
 </style>
 
 <style>
