@@ -318,8 +318,13 @@ header.console::after{ display:none; }
 .navlink{ color:var(--ink-soft); font-weight:600; font-size:.85rem; padding:7px 14px; border-radius:999px; border:none; box-shadow:none; transition:color .15s,background-color .15s; }
 .navlink:hover{ color:var(--ink); background:var(--panel-2); }
 .navlink.current{ color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(19,185,112,.55); }
-.navlink.signout{ color:var(--ink-faint); background:none; box-shadow:none; }
-.navlink.signout:hover{ color:var(--red); background:var(--red-bg); }
+/* Sign out sits to the LEFT of the tab group so the four tabs stay pinned to the
+   same right-aligned spot as every other page (a right-anchored flex row is sized
+   from its right edge, so a left item doesn't move them). A divider keeps it read
+   as a separate action rather than a fifth tab. */
+.navlink.signout{ color:var(--ink-faint); background:none; box-shadow:none;
+  margin-right:10px; padding-right:16px; border-right:1px solid var(--line); border-radius:0; }
+.navlink.signout:hover{ color:var(--red); background:none; }
 .navlink:focus-visible{ outline:2px solid var(--green-solid); outline-offset:2px; }
 .pagehead h1{ font-family:var(--display); font-weight:770; letter-spacing:-.02em; }
 .tagline{ color:var(--ink-faint); }
@@ -357,11 +362,11 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
   <header class="console">
     <a class="wordmark" href="/"><span class="mk"></span>osmosis&nbsp;<span class="dim">health</span></a>
     <div class="nav">
+      <a class="navlink signout" href="/logout">Sign out</a>
       <a class="navlink" href="/">Overview</a>
       <a class="navlink" href="/claude">Claude</a>
       <a class="navlink" href="/cleanup">QA</a>
       <a class="navlink current" href="/config">Deploy</a>
-      <a class="navlink signout" href="/logout">Sign out</a>
     </div>
   </header>
   <div class="pagehead">

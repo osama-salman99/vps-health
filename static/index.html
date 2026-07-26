@@ -428,8 +428,15 @@ header.console .nav { display:flex; align-items:center; gap:5px; flex-wrap:wrap;
 .navlink:focus-visible { outline:2px solid var(--green-solid); outline-offset:2px; }
 
 /* live pill */
+/* Reserve the pill's widest footprint (it swings from "live" to "reconnecting…")
+   so the nav's width never changes with the connection state. Left inside the nav,
+   that width swing would — mid-wrap — shove the tabs onto a second row. The pill
+   itself still hugs its text, right-aligned toward the tabs; the slack sits to its
+   left as invisible gap. */
+.conn-slot { display:flex; justify-content:flex-end; align-items:center; width:150px; flex:none; }
 .pill { border:1px solid var(--line); background:var(--panel); color:var(--ink-soft);
-  border-radius:999px; padding:6px 13px 6px 10px; font-size:.76rem; font-weight:600; box-shadow:var(--shadow); }
+  border-radius:999px; padding:6px 13px 6px 10px; font-size:.76rem; font-weight:600; box-shadow:var(--shadow);
+  white-space:nowrap; }
 .pill .lamp { width:8px; height:8px; }
 .pill.live { color:var(--green); }
 .pill.live .lamp { background:var(--green-solid); box-shadow:0 0 0 3px rgba(19,185,112,.2);
@@ -536,6 +543,8 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
 @media (max-width:560px) {
   header.console .host { display:none; }
   header.console .nav { width:100%; margin-left:0; }
+  /* Full-width nav on phones wraps freely, so the pill can hug its text here. */
+  .conn-slot { width:auto; }
   .verdict { padding:18px; } .verdict .glyph { width:44px; height:44px; font-size:20px; }
 
   /* Services: two square blocks per row. Each shows only the bare values —
@@ -608,7 +617,7 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
     <a class="wordmark" href="/"><span class="mk"></span>osmosis&nbsp;<span class="dim">health</span></a>
     <span class="host" id="hostname"></span>
     <div class="nav">
-      <span class="pill" id="conn"><span class="lamp na"></span><span id="conn-text">connecting…</span></span>
+      <span class="conn-slot"><span class="pill" id="conn"><span class="lamp na"></span><span id="conn-text">connecting…</span></span></span>
       <a class="navlink current" href="/">Overview</a>
       <a class="navlink" href="/claude">Claude</a>
       <a class="navlink" href="/cleanup">QA</a>
