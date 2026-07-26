@@ -50,14 +50,31 @@
   .doc-head .sub.clamp { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .doc-head .sub.expanded { -webkit-line-clamp:unset; }
   .sub-more { display:inline-block; margin-top:5px; font-size:.78rem; font-weight:600; color:var(--green); cursor:pointer; user-select:none; }
-  .lchipwrap { margin-top:11px; display:flex; flex-direction:column; gap:6px; }
-  .lchips { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; }
-  .lclab { flex:none; font-size:.6rem; letter-spacing:.07em; text-transform:uppercase; font-family:var(--mono); font-weight:700; width:58px; }
-  .lchips.ship .lclab { color:var(--green); } .lchips.rev .lclab { color:var(--blue); } .lchips.cf .lclab { color:var(--amber); }
-  .lchip { font-size:.76rem; padding:2px 9px; border-radius:999px; }
-  .lchips.ship .lchip { background:var(--green-bg); color:var(--green); }
-  .lchips.rev .lchip { background:var(--blue-bg); color:var(--blue); }
-  .lchips.cf .lchip { background:var(--amber-bg); color:var(--amber); }
+  /* ---- visual mission-coverage bar (20 lenses, segmented + coloured by status) ---- */
+  .cov-viz { margin:13px 0 3px; }
+  .cov-top { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:7px; }
+  .cov-label { font-size:.62rem; letter-spacing:.07em; text-transform:uppercase; font-family:var(--mono); font-weight:700; color:var(--ink-faint); }
+  .cov-frac { font-size:.82rem; color:var(--ink-soft); } .cov-frac b { font-family:var(--mono); font-weight:700; font-size:1.02rem; color:var(--ink); }
+  .cov-den { color:var(--ink-faint); }
+  .cov-bar { display:flex; gap:2px; height:15px; }
+  .cov-bar .seg { min-width:4px; border-radius:2px; }
+  .cov-bar .seg:first-child { border-radius:5px 2px 2px 5px; }
+  .cov-bar .seg:last-child { border-radius:2px 5px 5px 2px; }
+  .seg.ship,.d.ship { background:var(--green); } .seg.rev,.d.rev { background:var(--blue); }
+  .seg.cf,.d.cf { background:var(--amber); } .seg.nc,.d.nc { background:var(--ink-faint); }
+  .cov-legend { display:flex; flex-wrap:wrap; gap:7px 14px; margin-top:9px; }
+  .cov-legend .lg { display:inline-flex; align-items:center; gap:6px; font-size:.78rem; color:var(--ink-soft); }
+  .cov-legend .d { width:9px; height:9px; border-radius:3px; flex:none; }
+  .cov-legend b { font-family:var(--mono); font-weight:700; color:var(--ink); }
+
+  /* ---- objectives detail: collapsible (open on desktop, tap-to-open on phone) ---- */
+  details.objd > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:2px 0 10px; }
+  details.objd > summary::-webkit-details-marker { display:none; }
+  .objd-h { font-family:var(--display); font-size:1.15rem; font-weight:700; letter-spacing:-.01em; color:var(--ink); }
+  .objd-hint { font-size:.74rem; color:var(--ink-faint); font-family:var(--mono); }
+  details.objd > summary .rchev { margin-left:auto; flex:none; color:var(--ink-faint); font-size:.8rem; transition:transform .18s; }
+  details.objd[open] > summary .rchev { transform:rotate(90deg); }
+  details.objd > summary:hover .objd-h { color:var(--green); }
 
   /* ---- per-objective table ---- */
   .obj-sec { margin-top:22px; }
@@ -348,13 +365,14 @@ function objectivesTable(m){
     }
   }
   if(!rows.length) return '';
-  return `<div class="obj-sec" id="s-objectives">
-    <h2>Objectives — what it did &amp; what it missed</h2>
+  const open = window.matchMedia('(min-width:681px)').matches ? ' open' : '';
+  return `<details class="obj-sec objd" id="s-objectives"${open}>
+    <summary><span class="objd-h">Objectives — what it did &amp; what it missed</span><span class="objd-hint">${rows.length} lenses</span><span class="rchev">▸</span></summary>
     <div class="obj-wrap"><table class="obj-table">
       <thead><tr><th>Objective</th><th>Status</th><th>What it did</th><th>What it missed</th></tr></thead>
       <tbody>${rows.join('')}</tbody>
     </table></div>
-  </div>`;
+  </details>`;
 }
 
 // ---- horizontal shift timeline: chronological rail of the shift's moments ----
@@ -492,18 +510,21 @@ else {
     const kpis = m.grade ? `<div class="dkpis">
         ${kpi(m.deploys!=null?esc(m.deploys):'—','deploys','var(--green)')}
         ${nCommits?kpi(nCommits,'commits'):''}
-        ${kpi(`${covered}<span class="dsl">/20</span>`,'lenses')}
         ${m.decisions_pending?kpi(esc(m.decisions_pending),'for you','var(--amber)'):''}
       </div>` : '';
-    const chipRow = (lab,arr,cls) => (arr&&arr.length) ? `<div class="lchips ${cls}"><span class="lclab">${lab}</span>${arr.map(x=>`<span class="lchip">${esc(x)}</span>`).join('')}</div>` : '';
-    const chips = L.shipped ? `<div class="lchipwrap">${chipRow('Shipped',L.shipped,'ship')}${chipRow('Reviewed',L.reviewed,'rev')}${chipRow('Carry',L.carry_forward,'cf')}</div>` : '';
+    const SEG = [['shipped','ship','Shipped'],['reviewed','rev','Reviewed'],['carry_forward','cf','Carry'],['not_covered','nc','Not covered']];
+    const covViz = L.shipped ? `<div class="cov-viz">
+        <div class="cov-top"><span class="cov-label">Mission coverage</span><span class="cov-frac"><b>${covered}</b><span class="cov-den">/20 covered</span></span></div>
+        <div class="cov-bar">${SEG.filter(([k])=>(L[k]||[]).length).map(([k,c])=>`<span class="seg ${c}" style="flex:${(L[k]||[]).length}" title="${(L[k]||[]).length}"></span>`).join('')}</div>
+        <div class="cov-legend">${SEG.map(([k,c,lab])=>`<span class="lg"><i class="d ${c}"></i>${lab} <b>${(L[k]||[]).length}</b></span>`).join('')}</div>
+      </div>` : '';
     const head = `<div class="doc-head">
         <div class="gbox" style="color:${g.c};background:${g.b};border-color:${g.c}">${esc(m.grade||'—')}</div>
         <div class="meta">
           <h1>${esc(shiftLabel)} <small>${esc(m.date||s.date||'')}${m.window?' · '+esc(m.window):''}</small></h1>
           ${kpis}
+          ${covViz}
           ${m.headline?`<div class="sub clamp">${esc(m.headline)}</div>`:''}
-          ${chips}
           <div class="src"><a href="${srcUrl}" target="_blank" rel="noopener">${esc(s.report||'')} ↗</a></div>
         </div>
       </div>`;
