@@ -58,6 +58,23 @@
     padding:2px 8px; border-radius:999px; border:1px solid; white-space:nowrap; }
   .dash { color:var(--ink-faint); }
 
+  /* ---- horizontal shift timeline (scrolls sideways, never the page) ---- */
+  .tl-outer { position:relative; border:1px solid var(--line); border-radius:var(--r); background:var(--panel); box-shadow:var(--shadow); }
+  .tl-wrap { overflow-x:auto; overflow-y:hidden; padding:16px 6px 14px; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
+  .tl-rail { position:relative; display:flex; --tlw:186px; min-width:min-content; }
+  .tl-rail::before { content:""; position:absolute; top:25px; left:calc(var(--tlw)/2); right:calc(var(--tlw)/2);
+    height:2px; background:var(--line); border-radius:2px; }
+  .tl-node { flex:0 0 var(--tlw); max-width:var(--tlw); display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .tl-time { height:20px; line-height:20px; font-family:var(--mono); font-size:.7rem; color:var(--ink-faint); white-space:nowrap; }
+  .tl-dot { width:12px; height:12px; border-radius:50%; background:var(--signal); border:2.5px solid var(--panel);
+    box-shadow:0 0 0 1px var(--line); position:relative; z-index:1; }
+  .tl-card { margin-top:11px; font-size:.8rem; line-height:1.36; color:var(--ink-soft); padding:0 9px; }
+  .tl-card strong { color:var(--ink); font-weight:640; }
+  .tl-ref { display:inline-block; margin-top:5px; font-family:var(--mono); font-size:.66rem; color:var(--ink-faint);
+    background:var(--panel-2); border:1px solid var(--line-soft); border-radius:5px; padding:1px 6px; }
+  .tl-fade { position:absolute; top:1px; right:1px; bottom:1px; width:40px; pointer-events:none;
+    background:linear-gradient(90deg, transparent, var(--panel)); border-radius:0 var(--r) var(--r) 0; }
+
   /* ---- rendered markdown (matches the /cleanup card renderer) ---- */
   .md { padding:6px 2px 0; font-size:.95rem; color:var(--ink); }
   .md h1,.md h2,.md h3,.md h4 { font-weight:660; letter-spacing:-.01em; margin:26px 0 10px; line-height:1.25; }
@@ -286,6 +303,30 @@ function objectivesTable(m){
   </div>`;
 }
 
+// ---- horizontal shift timeline: chronological rail of the shift's moments ----
+const TL_KIND = {
+  ship:'var(--green)', fix:'var(--green)', review:'var(--blue)',
+  decision:'var(--amber)', note:'var(--ink-faint)', start:'var(--signal)', end:'var(--signal)',
+};
+function timelineRail(m){
+  const items = Array.isArray(m.timeline) ? m.timeline : [];
+  if(!items.length) return '';
+  const nodes = items.map(ev=>{
+    const color = TL_KIND[ev.kind] || 'var(--signal)';
+    const ref = ev.ref ? `<br><span class="tl-ref">${esc(ev.ref)}</span>` : '';
+    return `<div class="tl-node">
+      <div class="tl-time">${esc(ev.t||'')}</div>
+      <div class="tl-dot" style="background:${color}"></div>
+      <div class="tl-card">${inline(ev.event||ev.label||'')}${ref}</div>
+    </div>`;
+  }).join('');
+  const fade = items.length>4 ? '<div class="tl-fade"></div>' : '';
+  return `<div class="obj-sec">
+    <h2>Timeline</h2>
+    <div class="tl-outer"><div class="tl-wrap"><div class="tl-rail">${nodes}</div></div>${fade}</div>
+  </div>`;
+}
+
 function show(html){ document.getElementById('root').innerHTML = html; }
 function fail(msg){ show(`<div class="err">${esc(msg)}</div>`); }
 
@@ -309,7 +350,7 @@ else {
           <div class="src"><a href="${srcUrl}" target="_blank" rel="noopener">${esc(s.report||'')} ↗</a></div>
         </div>
       </div>`;
-    show(head + objectivesTable(m) + `<div class="md">${mdToHtml(s.markdown)}</div>`);
+    show(head + timelineRail(m) + objectivesTable(m) + `<div class="md">${mdToHtml(s.markdown)}</div>`);
   }).catch(e=>fail("Couldn't load report: "+e.message));
 }
 </script>
