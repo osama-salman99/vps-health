@@ -335,6 +335,7 @@ h2::before{ display:none !important; }
 .badge.up{ color:var(--green); background:var(--green-bg); } .badge.down{ color:var(--red); background:var(--red-bg); }
 .badge.paused,.badge.stale{ color:var(--amber); background:var(--amber-bg); } .badge.busy{ color:var(--blue); background:var(--blue-bg); }
 .badge.failed{ color:var(--red); background:var(--red-bg); }
+.badge.retrying{ color:var(--amber); background:var(--amber-bg); }
 .ver{ color:var(--ink-soft); } .fresh-txt{ color:var(--green); }
 button{ border-radius:10px; }
 button:hover:not(:disabled){ background:var(--panel-2); border-color:#cdd8d0; }
@@ -531,7 +532,13 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
       const staleBadge = stale ? ' <span class="badge stale">Update available</span>' : '';
       // Shown when the newest release used up all its retries and gave up: the poller
       // will not try it again on its own, so the Retry button below is the way back.
-      const failedBadge = st.failed ? ' <span class="badge failed" title="The latest release failed every retry. Press Retry to try again.">Deploy failed</span>' : '';
+      // A failed latest release is either still auto-retrying on a backoff (amber)
+      // or has spent its auto-retries and is waiting for a human (red).
+      const failedBadge = st.failed
+        ? (st.failed_permanent
+            ? ' <span class="badge failed" title="The latest release failed every automatic retry. Press Retry to try again.">Deploy failed</span>'
+            : ' <span class="badge retrying" title="The latest release failed and is auto-retrying with backoff. Press Retry to try now.">Retrying…</span>')
+        : '';
 
       card.innerHTML = `
         <div class="svc-main">
@@ -546,7 +553,7 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
             </div>
           </div>
           <div class="svc-act">
-            <button class="${st.failed ? 'retry' : ''}" data-act="redeploy" ${busy ? 'disabled' : ''}>${busy ? 'Deploying…' : st.failed ? 'Retry' : stale ? 'Update' : 'Redeploy'}</button>
+            <button class="${st.failed_permanent ? 'retry' : ''}" data-act="redeploy" ${busy ? 'disabled' : ''}>${busy ? 'Deploying…' : st.failed ? (st.failed_permanent ? 'Retry' : 'Retry now') : stale ? 'Update' : 'Redeploy'}</button>
             <button class="link" data-act="adv">Details</button>
             <label class="sw" title="Auto-deploy">
               <input type="checkbox" ${svc.enabled ? 'checked' : ''} data-act="toggle">

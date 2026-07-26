@@ -46,17 +46,19 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 		Repo       string `json:"repo"`
 		Tag        string `json:"tag"`
 		Enabled    bool   `json:"enabled"`
-		State      string `json:"state"`       // active / inactive / n/a
-		Healthy    bool   `json:"healthy"`     // HTTP check passed
-		HasHealth  bool   `json:"has_health"`  // is there a URL to check at all
-		DeployedAt string `json:"deployed_at"` // RFC3339, empty if never
-		Latest     string `json:"latest"`      // newest published release tag
-		UpToDate   bool   `json:"up_to_date"`  // running the newest release
-		LatestErr  string `json:"latest_err"`  // why we cannot tell, if we cannot
-		Deploying  bool   `json:"deploying"`   // being installed right now
-		DeployTag  string `json:"deploy_tag"`  // the version going in
-		Failed     bool   `json:"failed"`      // newest release exhausted its retries and gave up
-		FailedTag  string `json:"failed_tag"`  // the tag that failed
+		State      string `json:"state"`            // active / inactive / n/a
+		Healthy    bool   `json:"healthy"`          // HTTP check passed
+		HasHealth  bool   `json:"has_health"`       // is there a URL to check at all
+		DeployedAt string `json:"deployed_at"`      // RFC3339, empty if never
+		Latest     string `json:"latest"`           // newest published release tag
+		UpToDate   bool   `json:"up_to_date"`       // running the newest release
+		LatestErr  string `json:"latest_err"`       // why we cannot tell, if we cannot
+		Deploying  bool   `json:"deploying"`        // being installed right now
+		DeployTag  string `json:"deploy_tag"`       // the version going in
+		Failed     bool   `json:"failed"`           // newest release's initial deploy failed (may still be auto-retrying)
+		FailedTag  string `json:"failed_tag"`       // the tag that failed
+		FailedPerm bool   `json:"failed_permanent"` // auto-retries spent; only a manual Retry will move it
+		FailedTry  int    `json:"failed_attempts"`  // how many full deploy cycles have failed
 	}
 
 	services := Get().Services
@@ -74,8 +76,10 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 			// A recorded failure only matters while the newest release is the one that
 			// failed and it is not what is running: that is the state a human can act on
 			// with Retry. An older failed tag that a newer release has since superseded
-			// is stale noise.
-			ft := failedTag(s)
+			// is stale noise. `failed` covers a release that is still auto-retrying too;
+			// `failed_permanent` is the subset where the auto-retries are spent.
+			rec, hasFail := readFailure(s)
+			onLatest := hasFail && rec.Tag == rel.Tag && rec.Tag != tag
 			out[i] = row{
 				Name:       s.Name,
 				Repo:       s.Repo,
@@ -87,8 +91,10 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 				Latest:     rel.Tag,
 				UpToDate:   tag != "" && rel.Tag != "" && tag == rel.Tag,
 				LatestErr:  rel.Err,
-				FailedTag:  ft,
-				Failed:     ft != "" && ft == rel.Tag && ft != tag,
+				FailedTag:  rec.Tag,
+				Failed:     onLatest,
+				FailedPerm: onLatest && rec.permanent(),
+				FailedTry:  rec.Attempts,
 			}
 			if s.HealthURL != "" {
 				out[i].Healthy = httpOK(s.HealthURL)

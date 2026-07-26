@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -243,20 +244,80 @@ func failedTagPath(s Service) string {
 	return filepath.Join(stateDir(s), ".failed-tag")
 }
 
-func failedTag(s Service) string {
+// pollRetryBackoff is how long the poller waits before each successive retry of a
+// release that already used up its in-deploy retries. A transient cause — the VPS
+// briefly out of memory, a dependency down for a few minutes — often clears on a
+// timescale longer than the ~2 min of in-deploy retries but shorter than a human
+// noticing, so the release gets a few more widely-spaced tries. Only once these are
+// spent too is it left for the manual Retry button, so a genuinely broken build
+// still cannot loop forever.
+var pollRetryBackoff = []time.Duration{
+	15 * time.Minute,
+	1 * time.Hour,
+	3 * time.Hour,
+	6 * time.Hour,
+}
+
+// failure is the on-disk record of a release that did not come up: the tag, how
+// many full deploy cycles have failed for it (each cycle is 1 + len(retryDelays)
+// tries), and the earliest time the poller may try again.
+type failure struct {
+	Tag       string
+	Attempts  int
+	NextRetry time.Time // zero once the auto-retries are spent (permanent)
+}
+
+// permanent reports whether every auto-retry has been used, so the poller should
+// leave this release alone until a human forces it.
+func (f failure) permanent() bool { return f.Attempts > len(pollRetryBackoff) }
+
+func readFailure(s Service) (failure, bool) {
 	b, err := os.ReadFile(failedTagPath(s))
 	if err != nil {
+		return failure{}, false
+	}
+	fields := strings.Fields(strings.TrimSpace(string(b)))
+	if len(fields) == 0 {
+		return failure{}, false
+	}
+	rec := failure{Tag: fields[0]}
+	if len(fields) >= 2 {
+		rec.Attempts, _ = strconv.Atoi(fields[1])
+	}
+	if len(fields) >= 3 {
+		if sec, err := strconv.ParseInt(fields[2], 10, 64); err == nil && sec > 0 {
+			rec.NextRetry = time.Unix(sec, 0)
+		}
+	}
+	return rec, true
+}
+
+func writeFailure(s Service, rec failure) {
+	var next int64
+	if !rec.NextRetry.IsZero() {
+		next = rec.NextRetry.Unix()
+	}
+	_ = os.WriteFile(failedTagPath(s), []byte(fmt.Sprintf("%s %d %d", rec.Tag, rec.Attempts, next)), 0o644)
+}
+
+// failedTag is the tag currently recorded as failed, if any.
+func failedTag(s Service) string {
+	rec, ok := readFailure(s)
+	if !ok {
 		return ""
 	}
-	return strings.TrimSpace(string(b))
+	return rec.Tag
 }
 
+// recordFailure notes a first fresh failure of tag and schedules the first
+// auto-retry. markFailed drives the real escalation; this is the simple entry
+// point (and what the tests use).
 func recordFailure(s Service, tag string) {
-	_ = os.WriteFile(failedTagPath(s), []byte(tag), 0o644)
+	writeFailure(s, failure{Tag: tag, Attempts: 1, NextRetry: time.Now().Add(pollRetryBackoff[0])})
 }
 
-// clearFailure forgets the last bad tag. A successful deploy clears it, and so
-// does the redeploy button — clicking it is a human explicitly saying "try again".
+// clearFailure forgets the failed tag. A successful deploy clears it, and so does
+// the redeploy button — clicking it is a human explicitly saying "try again".
 func clearFailure(s Service) {
 	_ = os.Remove(failedTagPath(s))
 }
@@ -437,8 +498,11 @@ func rollbackAttempt(s Service, tag, backup, why string) {
 	log.Printf("deployer: %s %s %s — rolled back", s.Name, tag, why)
 }
 
-// markFailed is the deploy's final verdict once every retry is spent: remember
-// the tag so the poller stops retrying it, and page a human once.
+// markFailed records that a full deploy cycle (1 + len(retryDelays) tries) of tag
+// has failed, and decides what happens next: schedule another auto-retry on the
+// widening backoff, or — once those are spent — leave it for a human. It pages on
+// the first failure and again on the final give-up, but stays quiet for the
+// retries in between so a slow-to-recover service does not spam.
 //
 // It runs after the last attempt's rollback has restored the previous version, so
 // for a static site — whose markers live *inside* the tree being swapped — the
@@ -446,11 +510,31 @@ func rollbackAttempt(s Service, tag, backup, why string) {
 // away with the swapped-out tree, and the poller cheerfully retried the broken
 // release ten minutes later.
 func markFailed(s Service, tag string, err error) {
-	recordFailure(s, tag)
-	log.Printf("deployer: %s %s failed after %d attempts — giving up (redeploy to force)", s.Name, tag, len(retryDelays)+1)
-	notify("Deploy failed",
-		fmt.Sprintf("%s %s failed after %d attempts (%v). The previous version is running.", s.Name, tag, len(retryDelays)+1, err),
-		"rotating_light", "high")
+	attempts := 1
+	if prev, ok := readFailure(s); ok && prev.Tag == tag {
+		attempts = prev.Attempts + 1
+	}
+	cycleTries := len(retryDelays) + 1
+
+	if attempts > len(pollRetryBackoff) {
+		writeFailure(s, failure{Tag: tag, Attempts: attempts}) // zero NextRetry = permanent
+		log.Printf("deployer: %s %s failed %d cycles — giving up (redeploy to force)", s.Name, tag, attempts)
+		notify("Deploy failed",
+			fmt.Sprintf("%s %s failed %d times over hours (last: %v). Auto-retries are spent — press Retry on the Deploy tab. The previous version is running.", s.Name, tag, attempts, err),
+			"rotating_light", "max")
+		return
+	}
+
+	next := time.Now().Add(pollRetryBackoff[attempts-1])
+	writeFailure(s, failure{Tag: tag, Attempts: attempts, NextRetry: next})
+	if attempts == 1 {
+		log.Printf("deployer: %s %s failed after %d attempts — auto-retrying, next in %s", s.Name, tag, cycleTries, pollRetryBackoff[0])
+		notify("Deploy failed",
+			fmt.Sprintf("%s %s failed after %d attempts (%v). Auto-retrying with backoff; the previous version is running.", s.Name, tag, cycleTries, err),
+			"rotating_light", "high")
+		return
+	}
+	log.Printf("deployer: %s %s still failing (cycle %d) — next retry in %s", s.Name, tag, attempts, pollRetryBackoff[attempts-1])
 }
 
 // ---------- GitHub ----------
@@ -727,17 +811,26 @@ func pollOnce() {
 			continue
 		}
 
-		// A release that already failed does not get another go on a timer. Only a
-		// newer release, or a human pressing Redeploy, gets past this.
-		if rel.Tag == failedTag(s) {
-			if skipLogged[s.Name] != rel.Tag {
-				log.Printf("deployer: %s %s failed before — not retrying (redeploy to force)", s.Name, rel.Tag)
-				skipLogged[s.Name] = rel.Tag
+		// A release that already failed is retried on a widening backoff, not every
+		// tick, and eventually left for a human — so a transient failure recovers on
+		// its own while a broken build cannot loop forever. A newer release, or a
+		// human pressing Redeploy, resets this (the record is per-tag / cleared).
+		if rec, ok := readFailure(s); ok && rec.Tag == rel.Tag {
+			if rec.permanent() {
+				if skipLogged[s.Name] != rel.Tag {
+					log.Printf("deployer: %s %s failed %d cycles — not retrying (redeploy to force)", s.Name, rel.Tag, rec.Attempts)
+					skipLogged[s.Name] = rel.Tag
+				}
+				continue
 			}
-			continue
+			if time.Now().Before(rec.NextRetry) {
+				continue // still waiting out the backoff
+			}
+			log.Printf("deployer: %s retrying failed %s (cycle %d)", s.Name, rel.Tag, rec.Attempts+1)
+		} else {
+			log.Printf("deployer: %s has %s, deployed %q", s.Name, rel.Tag, deployedTag(s))
 		}
 
-		log.Printf("deployer: %s has %s, deployed %q", s.Name, rel.Tag, deployedTag(s))
 		if err := Deploy(s, rel.Tag); err != nil {
 			log.Printf("deployer: %s failed: %v", s.Name, err)
 		}

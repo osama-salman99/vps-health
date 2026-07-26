@@ -3,6 +3,7 @@ package deployer
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -58,7 +59,7 @@ func TestDeployRetriesUntilOneAttemptSucceeds(t *testing.T) {
 	}
 }
 
-func TestDeployGivesUpAfterEveryRetryAndPagesOnce(t *testing.T) {
+func TestDeployExhaustsInDeployRetriesThenSchedulesAutoRetry(t *testing.T) {
 	sent := stubNotify(t)
 	s := tempJarService(t)
 	calls := stubDeployOnce(t, func(int) error { return errors.New("out of memory") })
@@ -67,15 +68,60 @@ func TestDeployGivesUpAfterEveryRetryAndPagesOnce(t *testing.T) {
 	if err == nil {
 		t.Fatal("a deploy that never comes up must report failure")
 	}
-	// One initial try plus every retry in the schedule.
+	// One initial try plus every in-deploy retry in the schedule.
 	if want := len(retryDelays) + 1; *calls != want {
 		t.Fatalf("expected %d attempts, got %d", want, *calls)
 	}
-	if failedTag(s) != "v9-bad0000" {
-		t.Fatal("giving up must remember the bad tag so the poller stops retrying it")
+	// The tag is remembered, but as a first failure the poller will still auto-retry
+	// it on a backoff — not a permanent give-up yet.
+	rec, ok := readFailure(s)
+	if !ok || rec.Tag != "v9-bad0000" {
+		t.Fatalf("the bad tag must be remembered, got %+v", rec)
+	}
+	if rec.Attempts != 1 || rec.permanent() {
+		t.Fatalf("first failure should schedule an auto-retry, not give up: %+v", rec)
+	}
+	if rec.NextRetry.IsZero() || rec.NextRetry.Before(time.Now()) {
+		t.Fatalf("first failure must schedule a future retry, got %v", rec.NextRetry)
 	}
 	if len(*sent) != 1 {
-		t.Fatalf("a spent deploy must page exactly once, not once per attempt: %d pages", len(*sent))
+		t.Fatalf("a failed cycle must page exactly once, not once per attempt: %d pages", len(*sent))
+	}
+}
+
+// A release that keeps failing is retried a bounded number of times and only then
+// left permanently for a human — and it pages once at the start and once at the
+// end, never for the quiet retries in between.
+func TestMarkFailedEscalatesToPermanent(t *testing.T) {
+	sent := stubNotify(t)
+	s := tempJarService(t)
+
+	total := len(pollRetryBackoff) + 1 // initial + every auto-retry
+	for i := 1; i <= total; i++ {
+		markFailed(s, "v3-bad", errors.New("oom"))
+		rec, _ := readFailure(s)
+		if rec.Attempts != i {
+			t.Fatalf("cycle %d: attempts=%d", i, rec.Attempts)
+		}
+		last := i == total
+		if rec.permanent() != last {
+			t.Fatalf("cycle %d: permanent=%v (want %v)", i, rec.permanent(), last)
+		}
+		if last && !rec.NextRetry.IsZero() {
+			t.Fatalf("a permanent failure must not schedule another retry: %v", rec.NextRetry)
+		}
+	}
+	// First failure and the final give-up page; the middle retries stay quiet.
+	if len(*sent) != 2 {
+		t.Fatalf("expected exactly 2 pages (first + give-up), got %d: %v", len(*sent), *sent)
+	}
+	if !strings.Contains((*sent)[len(*sent)-1], "max") {
+		t.Fatalf("the final give-up must page at max priority: %q", (*sent)[len(*sent)-1])
+	}
+	// A newer release resets the count: a fresh tag is a first failure again.
+	markFailed(s, "v4-new", errors.New("oom"))
+	if rec, _ := readFailure(s); rec.Attempts != 1 || rec.permanent() {
+		t.Fatalf("a newer tag must start over, got %+v", rec)
 	}
 }
 
