@@ -99,6 +99,18 @@ func main() {
 	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
 	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
 	mux.HandleFunc("/icons/", serveIcon)
+	// Client-side navigation script, shared by every page. No auth (it holds no
+	// data) and no-cache so a deploy's version is picked up on the next load.
+	mux.HandleFunc("/spa.js", func(w http.ResponseWriter, r *http.Request) {
+		data, err := staticFS.ReadFile("static/spa.js")
+		if err != nil {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Write(data)
+	})
 	mux.HandleFunc("/events", deployer.RequireAuth(serveSSE))
 
 	// GitHub calls this; it authenticates with an HMAC signature, not a session.
