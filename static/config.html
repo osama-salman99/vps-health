@@ -86,11 +86,17 @@
 
   .svc-id { min-width: 0; }
   .svc-name { font-weight: 650; font-size: 1rem; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  /* Fixed-width name so the status badge lands at the same x on every row. */
+  .svc-nm { flex: 0 0 auto; min-width: 200px; }
   .svc-name a { color: inherit; text-decoration: none; }
   .svc-name a:hover { color: var(--blue); }
-  .svc-sub { font-size: 0.83rem; color: var(--ink-faint); margin-top: 3px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  /* Version / freshness / uptime as fixed columns, so where "up to date" and the
+     age sit no longer depends on the version's length. */
+  .svc-sub { font-size: 0.83rem; color: var(--ink-faint); margin-top: 3px; display: flex; gap: 14px; align-items: baseline; }
+  .ver-wrap { flex: none; min-width: 104px; }
+  .fresh-wrap { flex: none; min-width: 88px; }
+  .ago-wrap { flex: none; white-space: nowrap; }
   .ver { font-family: var(--mono); color: var(--ink-soft); }
-  .dot-sep { color: var(--line); }
 
   .badge {
     font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
@@ -112,8 +118,9 @@
 
   .svc-act { display: flex; align-items: center; gap: 8px; }
 
-  /* toggle */
-  .sw { position: relative; width: 38px; height: 21px; flex: none; }
+  /* toggle — pinned to the right (takes effect when the actions row is full-width,
+     i.e. on mobile; on desktop the actions column is already right-aligned). */
+  .sw { position: relative; width: 38px; height: 21px; flex: none; margin-left: auto; }
   .sw input { opacity: 0; width: 0; height: 0; }
   .sw span {
     position: absolute; inset: 0; background: #30363d; border-radius: 999px;
@@ -197,7 +204,14 @@
   @media (max-width: 620px) {
     .grid2 { grid-template-columns: 1fr; }
     .svc-main { grid-template-columns: 10px 1fr; }
-    .svc-act { grid-column: 2; justify-content: flex-start; margin-top: 4px; }
+    /* Actions on their own full-width row so the toggle can pin to the far right. */
+    .svc-act { grid-column: 2; margin-top: 8px; }
+    /* Let the name take the row and push the badge to the right edge, consistently. */
+    .svc-nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* Tighter columns so version · up to date · age still fit one line on a phone. */
+    .svc-sub { gap: 9px; }
+    .ver-wrap { min-width: 96px; }
+    .fresh-wrap { min-width: 74px; }
   }
 
 /* ============================================================
@@ -540,9 +554,9 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
           : `<span class="ver">${esc(st.tag)}</span>`;
 
       const freshness = st.up_to_date
-        ? '<span class="dot-sep">·</span><span class="fresh-txt">up to date</span>'
+        ? '<span class="fresh-txt">up to date</span>'
         : st.latest_err
-          ? `<span class="dot-sep">·</span><span class="unk-txt" title="${esc(st.latest_err)}">latest unknown</span>`
+          ? `<span class="unk-txt" title="${esc(st.latest_err)}">latest unknown</span>`
           : '';
 
       const staleBadge = stale ? ' <span class="badge stale">Update available</span>' : '';
@@ -560,12 +574,11 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
         <div class="svc-main">
           <span class="lamp ${lamp}"></span>
           <div class="svc-id">
-            <div class="svc-name">${nameHTML} ${badge}${staleBadge}${failedBadge}</div>
+            <div class="svc-name"><span class="svc-nm">${nameHTML}</span> ${badge}${staleBadge}${failedBadge}</div>
             <div class="svc-sub">
-              ${verHTML}
-              ${freshness}
-              <span class="dot-sep">·</span>
-              <span>${ago(st.deployed_at)}</span>
+              <span class="ver-wrap">${verHTML}</span>
+              <span class="fresh-wrap">${freshness}</span>
+              <span class="ago-wrap">${ago(st.deployed_at)}</span>
             </div>
           </div>
           <div class="svc-act">
