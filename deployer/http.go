@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 )
 
 // HandleConfig serves GET (read) and PUT (replace) of the deployer config.
@@ -233,4 +234,87 @@ func validSignature(body []byte, header, secret string) bool {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(body)
 	return hmac.Equal(mac.Sum(nil), want)
+}
+
+// ---------- public fleet status ----------
+//
+// A deliberately minimal, unauthenticated, CORS-enabled snapshot for the
+// example.test launcher: per public-facing service, a stable id, its URL, and
+// whether it is up right now. No repo/tag/deploy internals leave the building,
+// and services without a PublicURL (internal-only units) are omitted entirely.
+
+const fleetOrigin = "https://example.test"
+
+var (
+	fleetMu   sync.Mutex
+	fleetBody []byte
+	fleetAt   time.Time
+)
+
+// HandleFleet answers the launcher's health poll. It is intentionally NOT wrapped
+// in RequireAuth in main.go — this is the one public data route.
+func HandleFleet(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", fleetOrigin)
+	w.Header().Set("Vary", "Origin")
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=15")
+
+	// Probing every service on every hit would let a refresh loop spawn a burst of
+	// health checks; a short memo keeps it to one sweep per ~10s no matter the traffic.
+	fleetMu.Lock()
+	body, age := fleetBody, time.Since(fleetAt)
+	fleetMu.Unlock()
+	if body == nil || age > 10*time.Second {
+		body = buildFleet()
+		fleetMu.Lock()
+		fleetBody, fleetAt = body, time.Now()
+		fleetMu.Unlock()
+	}
+	w.Write(body)
+}
+
+func buildFleet() []byte {
+	type svc struct {
+		ID  string `json:"id"`
+		URL string `json:"url"`
+		Up  bool   `json:"up"`
+	}
+
+	var pub []Service
+	for _, s := range Get().Services {
+		if s.PublicURL != "" {
+			pub = append(pub, s)
+		}
+	}
+
+	list := make([]svc, len(pub))
+	var wg sync.WaitGroup
+	for i, s := range pub {
+		wg.Add(1)
+		go func(i int, s Service) {
+			defer wg.Done()
+			up := unitState(s) == "active"
+			// A running unit with a health URL still has to answer it; one without
+			// (static sites) is judged up on the unit being active.
+			if up && s.HealthURL != "" {
+				up = httpOK(s.HealthURL)
+			}
+			list[i] = svc{ID: s.Name, URL: s.PublicURL, Up: up}
+		}(i, s)
+	}
+	wg.Wait()
+
+	upN := 0
+	for _, x := range list {
+		if x.Up {
+			upN++
+		}
+	}
+	b, _ := json.Marshal(struct {
+		TS       int64 `json:"ts"`
+		Up       int   `json:"up"`
+		Down     int   `json:"down"`
+		Services []svc `json:"services"`
+	}{time.Now().Unix(), upN, len(list) - upN, list})
+	return b
 }

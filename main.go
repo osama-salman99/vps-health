@@ -120,6 +120,10 @@ func main() {
 	mux.HandleFunc("/api/status", deployer.RequireAuth(deployer.HandleStatus))
 	mux.HandleFunc("/api/redeploy/", deployer.RequireAuth(deployer.HandleRedeploy))
 
+	// Public, CORS-enabled fleet health for the example.test launcher — the one
+	// data route that is NOT behind the SSO wall (minimal: id/url/up only).
+	mux.HandleFunc("/api/fleet", deployer.HandleFleet)
+
 	// QA-reports dashboard: the autonomous QA agent's shift reports + metrics,
 	// fetched from the qa-reports repo. Linked from the header on the main page.
 	mux.HandleFunc("/cleanup", deployer.RequireAuth(serveStaticFile("static/cleanup.html", "text/html; charset=utf-8")))
