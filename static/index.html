@@ -974,7 +974,12 @@ const isDeploying = (s) => !!s.deploying;
 const isUnknown   = (s) => !!s.unit && s.state === 'unknown';
 const isDown      = (s) => !!s.unit && !isOff(s) && !isDeploying(s) && (s.state === 'inactive' || s.state === 'failed');
 const isSick      = (s) => !isDeploying(s) && s.state === 'active' && s.has_health && !s.http_ok;
-const isUp        = (s) => s.active && (!s.has_health || s.http_ok);
+// A static site (Caddy-served, no systemd unit) has no process to be "active",
+// but it is serving as long as the URL is up — which is exactly what the deployer
+// and the verdict count already assume. Treat it as up so it doesn't render in the
+// grey "off" state and read as disabled next to the switched-off crawlers.
+const isStatic    = (s) => !s.unit && !!s.url;
+const isUp        = (s) => isStatic(s) || (s.active && (!s.has_health || s.http_ok));
 const needsHelp   = (s) => isDown(s) || isSick(s);
 
 // Trouble first, then heaviest first, then by name.
@@ -1007,6 +1012,8 @@ function svcBadge(s) {
   if (isUnknown(s)) return ['warn', 'Unknown'];
   if (s.state === 'activating') return ['warn', 'Starting'];
   if (isSick(s)) return ['warn', 'Not answering'];
+  // Serving, but say what it is: a static site rather than a running process.
+  if (isStatic(s)) return ['up', 'Static'];
   if (isUp(s)) return ['up', 'Up'];
   return ['na', 'Static'];
 }
