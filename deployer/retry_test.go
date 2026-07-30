@@ -149,3 +149,29 @@ func TestDeployRefusesToOverlapItself(t *testing.T) {
 		t.Fatalf("the refused deploy must not have installed anything, got %q", got)
 	}
 }
+
+func TestDeployRefusesWhileAnotherServiceDeploys(t *testing.T) {
+	stubNotify(t)
+	s := tempJarService(t)
+
+	// Simulate a different service mid-deploy by holding the fleet-wide gate, then
+	// confirm a deploy of *this* service is skipped rather than starting a second JVM
+	// alongside it — the concurrent-webhook OOM the gate exists to prevent.
+	if !lockFleetDeploy() {
+		t.Fatal("could not take the fleet deploy lock")
+	}
+	defer unlockFleetDeploy()
+
+	var ran sync.WaitGroup
+	ran.Add(1)
+	var err error
+	go func() { defer ran.Done(); err = Deploy(s, "v1-xxxxxxx") }()
+	ran.Wait()
+
+	if err == nil {
+		t.Fatal("a deploy must be refused while another service is deploying")
+	}
+	if got := deployedTag(s); got != "" {
+		t.Fatalf("the refused deploy must not have installed anything, got %q", got)
+	}
+}

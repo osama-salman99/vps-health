@@ -47,6 +47,24 @@ func serviceLock(name string) *sync.Mutex {
 	return l
 }
 
+// The per-service lock above stops one service deploying over itself; this stops
+// the whole fleet deploying at once. The VPS is memory-tight enough that two JVMs
+// starting together OOM-kill one of them — the reason pushes have to be staggered
+// by hand — and a crawler-core bump publishes several crawler releases within
+// seconds, each arriving as its own webhook and starting its own deploy goroutine.
+// The sequential poller is already safe; this closes the concurrent-webhook path.
+//
+// Like lockService it does NOT queue: a deploy that can't get in is skipped, not
+// stacked behind a possibly-stalled download, and reconverges on the next 10-minute
+// poll (which deploys out-of-date services one at a time). So a six-release burst
+// becomes one deploy now and the rest staggered across the following polls, instead
+// of six JVMs racing to start together.
+var fleetDeployMu sync.Mutex
+
+func lockFleetDeploy() bool { return fleetDeployMu.TryLock() }
+
+func unlockFleetDeploy() { fleetDeployMu.Unlock() }
+
 // lockService takes a service's deploy lock, or reports that a deploy is already
 // running for it.
 //
