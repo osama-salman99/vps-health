@@ -462,7 +462,16 @@ var deployOnce = func(s Service, tag string) error {
 		return fmt.Errorf("locate asset: %w", err)
 	}
 
-	tmp, err := download(asset)
+	// Stream onto the target's own (disk-backed) filesystem, not tmpfs /tmp: a ~60MB jar
+	// sitting in RAM through install+restart adds memory pressure exactly when the new JVM
+	// is warming up, and it makes the install a same-filesystem rename. The static-site
+	// tarball is the exception — its stateDir is the Caddy-served web root, so keep that one
+	// in the system temp dir rather than dropping a deploy-* file where it could be fetched.
+	dlDir := ""
+	if s.Kind != KindTarball {
+		dlDir = stateDir(s)
+	}
+	tmp, err := download(asset, dlDir)
 	if err != nil {
 		return fmt.Errorf("download: %w", err)
 	}
@@ -690,8 +699,8 @@ func findAsset(s Service, tag string) (ghAsset, error) {
 	return ghAsset{}, fmt.Errorf("no asset matching %q in %s", s.AssetPattern, rel.TagName)
 }
 
-// download streams a release asset to a temp file.
-func download(a ghAsset) (string, error) {
+// download streams a release asset to a temp file in dir (dir "" = the system temp dir).
+func download(a ghAsset, dir string) (string, error) {
 	req, err := http.NewRequest("GET", a.URL, nil)
 	if err != nil {
 		return "", err
@@ -711,7 +720,7 @@ func download(a ghAsset) (string, error) {
 		return "", fmt.Errorf("asset download: %s", resp.Status)
 	}
 
-	f, err := os.CreateTemp("/tmp", "deploy-*")
+	f, err := os.CreateTemp(dir, "deploy-*")
 	if err != nil {
 		return "", err
 	}
