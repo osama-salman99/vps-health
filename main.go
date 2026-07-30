@@ -143,6 +143,10 @@ func main() {
 	// data route that is NOT behind the SSO wall (minimal: id/url/up only).
 	mux.HandleFunc("/api/fleet", deployer.HandleFleet)
 
+	// Public, CORS-enabled enabled/disabled state per service — lets a consumer
+	// tell "switched off on purpose" apart from "down" (fleet omits disabled).
+	mux.HandleFunc("/api/services", deployer.HandleServices)
+
 	// QA-reports dashboard: the autonomous QA agent's shift reports + metrics,
 	// fetched from the qa-reports repo. Linked from the header on the main page.
 	mux.HandleFunc("/cleanup", deployer.RequireAuth(serveStaticFile("static/cleanup.html", "text/html; charset=utf-8")))

@@ -242,6 +242,9 @@ func validSignature(body []byte, header, secret string) bool {
 // example.test launcher: per public-facing service, a stable id, its URL, and
 // whether it is up right now. No repo/tag/deploy internals leave the building,
 // and services without a PublicURL (internal-only units) are omitted entirely.
+// Disabled services (enabled:false) are omitted too — a unit that was switched
+// off on purpose is not "down", so it must not appear on the launcher or count
+// against it.
 
 const fleetOrigin = "https://example.test"
 
@@ -282,7 +285,7 @@ func buildFleet() []byte {
 
 	var pub []Service
 	for _, s := range Get().Services {
-		if s.PublicURL != "" {
+		if s.PublicURL != "" && s.Enabled {
 			pub = append(pub, s)
 		}
 	}
@@ -322,4 +325,35 @@ func buildFleet() []byte {
 		Services []svc `json:"services"`
 	}{time.Now().Unix(), upN, len(list) - upN, list})
 	return b
+}
+
+// HandleServices reports which public-facing services are switched on. Unlike
+// HandleFleet it does NO health probing and hides nothing — it lists every
+// service that has a PublicURL together with its enabled/disabled state, so a
+// consumer can tell "intentionally off" apart from "down" (HandleFleet already
+// omits the disabled ones, so on its own it cannot make that distinction).
+// Public and CORS-enabled, same as the fleet route; no deploy internals leak.
+func HandleServices(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", fleetOrigin)
+	w.Header().Set("Vary", "Origin")
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=15")
+
+	type svc struct {
+		ID      string `json:"id"`
+		URL     string `json:"url"`
+		Enabled bool   `json:"enabled"`
+	}
+	var list []svc
+	for _, s := range Get().Services {
+		if s.PublicURL == "" {
+			continue
+		}
+		list = append(list, svc{ID: s.Name, URL: s.PublicURL, Enabled: s.Enabled})
+	}
+	b, _ := json.Marshal(struct {
+		TS       int64 `json:"ts"`
+		Services []svc `json:"services"`
+	}{time.Now().Unix(), list})
+	w.Write(b)
 }
