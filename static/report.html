@@ -153,6 +153,16 @@
     background:none; border:none; cursor:pointer; padding:5px 4px; white-space:nowrap; }
   .jump-all:hover { color:var(--green); }
   [id^="s-"] { scroll-margin-top:66px; }   /* jumped-to sections land below the sticky bar */
+  /* On a phone the back-link and "Expand all" (both fixed-width) squeezed the scrollable
+     section strip down to ~150px, so only a label and a half showed and "Objectives"
+     clipped to "Objecti" against the button. Below this width, wrap the strip onto its
+     own full-width row so every section label is reachable by scrolling it. */
+  @media (max-width:640px){
+    .jumpbar { flex-wrap:wrap; row-gap:9px; }
+    .jump-back { order:0; }
+    .jump-all { order:1; margin-left:auto; }
+    .jump-scroll { order:2; flex:1 1 100%; }
+  }
 
   details.rsec { border-top:1px solid var(--line-soft); }
   details.rsec > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:14px 2px; }
