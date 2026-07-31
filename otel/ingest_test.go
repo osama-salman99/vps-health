@@ -70,8 +70,21 @@ func TestIngestParsesBothIntEncodings(t *testing.T) {
 	if len(s.tools) != 1 || s.tools[0].Tool != "Bash" || s.tools[0].DurSec != 0.34 {
 		t.Errorf("tool_result not parsed: %+v", s.tools)
 	}
-	if _, ok := s.sessions["sess-1"]; !ok || len(s.sessions) != 1 {
-		t.Errorf("sessions = %v, want just sess-1", s.sessions)
+	// Session count is derived from the retained turn window at Snapshot() time (no persistent
+	// map): both sample turns are sess-1, so exactly one distinct session.
+	if snap := s.Snapshot(); snap.Sessions != 1 {
+		t.Errorf("Snapshot().Sessions = %d, want 1 (both sample turns are sess-1)", snap.Sessions)
+	}
+}
+
+func TestSnapshotCountsDistinctSessionsFromWindow(t *testing.T) {
+	s := newStore()
+	s.addTurn(Turn{Session: "a"})
+	s.addTurn(Turn{Session: "b"})
+	s.addTurn(Turn{Session: "a"}) // repeat -> still distinct 2
+	s.addTurn(Turn{Session: ""})  // blank session id is ignored
+	if snap := s.Snapshot(); snap.Sessions != 2 {
+		t.Errorf("Sessions = %d, want 2 (a, b; blank ignored)", snap.Sessions)
 	}
 }
 

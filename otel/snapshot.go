@@ -91,10 +91,10 @@ func (s *Store) Snapshot() Snapshot {
 	defer s.mu.Unlock()
 
 	snap := Snapshot{
-		Enabled:  len(s.turns) > 0,
-		Turns:    len(s.turns),
-		Sessions: len(s.sessions),
-		Updated:  time.Now().Unix(),
+		Enabled: len(s.turns) > 0,
+		Turns:   len(s.turns),
+		Updated: time.Now().Unix(),
+		// Sessions is computed from the retained turn window below, not a persistent map.
 	}
 
 	// Group durations by load bucket, and tally totals + per-model as we go.
@@ -106,6 +106,11 @@ func (s *Store) Snapshot() Snapshot {
 		cost float64
 	}
 	models := map[string]*macc{}
+
+	// Distinct sessions *within the retained turn window* -- computed here rather than kept in
+	// a process-lifetime map, so the "sessions seen" count matches the 2000-turn window it's
+	// shown beside (it used to keep climbing past the window) and can't grow without bound.
+	seen := map[string]struct{}{}
 
 	// Rolling consumption windows: accumulate any turn newer than each cutoff.
 	now := time.Now().Unix()
@@ -125,6 +130,9 @@ func (s *Store) Snapshot() Snapshot {
 	for _, t := range s.turns {
 		snap.TotalCost += t.CostUSD
 		snap.TotalOut += t.OutTokens
+		if t.Session != "" {
+			seen[t.Session] = struct{}{}
+		}
 
 		if t.TS >= cut7d {
 			acc(win7d, t)
@@ -146,6 +154,7 @@ func (s *Store) Snapshot() Snapshot {
 		m.sum += t.DurSec
 		m.cost += t.CostUSD
 	}
+	snap.Sessions = len(seen)
 
 	for _, name := range []string{"low", "medium", "high"} {
 		d := byBucket[name]

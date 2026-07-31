@@ -130,18 +130,17 @@ const (
 
 // Store holds the rolling windows plus the append handle to the archive.
 type Store struct {
-	mu       sync.Mutex
-	turns    []Turn
-	tools    []ToolCall
-	sessions map[string]struct{}
-	file     *os.File
-	limits   Limits // real rate-limit quota, refreshed by RunLimits
+	mu     sync.Mutex
+	turns  []Turn
+	tools  []ToolCall
+	file   *os.File
+	limits Limits // real rate-limit quota, refreshed by RunLimits
 }
 
 // newStore is the in-memory store with no persistence — the seam tests use so
 // they never touch /opt.
 func newStore() *Store {
-	return &Store{sessions: map[string]struct{}{}}
+	return &Store{}
 }
 
 func NewStore() *Store {
@@ -208,9 +207,8 @@ func (s *Store) ingestLogs(p otlpLogs) {
 
 func (s *Store) addTurn(t Turn) {
 	s.turns = appendCapped(s.turns, t, turnWindow)
-	if t.Session != "" {
-		s.sessions[t.Session] = struct{}{}
-	}
+	// The distinct-session count is derived from the retained window at Snapshot() time,
+	// not tracked here -- that keeps it bounded and consistent with the window.
 }
 
 func appendCapped[T any](s []T, v T, cap int) []T {
