@@ -982,16 +982,21 @@ const isStatic    = (s) => !s.unit && !!s.url;
 const isUp        = (s) => isStatic(s) || (s.active && (!s.has_health || s.http_ok));
 const needsHelp   = (s) => isDown(s) || isSick(s);
 
-// Trouble first, then heaviest first, then by name.
+// Switched-off services sink to the bottom, live ones rise — then within each
+// group, heaviest first. A down-but-enabled service still floats to the top of
+// the live group (trouble) so a health view never buries it mid-list, but a
+// disabled service is always below every live one no matter what.
 //
 // The memory is rounded to 10 MB before it is compared. Sorting on a live figure
 // means the order is itself live, and two services a few MB apart would trade
 // places on every poll — cards jumping around under the cursor, and every moved
 // node restarting its CSS animation. Rounding makes the order change only when
 // something actually changes.
+const offRank = (s) => isOff(s) ? 1 : 0;
 const trouble = (s) => isDown(s) ? 0 : isSick(s) ? 1 : isUnknown(s) ? 2 : 3;
 const heft = (s) => Math.round((s.mem_mb || 0) / 10);
-const byTroubleThenMemory = (a, b) =>
+const byEnabledThenMemory = (a, b) =>
+  offRank(a) - offRank(b) ||
   trouble(a) - trouble(b) ||
   heft(b) - heft(a) ||
   a.name.localeCompare(b.name);
@@ -1344,7 +1349,7 @@ function renderApps(services) {
   // Heaviest first — on a VPS this tight, "what is eating the RAM" is the question
   // you come here to answer. But anything broken still outranks it: a down service
   // reports 0 MB, so sorting on memory alone would bury the one thing you must see.
-  apps.sort(byTroubleThenMemory);
+  apps.sort(byEnabledThenMemory);
 
   const cards = apps.map(s => {
     const card = appCard(s);
@@ -1411,7 +1416,7 @@ function renderApps(services) {
 }
 
 function renderInfra(services) {
-  const infra = services.filter(s => s.group === 'infra').sort(byTroubleThenMemory);
+  const infra = services.filter(s => s.group === 'infra').sort(byEnabledThenMemory);
   const rows = infra.map(s => {
     const row = infraRow(s);
     const p = row._parts;
