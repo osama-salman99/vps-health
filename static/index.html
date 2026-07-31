@@ -535,6 +535,25 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
 .load.heavy { color:var(--red); background:var(--red-bg); }
 .card-ver .old { color:var(--amber); } .card-ver .new { color:var(--blue); }
 
+/* switched-off services, tucked into a collapsible subsection so a fleet that is
+   mostly stopped does not bury the handful that are live. */
+.offbox { margin-top:12px; }
+.offbar { display:flex; align-items:center; gap:8px; width:100%; padding:9px 12px;
+  background:var(--line-soft); border:1px solid var(--line); border-radius:12px;
+  font-family:var(--sans); font-size:.82rem; font-weight:650; color:var(--ink-soft);
+  cursor:pointer; text-align:left; transition:background .16s, border-color .16s; }
+.offbar:hover { background:var(--panel-2); border-color:#cdeeda; }
+.offchev { display:inline-block; font-size:1.05rem; line-height:1; color:var(--ink-faint);
+  transition:transform .22s ease; }
+.offbar[aria-expanded="true"] .offchev { transform:rotate(90deg); }
+/* Height animation via the grid-rows trick — the inner wrapper clips while the
+   0fr→1fr row grows, so the cards below slide instead of snapping. */
+.offfold { display:grid; grid-template-rows:0fr; transition:grid-template-rows .28s ease; }
+.offbox.open .offfold { grid-template-rows:1fr; }
+.offfold-in { overflow:hidden; min-height:0; }
+.apps-off { padding:12px 6px 6px; }
+@media (prefers-reduced-motion: reduce) { .offfold { transition:none; } }
+
 /* meters + cores */
 .meter i { background:var(--green-solid); } .meter i.warn { background:var(--amber-solid); } .meter i.bad { background:var(--red-solid); }
 .core-bar i { background:var(--blue-solid); } .core-bar i.warn { background:var(--amber-solid); } .core-bar i.bad { background:var(--red-solid); }
@@ -693,6 +712,15 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
       <span class="sec-note" id="apps-note"></span>
     </div>
     <div class="apps" id="apps"><div class="empty">Loading…</div></div>
+    <div class="offbox" id="offbox" hidden>
+      <button type="button" class="offbar" id="offbar" aria-expanded="false" aria-controls="apps-off">
+        <span class="offchev" aria-hidden="true">›</span>
+        <span class="offlabel" id="offlabel"></span>
+      </button>
+      <div class="offfold"><div class="offfold-in">
+        <div class="apps apps-off" id="apps-off"></div>
+      </div></div>
+    </div>
   </section>
 
   <section>
@@ -974,12 +1002,15 @@ const isDeploying = (s) => !!s.deploying;
 const isUnknown   = (s) => !!s.unit && s.state === 'unknown';
 const isDown      = (s) => !!s.unit && !isOff(s) && !isDeploying(s) && (s.state === 'inactive' || s.state === 'failed');
 const isSick      = (s) => !isDeploying(s) && s.state === 'active' && s.has_health && !s.http_ok;
-// A static site (Caddy-served, no systemd unit) has no process to be "active",
-// but it is serving as long as the URL is up — which is exactly what the deployer
-// and the verdict count already assume. Treat it as up so it doesn't render in the
-// grey "off" state and read as disabled next to the switched-off crawlers.
-const isStatic    = (s) => !s.unit && !!s.url;
-const isUp        = (s) => isStatic(s) || (s.active && (!s.has_health || s.http_ok));
+// A service with no systemd unit has no process for us to introspect, so there is
+// nothing for us to report as down — which is exactly how the deployer scores it
+// too (no unit, no health ⇒ up). Two flavours: a served static site (has a public
+// URL, e.g. osmosis-index) and an externally-managed agent (no URL, e.g. qa-reports,
+// driven by its own control script). Neither should render in the grey "off" state
+// and read as disabled next to the switched-off crawlers.
+const isUnitless  = (s) => !s.unit;
+const isStaticSite = (s) => isUnitless(s) && !!s.url;
+const isUp        = (s) => isUnitless(s) || (s.active && (!s.has_health || s.http_ok));
 const needsHelp   = (s) => isDown(s) || isSick(s);
 
 // Switched-off services sink to the bottom, live ones rise — then within each
@@ -1018,9 +1049,9 @@ function svcBadge(s) {
   if (s.state === 'activating') return ['warn', 'Starting'];
   if (isSick(s)) return ['warn', 'Not answering'];
   // Serving, but say what it is: a static site rather than a running process.
-  if (isStatic(s)) return ['up', 'Static'];
+  if (isStaticSite(s)) return ['up', 'Static'];
   if (isUp(s)) return ['up', 'Up'];
-  return ['na', 'Static'];
+  return ['na', '—'];
 }
 
 /* ── memory colours ──────────────────────────────────────
@@ -1244,7 +1275,7 @@ function svcMeta(s) {
   }
   if (s.oom_kills)  meta.push(`<b class="bad">${s.oom_kills}</b> OOM ${s.oom_kills === 1 ? 'kill' : 'kills'}`);
   if (s.restarts)   meta.push(`<b>${s.restarts}</b> restarts`);
-  if (!s.unit)      meta.push('static site');
+  if (isStaticSite(s)) meta.push('static site');
   if (isOff(s))     meta.push('auto-start <b>disabled</b>');
   // Mid-deploy the health check fails because the unit is stopped on purpose;
   // reporting that as "health failing" states a symptom of nothing.
@@ -1267,8 +1298,9 @@ function svcVer(s) {
 // Cards live across frames, keyed by service name, and get patched. Rebuilding
 // the grid every second is what made the page impossible to read: it wiped any
 // selection, dropped hover, and restarted the deploying lamp's pulse mid-blink.
-const appCards = new Map();   // service name -> card element
-const infraRows = new Map();  // service name -> row element
+const appCards = new Map();     // live service name -> card element
+const offAppCards = new Map();  // switched-off service name -> card element
+const infraRows = new Map();    // service name -> row element
 
 // A card is an <a> when there is somewhere to go and a <div> when there is not,
 // so the element itself is remade only if that ever changes.
@@ -1293,7 +1325,7 @@ function shell(s, cls, inner, store, refs) {
   return el;
 }
 
-function appCard(s) {
+function appCard(s, store) {
   return shell(s, 'card', `
     <div class="card-top">
       <span class="lamp"></span>
@@ -1308,7 +1340,7 @@ function appCard(s) {
     </div></div>
     <div class="card-ver"></div>
     <div class="card-up"></div>`,
-    appCards,
+    store,
     { lamp: '.lamp', ico: '.ico', name: '.card-name', badge: '.badge', gh: '.gh', meta: '.card-meta',
       split: '.split', ver: '.card-ver', up: '.card-up' });
 }
@@ -1336,12 +1368,68 @@ function place(parent, els, store) {
   }
 }
 
+// Build and refresh one service card, patching the reused element in `store`.
+function fillCard(s, store) {
+  const card = appCard(s, store);
+  const p = card._parts;
+  // On phones a tap expands the block; bind once (the element is reused across
+  // frames). preventDefault only fires on narrow screens, so on desktop the
+  // card keeps working as a link to the service.
+  if (!card._tapBound) {
+    card._tapBound = true;
+    card.addEventListener('click', (e) => {
+      if (!isNarrow()) return;
+      e.preventDefault();
+      card.setAttribute('aria-expanded', card.classList.toggle('expanded') ? 'true' : 'false');
+    });
+  }
+  const [badgeCls, badgeText] = svcBadge(s);
+  // Keep the expanded state across the per-second re-render: setClass rewrites
+  // the whole className, which would otherwise drop the tapped-open state.
+  const openCls = card.classList.contains('expanded') ? ' expanded' : '';
+  setClass(card, 'card' + (isDeploying(s) ? ' busy' : isDown(s) ? ' down' : '') + openCls);
+  setClass(p.lamp, 'lamp ' + svcLamp(s));
+  setIcon(p.ico, s.name);
+  setText(p.name, s.name);
+  p.name.title = s.name;   // the card is narrow; the name may be cut short
+  setClass(p.badge, 'badge ' + badgeCls);
+  setText(p.badge, badgeText);
+  // A small GitHub mark links to the service's repo. It sits inside the card
+  // (which is itself a link to the running service), so the click must be caught
+  // and stopped from opening the service too.
+  setHidden(p.gh, !s.repo);
+  if (s.repo) {
+    p.gh.dataset.repo = s.repo;
+    if (!p.gh._bound) {
+      p.gh._bound = true;
+      p.gh.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.open('https://github.com/' + p.gh.dataset.repo, '_blank', 'noopener');
+      });
+    }
+  }
+  setHTML(p.meta, loadPill(s) + svcMeta(s));
+  renderSplit(p.split, s);
+
+  const verHTML = svcVer(s);
+  setHTML(p.ver, verHTML);
+  setHidden(p.ver, !verHTML);   // an empty version line must not take its margin
+
+  // How long it has been up — i.e. running since its last (re)start or deploy.
+  // Shown as a bare value on the compact mobile block; hidden on desktop.
+  setText(p.up, s.uptime_sec ? 'up ' + fmtDuration(s.uptime_sec) : '');
+  setHidden(p.up, !s.uptime_sec);
+  return card;
+}
+
 function renderApps(services) {
   const apps = services.filter(s => s.group === 'app');
   const el = $('apps');
   if (!apps.length) {
     setHTML(el, '<div class="empty">No services configured.</div>');
     appCards.clear();
+    setHidden($('offbox'), true);
     return;
   }
   el.querySelector('.empty')?.remove();
@@ -1351,68 +1439,41 @@ function renderApps(services) {
   // reports 0 MB, so sorting on memory alone would bury the one thing you must see.
   apps.sort(byEnabledThenMemory);
 
-  const cards = apps.map(s => {
-    const card = appCard(s);
-    const p = card._parts;
-    // On phones a tap expands the block; bind once (the element is reused across
-    // frames). preventDefault only fires on narrow screens, so on desktop the
-    // card keeps working as a link to the service.
-    if (!card._tapBound) {
-      card._tapBound = true;
-      card.addEventListener('click', (e) => {
-        if (!isNarrow()) return;
-        e.preventDefault();
-        card.setAttribute('aria-expanded', card.classList.toggle('expanded') ? 'true' : 'false');
-      });
-    }
-    const [badgeCls, badgeText] = svcBadge(s);
-    // Keep the expanded state across the per-second re-render: setClass rewrites
-    // the whole className, which would otherwise drop the tapped-open state.
-    const openCls = card.classList.contains('expanded') ? ' expanded' : '';
-    setClass(card, 'card' + (isDeploying(s) ? ' busy' : isDown(s) ? ' down' : '') + openCls);
-    setClass(p.lamp, 'lamp ' + svcLamp(s));
-    setIcon(p.ico, s.name);
-    setText(p.name, s.name);
-    p.name.title = s.name;   // the card is narrow; the name may be cut short
-    setClass(p.badge, 'badge ' + badgeCls);
-    setText(p.badge, badgeText);
-    // A small GitHub mark links to the service's repo. It sits inside the card
-    // (which is itself a link to the running service), so the click must be caught
-    // and stopped from opening the service too.
-    setHidden(p.gh, !s.repo);
-    if (s.repo) {
-      p.gh.dataset.repo = s.repo;
-      if (!p.gh._bound) {
-        p.gh._bound = true;
-        p.gh.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          window.open('https://github.com/' + p.gh.dataset.repo, '_blank', 'noopener');
-        });
-      }
-    }
-    setHTML(p.meta, loadPill(s) + svcMeta(s));
-    renderSplit(p.split, s);
+  // Switched-off services go under a collapsed subsection so a mostly-stopped
+  // fleet does not crowd out the handful that are live.
+  const live = apps.filter(s => !isOff(s));
+  const off  = apps.filter(isOff);
 
-    const verHTML = svcVer(s);
-    setHTML(p.ver, verHTML);
-    setHidden(p.ver, !verHTML);   // an empty version line must not take its margin
+  place(el, live.map(s => fillCard(s, appCards)), appCards);
+  if (live.length === 0) setHTML(el, '<div class="empty">All services are switched off.</div>');
 
-    // How long it has been up — i.e. running since its last (re)start or deploy.
-    // Shown as a bare value on the compact mobile block; hidden on desktop.
-    setText(p.up, s.uptime_sec ? 'up ' + fmtDuration(s.uptime_sec) : '');
-    setHidden(p.up, !s.uptime_sec);
-    return card;
-  });
-  place(el, cards, appCards);
+  place($('apps-off'), off.map(s => fillCard(s, offAppCards)), offAppCards);
+  setHidden($('offbox'), off.length === 0);
+  setText($('offlabel'), `${off.length} switched off`);
+  bindOffToggle();
 
-  const down = apps.filter(needsHelp).length;
-  const busy = apps.filter(isDeploying).length;
+  // "Healthy" counts only the live services that are actually up — never the
+  // switched-off ones (they moved to their own subsection). Trouble first.
+  const down = live.filter(needsHelp).length;
+  const busy = live.filter(isDeploying).length;
+  const healthy = live.filter(isUp).length;
   setText($('apps-note'), down
     ? `${down} ${down === 1 ? 'needs' : 'need'} attention`
     : busy
     ? `${busy} deploying`
-    : `${apps.length} healthy`);
+    : `${healthy} healthy`);
+}
+
+// The switched-off subsection expands on click. The open state lives on the
+// static #offbox element, so it survives the per-second re-render on its own.
+function bindOffToggle() {
+  const bar = $('offbar');
+  if (!bar || bar._bound) return;
+  bar._bound = true;
+  bar.addEventListener('click', () => {
+    const open = $('offbox').classList.toggle('open');
+    bar.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
 }
 
 function renderInfra(services) {
