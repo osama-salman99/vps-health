@@ -1,7 +1,12 @@
 package otel
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -143,5 +148,62 @@ func TestSnapshotBucketsTheTurns(t *testing.T) {
 	}
 	if byName["medium"].Count != 0 {
 		t.Errorf("medium bucket = %+v, want empty", byName["medium"])
+	}
+}
+
+func TestRollArchive(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/tel.jsonl"
+
+	// Under the cap: left untouched.
+	small := []byte(`{"ts":1}` + "\n" + `{"ts":2}` + "\n")
+	if err := os.WriteFile(path, small, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rollArchive(path)
+	if got, _ := os.ReadFile(path); string(got) != string(small) {
+		t.Fatalf("small file was modified: %q", got)
+	}
+
+	// Over the cap: rolled down to ~archiveKeepBytes, every surviving line still
+	// parses (no partial first line), and the newest line is preserved.
+	var buf bytes.Buffer
+	i := 0
+	for buf.Len() <= archiveMaxBytes+(1<<20) {
+		fmt.Fprintf(&buf, `{"ts":%d,"pad":"%s"}`+"\n", i, strings.Repeat("x", 200))
+		i++
+	}
+	lastTS := i - 1
+	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rollArchive(path)
+
+	rolled, _ := os.ReadFile(path)
+	if len(rolled) > archiveKeepBytes {
+		t.Fatalf("rolled file %d bytes > keep cap %d", len(rolled), archiveKeepBytes)
+	}
+	if len(rolled) == 0 || len(rolled) >= buf.Len() {
+		t.Fatalf("expected a smaller non-empty file, got %d (orig %d)", len(rolled), buf.Len())
+	}
+	sc := bufio.NewScanner(bytes.NewReader(rolled))
+	var lines, maxTS int
+	for sc.Scan() {
+		var rec struct {
+			TS int `json:"ts"`
+		}
+		if err := json.Unmarshal(sc.Bytes(), &rec); err != nil {
+			t.Fatalf("surviving line does not parse (partial line left?): %q", sc.Text())
+		}
+		lines++
+		if rec.TS > maxTS {
+			maxTS = rec.TS
+		}
+	}
+	if lines == 0 {
+		t.Fatal("no surviving lines")
+	}
+	if maxTS != lastTS {
+		t.Fatalf("newest line lost: kept max ts %d, want %d", maxTS, lastTS)
 	}
 }

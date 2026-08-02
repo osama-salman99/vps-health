@@ -12,6 +12,7 @@ package otel
 
 import (
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"encoding/json"
 	"io"
@@ -100,16 +101,16 @@ func (v otlpAnyV) f64() float64 {
 // Turn is one api_request event: one inference call, with the two numbers that
 // matter here — how long it took and how much work it produced.
 type Turn struct {
-	TS         int64   `json:"ts"`
-	Session    string  `json:"session"`
-	Model      string  `json:"model"`
-	Source     string  `json:"source"` // query_source: main thread, subagent, title-gen, …
-	DurSec     float64 `json:"dur_sec"`
-	InTokens   float64 `json:"in_tokens"`
-	OutTokens  float64 `json:"out_tokens"`
-	CacheRead  float64 `json:"cache_read"`
-	CostUSD    float64 `json:"cost_usd"`
-	Speed      string  `json:"speed"`
+	TS        int64   `json:"ts"`
+	Session   string  `json:"session"`
+	Model     string  `json:"model"`
+	Source    string  `json:"source"` // query_source: main thread, subagent, title-gen, …
+	DurSec    float64 `json:"dur_sec"`
+	InTokens  float64 `json:"in_tokens"`
+	OutTokens float64 `json:"out_tokens"`
+	CacheRead float64 `json:"cache_read"`
+	CostUSD   float64 `json:"cost_usd"`
+	Speed     string  `json:"speed"`
 }
 
 // ToolCall is one tool_result event.
@@ -266,7 +267,52 @@ func readBody(r *http.Request) []byte {
 
 // ---- persistence ----
 
+// archive size caps. The archive is append-only (one line per turn) but only the
+// last replayTail (512 KB) is ever read back, so anything older is dead weight that
+// would otherwise grow without bound. Roll it to its tail once it passes the max.
+const (
+	archiveMaxBytes  = 8 << 20 // roll when the file grows past 8 MB
+	archiveKeepBytes = 2 << 20 // keep the last 2 MB (>> the 512 KB replay tail)
+)
+
+// rollArchive caps claude-telemetry.jsonl so it can't grow unbounded: past
+// archiveMaxBytes, rewrite it keeping only its last archiveKeepBytes, trimmed to a
+// whole-line boundary. Called from open() at startup — and since vps-health
+// redeploys often, that enforces the cap regularly with no background job. Losing
+// the older lines is safe: replay() only ever seeds from the last 512 KB, and the
+// live /claude windows are already capped in memory.
+func rollArchive(path string) {
+	fi, err := os.Stat(path)
+	if err != nil || fi.Size() <= archiveMaxBytes {
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	if _, err := f.Seek(-archiveKeepBytes, io.SeekEnd); err != nil {
+		return
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return
+	}
+	if i := bytes.IndexByte(data, '\n'); i >= 0 {
+		data = data[i+1:] // drop the partial first line the seek landed in
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil { // atomic replace
+		os.Remove(tmp)
+		log.Printf("otel: could not roll %s: %v", path, err)
+	}
+}
+
 func (s *Store) open() {
+	rollArchive(archiveFile)
 	f, err := os.OpenFile(archiveFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		log.Printf("otel: cannot open %s (turns will not be archived): %v", archiveFile, err)
