@@ -319,10 +319,14 @@ table.obj-table th{ font-family:var(--sans); text-transform:none; letter-spacing
 </div>
 
 <script>
-const esc = (s) => (s==null?'':String(s)).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc = (s) => (s==null?'':String(s)).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// decisions_pending is a COUNT per the MISSION schema, but a shift wrote it as an array of
+// the decision strings; rendered raw that comma-joined blob became a ~600px wall of text in
+// the "for you" KPI. Coerce to a count (matches cleanup.html's fix — the sibling copy of this).
+const decisionsCount = (v) => Array.isArray(v) ? v.length : v;
 const gradeColor = (g) => {
   if(!g||g==='n/a') return {c:'var(--ink-faint)',b:'var(--panel-2)'};
-  const L=g[0].toUpperCase();
+  const L=String(g)[0].toUpperCase();  // String() so a numeric grade can't throw and blank the whole report
   if(L==='A') return {c:'var(--green)',b:'var(--green-bg)'};
   if(L==='B') return {c:'var(--blue)',b:'var(--blue-bg)'};
   if(L==='C') return {c:'var(--amber)',b:'var(--amber-bg)'};
@@ -597,7 +601,7 @@ else {
     const kpis = m.grade ? `<div class="dkpis">
         ${kpi(m.deploys!=null?esc(m.deploys):'—','deploys','var(--green)')}
         ${nCommits?kpi(nCommits,'commits'):''}
-        ${m.decisions_pending?kpi(esc(m.decisions_pending),'for you','var(--amber)'):''}
+        ${decisionsCount(m.decisions_pending)?kpi(esc(decisionsCount(m.decisions_pending)),'for you','var(--amber)'):''}
       </div>` : '';
     const SEG = [['shipped','ship','Shipped'],['reviewed','rev','Reviewed'],['carry_forward','cf','Carry'],['not_covered','nc','Not covered']];
     const covViz = L.shipped ? `<div class="cov-viz">
@@ -616,7 +620,9 @@ else {
         </div>
       </div>`;
     show(head + timelineRail(m) + objectivesTable(m) + `<div class="md">${mdToHtml(s.markdown)}</div>`);
-    enhanceReport();
+    // Isolate the post-render enhancement: it runs AFTER show(), so an unexpected throw here
+    // must not fall through to the .catch and replace the already-rendered report with an error box.
+    try { enhanceReport(); } catch (e) { console.error('enhanceReport failed', e); }
   }).catch(e=>fail("Couldn't load report: "+e.message));
 }
 </script>
