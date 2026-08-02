@@ -20,11 +20,12 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/osama-salman99/vps-health/ntfy"
 )
 
 const (
 	configPath   = "/opt/vps-health/deploy-config.json"
-	ntfyURL      = "REDACTED"
 	pollInterval = 10 * time.Minute // safety net for missed webhooks
 	healthWait   = 60 * time.Second
 	latestTTL    = 5 * time.Minute // how long a fetched release tag stays good
@@ -588,12 +589,6 @@ var downloadClient = &http.Client{
 	},
 }
 
-// ntfy is a third-party host; a POST that connects but never responds would
-// otherwise hang forever — and the notify below fires on the deploy-failure/
-// rollback path while holding the per-service deploy lock, wedging future
-// deploys/rollbacks for that service. Give it a deadline.
-var notifyClient = &http.Client{Timeout: 10 * time.Second}
-
 func fetchRelease(repo, tag string) (ghRelease, error) {
 	var rel ghRelease
 	url := fmt.Sprintf("https://api.github.com/repos/%s/releases/tags/%s", repo, tag)
@@ -856,18 +851,12 @@ func pollOnce() {
 }
 
 // notify is a var so a test can watch what a failed deploy actually says —
-// telling the truth here is half of this file's job.
+// telling the truth here is half of this file's job. The send itself (and the
+// ASCII-Title fold that keeps a non-ASCII Title from silently dropping the whole
+// alert) lives in the shared ntfy package; delegating here also means a failed
+// send now gets *logged* rather than silently swallowed, which matters most on
+// exactly this path — a deploy-failure or rollback alert that vanishes is the
+// worst one to lose.
 var notify = func(title, message, tag, priority string) {
-	req, err := http.NewRequest("POST", ntfyURL, strings.NewReader(message))
-	if err != nil {
-		return
-	}
-	req.Header.Set("Title", title)
-	req.Header.Set("Tags", tag)
-	req.Header.Set("Priority", priority)
-	resp, err := notifyClient.Do(req)
-	if err != nil {
-		return
-	}
-	resp.Body.Close()
+	ntfy.Send("deployer", title, message, tag, priority)
 }

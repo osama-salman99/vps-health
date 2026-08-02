@@ -1,20 +1,18 @@
 package watchdog
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"log"
-	"net/http"
 	"os/exec"
 	"time"
 
 	"github.com/osama-salman99/vps-health/collector"
 	"github.com/osama-salman99/vps-health/metrics"
+	"github.com/osama-salman99/vps-health/ntfy"
 )
 
 const (
-	ntfyURL       = "REDACTED"
 	restartAfter  = 30 * time.Second
 	notifyAfter   = 60 * time.Second
 	checkInterval = 10 * time.Second
@@ -72,7 +70,7 @@ func check(svc metrics.ServiceStatus, states map[string]*serviceState) {
 	if !svc.Down() {
 		if st.notifiedDown {
 			log.Printf("watchdog: %s recovered, sending notification", svc.Name)
-			notify("Service Recovered", fmt.Sprintf("%s is back up", svc.Name), "white_check_mark", "default")
+			ntfy.Send("watchdog", "Service Recovered", fmt.Sprintf("%s is back up", svc.Name), "white_check_mark", "default")
 			st.notifiedDown = false
 		}
 		st.downSince = time.Time{}
@@ -96,7 +94,7 @@ func check(svc metrics.ServiceStatus, states map[string]*serviceState) {
 
 	if down >= notifyAfter && !st.notifiedDown {
 		log.Printf("watchdog: notifying %s down (down %v)", svc.Name, down.Round(time.Second))
-		notify("Service Down", fmt.Sprintf("%s has been down for over 1 minute", svc.Name), "rotating_light", "high")
+		ntfy.Send("watchdog", "Service Down", fmt.Sprintf("%s has been down for over 1 minute", svc.Name), "rotating_light", "high")
 		st.notifiedDown = true
 	}
 }
@@ -109,24 +107,5 @@ func restart(unit string) {
 	}
 }
 
-// ntfy is third-party; without a deadline a hung POST stalls the whole
-// service-watchdog ticker loop (no unit gets monitored/restarted meanwhile).
-var notifyClient = &http.Client{Timeout: 10 * time.Second}
-
-func notify(title, message, tag, priority string) {
-	req, err := http.NewRequest("POST", ntfyURL, bytes.NewBufferString(message))
-	if err != nil {
-		log.Printf("watchdog: ntfy request error: %v", err)
-		return
-	}
-	req.Header.Set("Title", title)
-	req.Header.Set("Tags", tag)
-	req.Header.Set("Priority", priority)
-
-	resp, err := notifyClient.Do(req)
-	if err != nil {
-		log.Printf("watchdog: ntfy send error: %v", err)
-		return
-	}
-	resp.Body.Close()
-}
+// ntfy sending (with the ASCII-Title fold, and the deadline that keeps a hung
+// POST from stalling this ticker loop) now lives in the shared ntfy package.
