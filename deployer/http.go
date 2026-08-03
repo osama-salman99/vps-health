@@ -65,6 +65,17 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 	services := Get().Services
 	out := make([]row, len(services))
 
+	// One systemctl call for every unit's state, up front — never one fork per
+	// service inside the goroutine fan-out below (see unitStates: the fork-storm
+	// that OOM-kills children under the cgroup and misreads as an outage).
+	units := make([]string, 0, len(services))
+	for _, s := range services {
+		if s.Unit != "" {
+			units = append(units, s.Unit)
+		}
+	}
+	states := unitStates(units)
+
 	// Health checks and release lookups are network calls; run them concurrently
 	// so the page is snappy.
 	var wg sync.WaitGroup
@@ -86,7 +97,7 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 				Repo:       s.Repo,
 				Tag:        tag,
 				Enabled:    s.Enabled,
-				State:      unitState(s),
+				State:      stateFromMap(s, states),
 				HasHealth:  s.HealthURL != "",
 				DeployedAt: deployedAt(s),
 				Latest:     rel.Tag,
@@ -255,7 +266,8 @@ var (
 )
 
 // HandleFleet answers the launcher's health poll. It is intentionally NOT wrapped
-// in RequireAuth in main.go — this is the one public data route.
+// in RequireAuth in main.go — one of the two public data routes (the other is
+// HandleServices).
 func HandleFleet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", fleetOrigin)
 	w.Header().Set("Vary", "Origin")
@@ -290,6 +302,14 @@ func buildFleet() []byte {
 		}
 	}
 
+	units := make([]string, 0, len(pub))
+	for _, s := range pub {
+		if s.Unit != "" {
+			units = append(units, s.Unit)
+		}
+	}
+	states := unitStates(units)
+
 	list := make([]svc, len(pub))
 	var wg sync.WaitGroup
 	for i, s := range pub {
@@ -302,7 +322,7 @@ func buildFleet() []byte {
 			// counts as up rather than being falsely reported down.
 			up := true
 			if s.Unit != "" {
-				up = unitState(s) == "active"
+				up = stateFromMap(s, states) == "active"
 			}
 			if up && s.HealthURL != "" {
 				up = httpOK(s.HealthURL)

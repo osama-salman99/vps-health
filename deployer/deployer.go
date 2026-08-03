@@ -355,6 +355,52 @@ func unitState(s Service) string {
 	return st
 }
 
+// unitStates reads the active-state of many units in ONE `systemctl is-active`
+// call. A page render must never fork one child per service: the config page
+// polls /api/status every 15s, and with ~15 configured units that is ~15
+// systemctl processes spawned at once inside vps-health's ~128 MB cgroup. The
+// metrics package already learnt (services.go) that the kernel then OOM-kills
+// some of those children, whose empty output reads back as "unknown" and looks
+// exactly like an outage — periodic, self-inflicted, on the highest-blast-radius
+// service. `is-active u1 u2 …` prints one state per line, in order, on stdout
+// regardless of exit code; a missing/empty line maps to "unknown", matching the
+// single-unit fallback. Static sites (empty Unit) are not queried — the caller
+// maps those to "n/a".
+func unitStates(units []string) map[string]string {
+	m := make(map[string]string, len(units))
+	if len(units) == 0 {
+		return m
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	out, _ := exec.CommandContext(ctx, "systemctl", append([]string{"is-active"}, units...)...).Output()
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	for i, u := range units {
+		st := ""
+		if i < len(lines) {
+			st = strings.TrimSpace(lines[i])
+		}
+		if st == "" {
+			st = "unknown"
+		}
+		m[u] = st
+	}
+	return m
+}
+
+// stateFromMap resolves a service's unit state from a map built by unitStates,
+// mirroring unitState's "n/a" for unit-less services and "unknown" for a unit we
+// somehow have no reading for.
+func stateFromMap(s Service, states map[string]string) string {
+	if s.Unit == "" {
+		return "n/a"
+	}
+	if st, ok := states[s.Unit]; ok {
+		return st
+	}
+	return "unknown"
+}
+
 // retryDelays are the waits before each retry after the first attempt fails:
 // immediately, then tripling — 0, 3s, 9s, 27s, 81s. A deploy therefore gets one
 // initial try plus len(retryDelays) retries before the release is written off.
@@ -435,6 +481,19 @@ func Deploy(s Service, tag string) error {
 			} else {
 				log.Printf("deployer: %s %s deployed OK", s.Name, tag)
 			}
+			// Self-deploy: restart() staged the replacement detached (~2s) and
+			// returned, so returning here would fire the deferred unlockFleetDeploy
+			// and let pollOnce move straight on to the next out-of-date service —
+			// starting its download+install into a process about to be SIGKILLed by
+			// the self-restart. An interrupt between that service's Rename and its
+			// restart is the exact backup-clobber outage artifact.go exists to
+			// prevent. So hold the locks until systemd has replaced us; the process
+			// dies mid-sleep in the normal case, and if the restart somehow never
+			// lands we resume after a bounded wait rather than wedging forever.
+			if isSelf(s) {
+				log.Printf("deployer: holding deploy locks until the self-restart replaces this process")
+				time.Sleep(selfRestartGrace)
+			}
 			return nil
 		}
 	}
@@ -458,7 +517,7 @@ var deployOnce = func(s Service, tag string) error {
 	// restart-looping right now. Put the last good artifact back before anything else.
 	selfHeal(s)
 
-	asset, err := findAsset(s, tag)
+	asset, rel, err := findAsset(s, tag)
 	if err != nil {
 		return fmt.Errorf("locate asset: %w", err)
 	}
@@ -477,6 +536,30 @@ var deployOnce = func(s Service, tag string) error {
 		return fmt.Errorf("download: %w", err)
 	}
 	defer os.Remove(tmp)
+
+	// Integrity gate. Compare the download against the SHA-256 the release
+	// published as an "<asset>.sha256" companion (see checksum.go). Fail-open
+	// during rollout: a mismatch is the one signal that a root artifact was
+	// tampered with, so it is alerted loudly — but until every repo emits a
+	// checksum this must not block a deploy, or a legitimate release from a
+	// not-yet-migrated repo would fail to install. Flip checksumEnforced once all
+	// repos emit and a mismatch becomes a rollback like any other failed verify.
+	switch st, want, got, cerr := verifyChecksum(rel, asset, tmp); {
+	case st == checksumMismatch:
+		log.Printf("deployer: %s %s CHECKSUM MISMATCH expected=%s got=%s", s.Name, tag, want, got)
+		notify("Artifact checksum mismatch",
+			fmt.Sprintf("%s %s: expected %s but downloaded artifact hashes to %s", s.Name, tag, want, got),
+			tag, "urgent")
+		if checksumEnforced {
+			return fmt.Errorf("checksum mismatch: expected %s got %s", want, got)
+		}
+	case cerr != nil:
+		// A checksum was published but could not be evaluated — a GitHub blip
+		// fetching the tiny companion, not tampering. Note it; don't block.
+		log.Printf("deployer: %s %s checksum unverified: %v", s.Name, tag, cerr)
+	case st == checksumOK:
+		log.Printf("deployer: %s %s checksum OK", s.Name, tag)
+	}
 
 	backup, err := install(s, tmp, tag)
 	if err != nil {
@@ -677,21 +760,24 @@ func markDeployed(repo, tag string) {
 	latest[repo] = latestRel{Tag: tag, Fetched: time.Now()}
 }
 
-func findAsset(s Service, tag string) (ghAsset, error) {
+// findAsset resolves the release for tag and returns the asset matching the
+// service's AssetPattern, along with the full release so the caller can also find
+// the artifact's checksum companion without a second GitHub round-trip.
+func findAsset(s Service, tag string) (ghAsset, ghRelease, error) {
 	rel, err := fetchRelease(s.Repo, tag)
 	if err != nil {
-		return ghAsset{}, err
+		return ghAsset{}, ghRelease{}, err
 	}
 	re, err := regexp.Compile(s.AssetPattern)
 	if err != nil {
-		return ghAsset{}, fmt.Errorf("bad asset_pattern %q: %w", s.AssetPattern, err)
+		return ghAsset{}, rel, fmt.Errorf("bad asset_pattern %q: %w", s.AssetPattern, err)
 	}
 	for _, a := range rel.Assets {
 		if re.MatchString(a.Name) {
-			return a, nil
+			return a, rel, nil
 		}
 	}
-	return ghAsset{}, fmt.Errorf("no asset matching %q in %s", s.AssetPattern, rel.TagName)
+	return ghAsset{}, rel, fmt.Errorf("no asset matching %q in %s", s.AssetPattern, rel.TagName)
 }
 
 // download streams a release asset to a temp file in dir (dir "" = the system temp dir).
@@ -728,6 +814,13 @@ func download(a ghAsset, dir string) (string, error) {
 }
 
 // ---------- restart & verify ----------
+
+// selfRestartGrace is how long Deploy holds its locks after a successful
+// self-deploy, waiting for systemd to replace the process. It must comfortably
+// exceed the detached restart's 2s delay plus the unit's stop time; the process
+// normally dies well inside it, so the exact value only matters as a fail-safe
+// ceiling if the restart never lands.
+const selfRestartGrace = 30 * time.Second
 
 func restart(s Service) error {
 	if s.Unit == "" {

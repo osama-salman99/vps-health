@@ -2,6 +2,7 @@ package otel
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -123,7 +124,12 @@ func probeLimits(container string) (Limits, error) {
 // credentials file. It refuses an expired token rather than firing a doomed
 // probe — when no Claude session has run recently there is nothing to refresh it.
 func readToken(container string) (string, error) {
-	out, err := exec.Command(dockerBin(), "exec", container,
+	// Bound the docker exec: it is the only subprocess here without a deadline,
+	// and it runs on the serial RunLimits loop — a hung docker daemon would wedge
+	// that goroutine forever and freeze the /claude limits panel on stale numbers.
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, dockerBin(), "exec", container,
 		"cat", "/home/coder/.claude/.credentials.json").Output()
 	if err != nil {
 		return "", fmt.Errorf("read creds: %w", err)

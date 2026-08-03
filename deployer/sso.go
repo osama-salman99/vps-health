@@ -18,10 +18,12 @@ import (
 // validates in all of them:
 //
 //	value = base64url( "<user>:<exp>:<sig>" )
-//	sig   = lowercase-hex HMAC-SHA256( key = admin password hash, msg = "<user>:<exp>" )
+//	sig   = lowercase-hex HMAC-SHA256( key = SSO_SIGNING_KEY, msg = "<user>:<exp>" )
 //
-// The key is the shared bcrypt hash, so changing the password invalidates every
-// outstanding cookie (a global logout).
+// The key is a shared random secret (SSO_SIGNING_KEY, from /root/.secrets/admin-auth.env),
+// deliberately independent of the admin password since 2026-07-20 — so the bcrypt
+// hash that lives in git history can never forge a cookie. Rotating the password
+// does NOT invalidate outstanding cookies; rotating SSO_SIGNING_KEY does.
 const (
 	ssoCookieName = "osmosis_sso"
 	ssoDomain     = ".example.test"

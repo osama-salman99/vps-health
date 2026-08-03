@@ -93,8 +93,10 @@ func main() {
 	go canary.Run()
 
 	mux := http.NewServeMux()
-	// The whole dashboard is gated now (the catch-all "/" and the live feed);
-	// only the login page, static assets, and the GitHub webhook stay public.
+	// The whole dashboard is gated now (the catch-all "/" and the live feed).
+	// There is no local login page; the public routes are the static assets,
+	// /version, /spa.js, /logout, the HMAC-authed GitHub webhook, and the two
+	// CORS launcher data routes /api/fleet and /api/services.
 	mux.HandleFunc("/", deployer.RequireAuth(serveIndex))
 	// Public + uncached: the frontend badge polls this to detect a stale tab.
 	mux.HandleFunc("/version", func(w http.ResponseWriter, r *http.Request) {
@@ -139,8 +141,9 @@ func main() {
 	mux.HandleFunc("/api/status", deployer.RequireAuth(deployer.HandleStatus))
 	mux.HandleFunc("/api/redeploy/", deployer.RequireAuth(deployer.HandleRedeploy))
 
-	// Public, CORS-enabled fleet health for the example.test launcher — the one
-	// data route that is NOT behind the SSO wall (minimal: id/url/up only).
+	// Public, CORS-enabled fleet health for the example.test launcher — one of the
+	// two data routes NOT behind the SSO wall (the other is /api/services below;
+	// minimal: id/url/up only).
 	mux.HandleFunc("/api/fleet", deployer.HandleFleet)
 
 	// Public, CORS-enabled enabled/disabled state per service — lets a consumer
