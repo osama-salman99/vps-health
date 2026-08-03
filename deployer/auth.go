@@ -33,6 +33,25 @@ func isTLS(r *http.Request) bool {
 
 // RequireAuth gates a handler behind a valid shared cookie. Browsers get redirected to the central
 // login; API calls get a clean 401 instead of an HTML redirect.
+// sameOriginOnly refuses a browser cross-context request to a state-mutating route
+// and reports whether the request may proceed. The SSO cookie is SameSite=Lax, which
+// blocks true third-party requests but NOT same-site ones — and home.example.test is
+// intentionally public and same-site with the admin surfaces, so a script or an XSS on
+// any *.example.test page could fire a request here with the Lax cookie attached. A
+// "simple" POST whose target rides in the URL path (e.g. /api/redeploy/<svc>, body
+// ignored) triggers no CORS preflight, so Lax alone does not protect it. The config
+// page's own fetches are Sec-Fetch-Site: same-origin and non-browser callers send no
+// such header — both still pass; only a browser same-site/cross-site request is refused.
+// (Applied to mutating routes only, never to GET: same-site top-level navigations —
+// clicking through to health.example.test from the launcher — are legitimate.)
+func sameOriginOnly(w http.ResponseWriter, r *http.Request) bool {
+	if sfs := r.Header.Get("Sec-Fetch-Site"); sfs != "" && sfs != "same-origin" {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
 func RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if authenticated(r) {

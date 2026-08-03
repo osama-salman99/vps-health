@@ -22,6 +22,13 @@ func HandleConfig(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(Get())
 
 	case http.MethodPut:
+		// Defense-in-depth: a PUT with a JSON body already forces a CORS preflight
+		// (which has no allow headers here, so a cross-origin browser call is blocked),
+		// but guard it the same way as redeploy so config writes never depend solely on
+		// that, and a future method/content-type change can't silently reopen it.
+		if !sameOriginOnly(w, r) {
+			return
+		}
 		var c Config
 		if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
 			http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
@@ -130,6 +137,12 @@ func HandleStatus(w http.ResponseWriter, r *http.Request) {
 func HandleRedeploy(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	// POST target is in the URL path and the body is ignored, so this is a "simple"
+	// request that needs no CORS preflight — the SSO cookie's SameSite=Lax does not
+	// protect it against a same-site page (home.example.test). Refuse cross-origin.
+	if !sameOriginOnly(w, r) {
 		return
 	}
 	name := strings.TrimPrefix(r.URL.Path, "/api/redeploy/")
