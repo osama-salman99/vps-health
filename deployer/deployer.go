@@ -25,11 +25,13 @@ import (
 )
 
 const (
-	configPath   = "/opt/vps-health/deploy-config.json"
 	pollInterval = 10 * time.Minute // safety net for missed webhooks
 	healthWait   = 60 * time.Second
 	latestTTL    = 5 * time.Minute // how long a fetched release tag stays good
 )
+
+// configPath is a var, not a const, only so tests can point it at a temp file.
+var configPath = "/opt/vps-health/deploy-config.json"
 
 // Kind describes how an artifact is installed.
 const (
@@ -87,7 +89,20 @@ func Load() {
 		return
 	}
 	if err := json.Unmarshal(data, &cfg); err != nil {
-		log.Printf("deployer: config is corrupt (%v), seeding defaults", err)
+		// Do NOT silently overwrite an existing config with defaults — that loses the
+		// GitHub token + webhook secret and flips every wound-down crawler back to
+		// Enabled (an OOM cascade waiting to happen). Preserve the bad file for recovery
+		// and page loudly; run with defaults in memory so the deployer (the recovery
+		// mechanism itself) still comes up. With the atomic saveLocked below, this branch
+		// should now only be reachable from non-crash corruption (disk, manual edit).
+		log.Printf("deployer: config at %s is corrupt (%v) — preserving as .corrupt, running with defaults", configPath, err)
+		if rerr := os.Rename(configPath, configPath+".corrupt"); rerr != nil {
+			log.Printf("deployer: could not preserve corrupt config: %v", rerr)
+		}
+		notify("Deploy config corrupt",
+			fmt.Sprintf("%s failed to parse (%v); preserved as .corrupt and running with DEFAULTS "+
+				"(token/secret blank, crawlers re-enabled) — restore it by hand", configPath, err),
+			"config", "urgent")
 		cfg = defaultConfig()
 		saveLocked()
 		return
@@ -135,8 +150,35 @@ func saveLocked() error {
 	if err := os.MkdirAll(filepath.Dir(configPath), 0o755); err != nil {
 		return err
 	}
-	// 0600: the file holds the GitHub token and webhook secret.
-	return os.WriteFile(configPath, data, 0o600)
+	// Atomic write. A plain WriteFile truncates the target first, so a crash mid-write
+	// (this VPS OOM-kills processes under memory pressure) leaves a truncated config —
+	// and Load() then can't parse it. Write a temp file in the same dir, fsync, then
+	// rename over the target (atomic on one filesystem), so the config is only ever
+	// replaced whole. Same pattern as otel/ingest.go. 0600: it holds the token + secret.
+	tmp := configPath + ".tmp"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, configPath); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // selfAssetPattern picks the release asset built for the architecture we are
@@ -347,12 +389,21 @@ func unitState(s Service) string {
 	if s.Unit == "" {
 		return "n/a"
 	}
-	out, _ := exec.Command("systemctl", "is-active", s.Unit).Output()
-	st := strings.TrimSpace(string(out))
+	st := isActive(s.Unit)
 	if st == "" {
 		return "unknown"
 	}
 	return st
+}
+
+// isActive returns systemd's active-state for one unit, bounded by a deadline so a
+// wedged systemd/dbus can't hang the caller (a dashboard render, or verify() inside
+// the fleet-serialized deploy path). "" means the query failed or timed out.
+func isActive(unit string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, _ := exec.CommandContext(ctx, "systemctl", "is-active", unit).Output()
+	return strings.TrimSpace(string(out))
 }
 
 // unitStates reads the active-state of many units in ONE `systemctl is-active`
@@ -832,7 +883,18 @@ func restart(s Service) error {
 	if s.Unit == "vps-health.service" {
 		go func() {
 			time.Sleep(2 * time.Second)
-			exec.Command("systemctl", "restart", s.Unit).Run()
+			// On success this process is replaced mid-restart, so we never return here.
+			// If it does return, the restart failed (or systemd is wedged, caught by the
+			// deadline) and we are still running the OLD binary — surface that, or the
+			// deploy silently didn't land on the very service that is the deployer.
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			if out, err := exec.CommandContext(ctx, "systemctl", "restart", s.Unit).CombinedOutput(); err != nil {
+				log.Printf("deployer: SELF-RESTART FAILED: %v: %s", err, strings.TrimSpace(string(out)))
+				notify("Self-restart failed",
+					fmt.Sprintf("vps-health could not restart itself after a deploy (%v) — still running the old binary", err),
+					"self-restart", "urgent")
+			}
 		}()
 		return nil
 	}
@@ -857,8 +919,7 @@ func verify(s Service) error {
 	for time.Now().Before(deadline) {
 		time.Sleep(3 * time.Second)
 
-		out, _ := exec.Command("systemctl", "is-active", s.Unit).Output()
-		if strings.TrimSpace(string(out)) != "active" {
+		if isActive(s.Unit) != "active" {
 			continue
 		}
 		if s.HealthURL == "" {

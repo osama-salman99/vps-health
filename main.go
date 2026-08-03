@@ -171,7 +171,18 @@ func main() {
 func startOTLP(store *otel.Store) {
 	const addr = "172.17.0.1:4318"
 	log.Printf("otel ingest listening on %s", addr)
-	srv := &http.Server{Addr: addr, Handler: store.Handler()}
+	// Explicit timeouts: this listener is reachable by everything in the workspace
+	// container (docker-bridge gateway), so a stuck/slow OTLP client (or a Slowloris
+	// from inside the container) must not hold connections + goroutines open forever on
+	// a memory-tight host.
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           store.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 	if err := srv.ListenAndServe(); err != nil {
 		log.Printf("otel ingest stopped: %v", err)
 	}
