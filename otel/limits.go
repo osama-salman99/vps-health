@@ -96,12 +96,29 @@ func probeLimits(container string) (Limits, error) {
 	}
 	defer resp.Body.Close()
 	io.Copy(io.Discard, resp.Body)
-	if resp.StatusCode != http.StatusOK {
-		return Limits{}, fmt.Errorf("probe HTTP %d", resp.StatusCode)
-	}
 
-	h := resp.Header
+	// A rejected request (HTTP 429) still carries the unified rate-limit headers,
+	// and that is precisely the moment the numbers matter most: the window is
+	// full. Treating it as a failed probe froze the panel on the last good read —
+	// showing quota left while the account was actually being turned away. So
+	// salvage the headers whatever the status code, and count only a header-less
+	// response as a real probe failure.
+	if lim, ok := parseLimits(resp.Header); ok {
+		return lim, nil
+	}
+	if resp.StatusCode != http.StatusOK {
+		return Limits{}, fmt.Errorf("probe HTTP %d (no rate-limit headers)", resp.StatusCode)
+	}
+	return Limits{}, errors.New("no rate-limit headers in response")
+}
+
+// parseLimits reads the unified rate-limit headers off a response. ok is false
+// when they are absent — the response carries no quota information at all.
+func parseLimits(h http.Header) (Limits, bool) {
 	get := h.Get
+	if get("anthropic-ratelimit-unified-status") == "" {
+		return Limits{}, false
+	}
 	return Limits{
 		OK:             true,
 		Fetched:        time.Now().Unix(),
@@ -117,7 +134,7 @@ func probeLimits(container string) (Limits, error) {
 			Status:      get("anthropic-ratelimit-unified-7d-status"),
 			Reset:       parseI(get("anthropic-ratelimit-unified-7d-reset")),
 		},
-	}, nil
+	}, true
 }
 
 // readToken pulls the current OAuth access token out of the container's
