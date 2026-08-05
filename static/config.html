@@ -107,6 +107,10 @@
   .badge.down { color: var(--red);   background: var(--red-bg); }
   .badge.na   { color: var(--ink-faint); background: var(--panel-2); }
   .badge.paused { color: var(--amber); background: var(--amber-bg); }
+  /* Nothing installed: quieter than Paused — it is the end of the line, not a state
+     you are watching. Neutral in both themes (the light-theme block below only
+     restyles .paused/.stale, so this one needs no override). */
+  .badge.gone { color: var(--ink-faint); background: var(--panel-2); }
   .badge.stale  { color: var(--amber); background: var(--amber-bg); }
   .badge.busy   { color: var(--blue);  background: var(--blue-bg); }
 
@@ -532,8 +536,23 @@ button.link.danger{ color:var(--red); } button.link.danger:hover{ color:var(--re
     const list = $('list');
     list.innerHTML = '';
 
-    cfg.services.forEach((svc, i) => {
-      const st = status.find(s => s.name === svc.name) || {};
+    // Order by how much each service is still part of the running fleet: live
+    // ones first, then switched off but still installed, then nothing deployed at
+    // all (decommissioned, or configured but never deployed). What you no longer
+    // run sinks to the bottom instead of sitting between two services you do.
+    //
+    // Sorting a COPY is the point: cfg.services is what Save writes back, so
+    // reordering it in place would silently rewrite deploy-config on every save.
+    // The svc objects are the same references, so edits still land on the config.
+    const tierOf = (svc, st) => {
+      if (svc.enabled) return 0;                          // the fleet you run
+      return (st.tag || st.state === 'active') ? 1 : 2;   // paused | nothing installed
+    };
+    const ordered = cfg.services
+      .map((svc, i) => ({ svc, i, st: status.find(s => s.name === svc.name) || {} }))
+      .sort((a, b) => tierOf(a.svc, a.st) - tierOf(b.svc, b.st) || a.i - b.i);
+
+    ordered.forEach(({ svc, st }) => {
       const isStatic = !svc.unit;
       const busy = !!st.deploying;
       const up = st.state === 'active' || (isStatic && st.tag);
@@ -545,10 +564,15 @@ button.link.danger{ color:var(--red); } button.link.danger:hover{ color:var(--re
       // Deploying wins over everything: it explains the state, and it is the state
       // the other labels would otherwise be guessing wrong about.
       const lamp = busy ? 'busy' : !svc.enabled ? 'na' : up ? 'up' : down ? 'down' : 'na';
+      // Paused and decommissioned are both "switched off", but only one still has
+      // a build sitting on disk — worth telling apart, since it is the difference
+      // between flipping the toggle back on and a full redeploy.
       const badge = busy
         ? '<span class="badge busy">Deploying</span>'
         : !svc.enabled
-        ? '<span class="badge paused">Paused</span>'
+        ? (st.tag || st.state === 'active'
+            ? '<span class="badge paused">Paused</span>'
+            : '<span class="badge gone" title="Nothing is installed — press Redeploy to bring it back.">Not deployed</span>')
         : up ? '<span class="badge up">Running</span>'
         : down ? '<span class="badge down">Down</span>'
         : '<span class="badge na">—</span>';
