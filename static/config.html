@@ -149,6 +149,11 @@
     font-size: 0.8rem; font-weight: 500;
   }
   button.link:hover { color: var(--blue); background: none; }
+  /* Destructive action: readable but never the loudest thing in the row — it sits
+     next to Redeploy, and the two must not look interchangeable. Declared after
+     .link so it wins the colour on a button that carries both classes. */
+  button.danger, button.link.danger { color: var(--red); }
+  button.danger:hover:not(:disabled), button.link.danger:hover { color: var(--red); background: var(--red-bg); }
 
   /* advanced drawer */
   .adv { border-top: 1px solid var(--line-soft); padding: 14px 17px 16px; background: var(--panel-2); }
@@ -375,6 +380,7 @@ button.primary:hover:not(:disabled){ background:#0fa862; border-color:#0fa862; }
 button.retry{ background:var(--red-solid); border-color:var(--red-solid); color:#fff; }
 button.retry:hover:not(:disabled){ background:#e0362b; border-color:#e0362b; }
 button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); background:none; }
+button.link.danger{ color:var(--red); } button.link.danger:hover{ color:var(--red); background:var(--red-bg); }
 .sw span{ background:#d3dbd5; } .sw span::before{ background:#fff; }
 .sw input:checked + span{ background:rgba(19,185,112,.4); } .sw input:checked + span::before{ background:var(--green-solid); }
 .f input{ background:#fff; border-radius:9px; } .f input:focus{ outline:2px solid var(--green-solid); border-color:var(--green-solid); }
@@ -498,6 +504,9 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
   // We can only call a service outdated when we know both what it runs and what
   // the newest release is; anything else is "no opinion".
   const isStale = (st) => !!(st.tag && st.latest && !st.up_to_date);
+  // The deployer cannot decommission itself — mirrored server-side, which is what
+  // actually enforces it; this only keeps the button from offering the impossible.
+  const isSelf = (svc) => svc.unit === 'vps-health.service';
 
   function renderSummary() {
     const up = status.filter(s => s.state === 'active' || (s.state === 'n/a' && s.tag));
@@ -562,6 +571,11 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
           ? `<span class="unk-txt" title="${esc(st.latest_err)}">latest unknown</span>`
           : '';
 
+      // Decommissioning is only meaningful while there is something installed or
+      // running to take away — and never for vps-health, which is the process that
+      // would have to stop itself and delete its own binary to do it.
+      const canDecom = !busy && !isSelf(svc) && (!!st.tag || st.state === 'active');
+
       const staleBadge = stale ? ' <span class="badge stale">Update available</span>' : '';
       // Shown when the newest release used up all its retries and gave up: the poller
       // will not try it again on its own, so the Retry button below is the way back.
@@ -587,6 +601,7 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
           <div class="svc-act">
             <button class="${st.failed_permanent ? 'retry' : ''}" data-act="redeploy" ${busy ? 'disabled' : ''}>${busy ? 'Deploying…' : st.failed ? (st.failed_permanent ? 'Retry' : 'Retry now') : stale ? 'Update' : 'Redeploy'}</button>
             <button class="link" data-act="adv">Details</button>
+            ${canDecom ? '<button class="link danger" data-act="decom" title="Stop this service and remove the installed build">Decommission</button>' : ''}
             <label class="sw" title="Auto-deploy">
               <input type="checkbox" ${svc.enabled ? 'checked' : ''} data-act="toggle">
               <span></span>
@@ -633,6 +648,38 @@ button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); ba
           toast(r.ok ? `Redeploying ${svc.name} — refresh in a moment` : `Could not redeploy ${svc.name}`, r.ok);
         } catch { toast('Could not reach the server', false); }
         setTimeout(() => { rb.disabled = false; rb.textContent = rbLabel; refresh(); }, 4000);
+      });
+
+      // Destructive and not undoable by another click, so spell out what goes and
+      // what stays before doing it — the difference between this and a teardown is
+      // the whole reason it is safe to have behind a button.
+      const db = card.querySelector('[data-act="decom"]');
+      if (db) db.addEventListener('click', async () => {
+        const keeps = svc.unit ? 'The systemd unit, Caddy block and data directory stay' : 'The repo entry stays';
+        const lines = [
+          `Decommission ${svc.name}?`, '',
+          svc.unit ? `• stop and disable ${svc.unit}` : '• (no unit to stop)',
+          `• delete the installed build at ${svc.target || '—'}`,
+          '• switch auto-deploy off', '',
+          `${keeps}, so Redeploy can bring it back.`
+        ];
+        if (!confirm(lines.join('\n'))) return;
+        db.disabled = true; db.textContent = 'Decommissioning…';
+        try {
+          const r = await fetch('/api/decommission/' + encodeURIComponent(svc.name), { method: 'POST' });
+          const d = await r.json().catch(() => ({}));
+          toast(r.ok ? `Decommissioned ${svc.name}` : `Could not decommission ${svc.name}: ${d.error || r.status}`, r.ok);
+          if (d.steps && d.steps.length) console.log(`decommission ${svc.name}:`, d.steps);
+        } catch { toast('Could not reach the server', false); }
+        // The server switched auto-deploy off. Mirror that here AND in the saved
+        // baseline — otherwise this page still holds `enabled: true` and the next
+        // Save would put the service straight back into the deploy loop. Only this
+        // one field is touched, so edits in progress elsewhere survive.
+        svc.enabled = false;
+        const base = saved && saved.services && saved.services.find(s => s.name === svc.name);
+        if (base) base.enabled = false;
+        markDirty();
+        await refresh();
       });
 
       list.appendChild(card);

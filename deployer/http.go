@@ -164,6 +164,43 @@ func HandleRedeploy(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "unknown service", http.StatusNotFound)
 }
 
+// HandleDecommission stops a service, deletes the build the deployer installed
+// and switches it off. Unlike redeploy this runs synchronously: it is the kind of
+// action a human wants a straight answer to, and the reply lists what was done.
+func HandleDecommission(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	// Same reasoning as redeploy, and more so — this one destroys files.
+	if !sameOriginOnly(w, r) {
+		return
+	}
+	name := strings.TrimPrefix(r.URL.Path, "/api/decommission/")
+	steps, err := Decommission(name)
+	if err != nil {
+		log.Printf("deployer: decommission of %s failed: %v", name, err)
+		status := http.StatusInternalServerError
+		if strings.HasPrefix(err.Error(), "unknown service") {
+			status = http.StatusNotFound
+		}
+		// Steps can be non-empty on failure (stopped, but the config write lost) —
+		// send them anyway so the page can say how far it got.
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		json.NewEncoder(w).Encode(struct {
+			Error string   `json:"error"`
+			Steps []string `json:"steps,omitempty"`
+		}{err.Error(), steps})
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(struct {
+		Name  string   `json:"name"`
+		Steps []string `json:"steps"`
+	}{name, steps})
+}
+
 // releasePayload is the slice of the GitHub webhook body we care about.
 type releasePayload struct {
 	Action  string `json:"action"`

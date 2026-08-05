@@ -140,6 +140,7 @@ func main() {
 	mux.HandleFunc("/api/config", deployer.RequireAuth(deployer.HandleConfig))
 	mux.HandleFunc("/api/status", deployer.RequireAuth(deployer.HandleStatus))
 	mux.HandleFunc("/api/redeploy/", deployer.RequireAuth(deployer.HandleRedeploy))
+	mux.HandleFunc("/api/decommission/", deployer.RequireAuth(deployer.HandleDecommission))
 
 	// Public, CORS-enabled fleet health for the example.test launcher — one of the
 	// two data routes NOT behind the SSO wall (the other is /api/services below;
