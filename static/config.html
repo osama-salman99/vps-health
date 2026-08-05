@@ -512,7 +512,11 @@ button.link.danger{ color:var(--red); } button.link.danger:hover{ color:var(--re
     const up = status.filter(s => s.state === 'active' || (s.state === 'n/a' && s.tag));
     // A service being installed is stopped for a moment by design; counting it as
     // Down turns every deploy into a red number on your own dashboard.
-    const down = status.filter(s => !s.deploying && (s.state === 'inactive' || s.state === 'unknown'));
+    // Switched off on purpose is not the same as broken: a paused service is
+    // stopped *because* it was paused, it is already counted under Paused, and
+    // showing it in red Down is the same false alarm the launcher used to raise.
+    // The per-card lamp has always drawn it this way — this makes the tile agree.
+    const down = status.filter(s => !s.deploying && s.enabled && (s.state === 'inactive' || s.state === 'unknown'));
     const paused = status.filter(s => !s.enabled);
     const stale = status.filter(isStale);
 
