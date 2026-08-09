@@ -160,7 +160,13 @@
      heights come from flex-grow (proportional to the value) so the stack divides
      whatever height the row settles at — which is the legend's, via stretch — with
      no dependency on a definite parent height. */
+  /* Memory and Storage sit side by side on a wide screen. Memory keeps its bar on
+     the right, Storage on the left, so the two bars meet in the middle with the
+     legends flanking the outer edges. */
+  .mem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; }
+  .mem-grid > section { margin-bottom: 0; }
   .mem-row { display: flex; align-items: stretch; gap: 18px; }
+  .mem-row .mem-legend { flex: 1 1 auto; min-width: 0; }   /* legend fills, pushing the bar to the edge */
   .membar {
     display: flex; flex-direction: column; gap: 2px;   /* the gap IS the separator — no borders */
     width: 60px; min-height: 240px; flex: none;        /* fixed width; height stretches to the legend */
@@ -170,6 +176,17 @@
   .memseg:first-child { border-radius: 6px 6px 0 0; }
   .memseg:last-child  { border-radius: 0 0 6px 6px; }
 
+  /* Cached memory is the same green as Free — it IS free, one disk read away — but
+     hatched so the two still read apart without spending a second hue. The colour
+     is set with background-COLOR (not the shorthand) everywhere so this overlay
+     survives. */
+  .hatch { background-image: repeating-linear-gradient(45deg,
+             rgba(0,0,0,.20) 0 4px, rgba(0,0,0,0) 4px 9px); }
+  @media (prefers-color-scheme: dark) {
+    .hatch { background-image: repeating-linear-gradient(45deg,
+               rgba(0,0,0,.34) 0 4px, rgba(0,0,0,0) 4px 9px); }
+  }
+
   /* An unstacked, ranked read of the same bar: one row per slice, biggest first,
      each with a mini proportion bar (scaled to the largest slice) so the order is
      legible at a glance and the row uses its width instead of stranding the value
@@ -177,7 +194,7 @@
      everything aligned like a small horizontal bar chart; inline-grid keeps the
      whole block only as wide as it needs rather than stretching across the page. */
   .mem-legend { display: inline-grid;
-    grid-template-columns: auto auto minmax(120px, 200px) auto;
+    grid-template-columns: auto auto minmax(120px, 1fr) auto;
     align-items: center; gap: 5px 15px; font-size: 0.8rem; }
   .mem-legend .lbl { white-space: nowrap; color: var(--ink-soft); }
   .mem-legend .rail { height: 7px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
@@ -374,6 +391,7 @@
 
   @media (max-width: 860px) {
     .charts { grid-template-columns: 1fr; }
+    .mem-grid { grid-template-columns: 1fr; }
     .wrap { padding: 18px 13px 48px; }
     .verdict { padding: 14px; }
   }
@@ -693,6 +711,7 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
     </div>
   </div>
 
+  <div class="mem-grid">
   <section id="mem-section">
     <div class="sec-head">
       <h3>Memory</h3>
@@ -714,6 +733,7 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
       <div class="mem-legend" id="storage-legend"></div>
     </div>
   </section>
+  </div>
 
   <section>
     <div class="sec-head">
@@ -1124,12 +1144,14 @@ function renderMemBar(d) {
     ...named.map(s => ({ label: s.name, mb: s.mem_mb, colour: colourFor(s.name) })),
     { label: `${rest.length} smaller services`, mb: restMB, colour: REST, sys: true },
     { label: 'Everything else', title: 'Everything else running on the VPS — the OS, postgres, dockerd, the kernel', mb: other, colour: 'var(--sys)', sys: true },
-    { label: 'Cached (reclaimable)', title: 'Cached files — yours back the moment you ask, at the cost of a disk read', mb: cache, colour: 'var(--cache)', sys: true },
+    { label: 'Cached (reclaimable)', title: 'Cached files — yours back the moment you ask, at the cost of a disk read', mb: cache, colour: 'var(--free)', hatch: true, sys: true },
     { label: 'Free', mb: free, colour: 'var(--free)', sys: true },
   ].filter(x => x.mb > 0);
 
-  setHTML($('membar'), segs.map(x =>
-    `<div class="memseg" style="flex:${x.mb} 0 0;background:${x.colour}"
+  // Bar is drawn top-down in reverse of the ranked order, so free/cache (green)
+  // sit at the top and the biggest service anchors the bottom.
+  setHTML($('membar'), [...segs].reverse().map(x =>
+    `<div class="memseg${x.hatch ? ' hatch' : ''}" style="flex:${x.mb} 0 0;background-color:${x.colour}"
           title="${esc(x.label)} — ${fmtBytesMB(x.mb)} (${(100 * x.mb / total).toFixed(1)}%)"></div>`
   ).join(''));
 
@@ -1139,9 +1161,10 @@ function renderMemBar(d) {
   const maxMb = Math.max(...segs.map(x => x.mb), 1);
   const row = x => {
     const w = Math.max(2, 100 * x.mb / maxMb).toFixed(1);
-    return `<i class="sw" style="background:${x.colour}"></i>` +
+    const h = x.hatch ? ' hatch' : '';
+    return `<i class="sw${h}" style="background-color:${x.colour}"></i>` +
       `<span class="lbl" title="${esc(x.title || x.label)}">${esc(x.label)}</span>` +
-      `<span class="rail"><i style="width:${w}%;background:${x.colour}"></i></span>` +
+      `<span class="rail"><i class="${h.trim()}" style="width:${w}%;background-color:${x.colour}"></i></span>` +
       `<b>${fmtBytesMB(x.mb)}</b>`;
   };
   const svcSegs = segs.filter(x => !x.sys), sysSegs = segs.filter(x => x.sys);
@@ -1181,8 +1204,9 @@ function renderStorageBar(d) {
     { label: 'Free', bytes: s.free_bytes, colour: 'var(--free)', sys: true },
   ].filter(x => x.bytes > 0);
 
-  setHTML($('storagebar'), segs.map(x =>
-    `<div class="memseg" style="flex:${x.bytes} 0 0;background:${x.colour}"
+  // Reversed so Free (green) sits at the top, biggest category at the bottom.
+  setHTML($('storagebar'), [...segs].reverse().map(x =>
+    `<div class="memseg${x.hatch ? ' hatch' : ''}" style="flex:${x.bytes} 0 0;background-color:${x.colour}"
           title="${esc(x.label)} — ${fmtBytes(x.bytes)} (${(100 * x.bytes / total).toFixed(1)}%)"></div>`
   ).join(''));
 
@@ -1191,9 +1215,10 @@ function renderStorageBar(d) {
   const maxB = Math.max(...segs.map(x => x.bytes), 1);
   const row = x => {
     const w = Math.max(2, 100 * x.bytes / maxB).toFixed(1);
-    return `<i class="sw" style="background:${x.colour}"></i>` +
+    const h = x.hatch ? ' hatch' : '';
+    return `<i class="sw${h}" style="background-color:${x.colour}"></i>` +
       `<span class="lbl" title="${esc(x.title || x.label)}">${esc(x.label)}</span>` +
-      `<span class="rail"><i style="width:${w}%;background:${x.colour}"></i></span>` +
+      `<span class="rail"><i class="${h.trim()}" style="width:${w}%;background-color:${x.colour}"></i></span>` +
       `<b>${fmtBytes(x.bytes)}</b>`;
   };
   const catSegs = segs.filter(x => !x.sys), tailSegs = segs.filter(x => x.sys);
