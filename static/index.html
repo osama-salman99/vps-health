@@ -165,6 +165,10 @@
      legends flanking the outer edges. */
   .mem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; }
   .mem-grid > section { margin-bottom: 0; }
+  /* Memory's bar is on the right, so flip its header row to put the "Memory"
+     title over the bar (and the used/total note over the legend) — mirroring
+     Storage, whose title already sits over its left-hand bar. */
+  #mem-section .sec-head { flex-direction: row-reverse; }
   .mem-row { display: flex; align-items: stretch; gap: 18px; }
   .mem-row .mem-legend { flex: 1 1 auto; min-width: 0; }   /* legend fills, pushing the bar to the edge */
   .membar {
