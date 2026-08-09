@@ -80,9 +80,11 @@ func bucketOf(outTokens float64) string {
 }
 
 var bucketRange = map[string]string{
-	"low":    "≤128 output tokens",
-	"medium": "129–1024 output tokens",
-	"high":   ">1024 output tokens",
+	// The unit is named once, in the section heading — repeating "output tokens"
+	// on all three cards was noise.
+	"low":    "≤128 tok",
+	"medium": "129–1024 tok",
+	"high":   ">1024 tok",
 }
 
 // Snapshot builds the page view from the current windows.

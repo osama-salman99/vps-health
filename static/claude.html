@@ -234,12 +234,31 @@ h2::before{ display:none !important; }
 .kpi,.bk,.win,.wrap,.empty{ border-radius:var(--r); box-shadow:var(--shadow); border-color:var(--line); }
 .kpi .n,.bk .big,.win .big{ font-family:var(--display); }
 .kpi .l,.bk .rng{ color:var(--faint); }
-.bk.low .bar i{ background:var(--green-solid); } .bk.medium .bar i{ background:var(--blue-solid); } .bk.high .bar i{ background:var(--amber-solid); }
+/* One colour for all three bars. The bar length already encodes the value and the
+   card title carries the identity, so a second encoding would only spend a hue on
+   what is already shown — and the old amber "high" read as a warning when a slow
+   turn is simply a bigger task. Amber and red stay reserved for the quota bars,
+   where they actually mean something. */
+.bk .bar i{ background:var(--green-solid); }
 .win .pbar i.g{ background:var(--green-solid); } .win .pbar i.y{ background:var(--amber-solid); } .win .pbar i.r{ background:var(--red-solid); }
 .lpill.ok{ color:var(--green); background:var(--green-bg); } .lpill.warning{ color:var(--amber); background:var(--amber-bg); } .lpill.rejected{ color:var(--red); background:var(--red-bg); }
 .mbar i{ background:rgba(19,185,112,.13); }
 .bar i{ background:var(--green-solid); }
 .foot{ color:var(--faint); font-family:var(--sans); }
+
+/* Two short tables side by side instead of stacked — they are narrow enough that
+   stacking them wasted the right half of the page and pushed everything down. */
+.duo{ display:grid; grid-template-columns:1fr 1fr; gap:0 22px; align-items:start; }
+.duo > div > h2{ margin-top:26px; }
+@media (max-width:760px){ .duo{ grid-template-columns:1fr; gap:0; } }
+
+/* A row count sits with the heading rather than in a sentence beneath it. */
+h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:var(--faint);
+  background:var(--panel2); border-radius:999px; padding:2px 9px; margin-left:9px; letter-spacing:0; }
+
+/* The one-line quota note reads as a caption, not a paragraph. */
+.note{ font-size:.75rem; margin-top:10px; }
+.note [title]{ cursor:help; border-bottom:1px dotted var(--line); padding-bottom:1px; }
 </style>
 </head>
 <body>
@@ -253,7 +272,7 @@ h2::before{ display:none !important; }
   </header>
   <div class="pagehead">
     <h1>Claude Code telemetry</h1>
-    <div class="sub" id="sub">Real per-turn duration, tokens and cost from Claude Code's own OpenTelemetry — all on this VPS.</div>
+    <div class="sub" id="sub">Duration, tokens and cost per turn. Measured and stored on this VPS.</div>
   </div>
 
   <div id="body"></div>
@@ -264,7 +283,13 @@ h2::before{ display:none !important; }
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const secs = v => v >= 10 ? v.toFixed(1)+'s' : v >= 1 ? v.toFixed(2)+'s' : Math.round(v*1000)+'ms';
-const tok = v => v >= 1000 ? (v/1000).toFixed(v>=10000?0:1)+'k' : Math.round(v);
+// Cache reads run into the tens of millions, and "85056k" is unreadable — carry
+// the unit up to M so every figure stays at most four characters.
+const tok = v => v >= 1e6 ? (v/1e6).toFixed(v>=1e7?0:1)+'M'
+  : v >= 1000 ? (v/1000).toFixed(v>=10000?0:1)+'k' : Math.round(v);
+// The turn source is the same string on almost every row; trim it to the part
+// that actually differs so the column stops reading as a wall of repetition.
+const shortSrc = s => (s||'').replace(/^repl_/,'').replace(/_thread$/,'').replace(/^prompt_/,'');
 const usd = v => v >= 1 ? '$'+v.toFixed(2) : '$'+v.toFixed(v>=0.01?3:4);
 const ago = ts => { const s=Math.max(0,Date.now()/1000-ts); if(s<90)return Math.round(s)+'s ago';
   if(s<5400)return Math.round(s/60)+'m ago'; return Math.round(s/3600)+'h ago'; };
@@ -272,11 +297,11 @@ const shortModel = m => (m||'').replace(/^claude-/,'').replace(/-\d{8}$/,'');
 
 function render(d) {
   $('foot').textContent = 'Updated ' + new Date((d.updated||0)*1000).toLocaleTimeString()
-    + ' · data never leaves this VPS · refreshes every 5s';
+    + ' · refreshes every 5s';
 
   if (!d.enabled) {
     $('body').innerHTML = `<div class="empty">No turns recorded yet.<br>
-      Sessions export on their next start — <b>open a new Claude Code session</b> and it will appear here within a minute.</div>`;
+      <b>Open a new Claude Code session</b> — it appears here within a minute.</div>`;
     return;
   }
 
@@ -316,9 +341,13 @@ function render(d) {
     </div>`;
   }).join('');
 
+  // The full explanation lives in the hover title — on screen it earns one line.
+  const limWhy = 'Read straight from the anthropic-ratelimit-unified-* response headers by a '
+    + 'read-only probe every 5 min — the same quota /status shows. The figures under each bar '
+    + 'are what this telemetry observed in that rolling window.';
   const limNote = L.fetched > 0
-    ? `Live from the <code>anthropic-ratelimit-unified-*</code> response headers via a read-only probe every 5&nbsp;min — the same quota <code>/status</code> shows. Utilization is the share of each window consumed. Last checked ${ago(L.fetched)}${L.ok?'':' — <b>stale, last probe failed</b>'}. The breakdown below each bar is what our telemetry observed in that rolling window.`
-    : `Probing… this reads the account's real per-window quota straight from the API's rate-limit headers.`;
+    ? `<span title="${esc(limWhy)}">Live quota · checked ${ago(L.fetched)}${L.ok?'':' · <b>stale, last probe failed</b>'}</span>`
+    : `<span title="${esc(limWhy)}">Probing account quota…</span>`;
 
   const maxAvg = Math.max(0.001, ...d.buckets.map(b => b.avg_sec));
   const buckets = d.buckets.map(b => `
@@ -343,10 +372,14 @@ function render(d) {
       <td>${t.count}</td><td>${secs(t.avg_sec)}</td></tr>`).join('')
       || `<tr><td colspan="3" class="mut">no tool events yet</td></tr>`;
 
-  const recent = (d.recent||[]).map(t => `<tr>
+  // 25 near-identical rows buried the rest of the page; the last 10 tell the same
+  // story in a third of the height.
+  const RECENT_ROWS = 10;
+  const recentAll = d.recent || [];
+  const recent = recentAll.slice(0, RECENT_ROWS).map(t => `<tr>
       <td class="mut">${ago(t.ts)}</td>
       <td class="model">${esc(shortModel(t.model))}</td>
-      <td class="mut">${esc(t.source||'')}</td>
+      <td class="mut">${esc(shortSrc(t.source))}</td>
       <td>${tok(t.out_tokens)}</td>
       <td>${secs(t.dur_sec)}</td>
       <td class="mut">${usd(t.cost_usd)}</td></tr>`).join('');
@@ -359,24 +392,29 @@ function render(d) {
       <div class="kpi"><div class="n">${usd(d.total_cost)}</div><div class="l">total cost</div></div>
     </div>
 
-    <h2>Usage limits — real remaining quota</h2>
+    <h2>Usage limits</h2>
     <div class="windows">${windows}</div>
     <div class="note">${limNote}</div>
 
-    <h2>Performance under load — seconds per turn by how much the task produced</h2>
+    <h2 title="Turns grouped by how many output tokens they produced — bigger tasks take longer.">Speed by output size</h2>
     <div class="buckets">${buckets}</div>
 
-    <h2>By model</h2>
-    <div class="wrap"><table>
-      <thead><tr><th>Model</th><th>Turns</th><th>Avg</th><th>Cost</th></tr></thead>
-      <tbody>${models}</tbody></table></div>
+    <div class="duo">
+      <div>
+        <h2>By model</h2>
+        <div class="wrap"><table>
+          <thead><tr><th>Model</th><th>Turns</th><th>Avg</th><th>Cost</th></tr></thead>
+          <tbody>${models}</tbody></table></div>
+      </div>
+      <div>
+        <h2>Tools</h2>
+        <div class="wrap"><table>
+          <thead><tr><th>Tool</th><th>Calls</th><th>Avg</th></tr></thead>
+          <tbody>${tools}</tbody></table></div>
+      </div>
+    </div>
 
-    <h2>Tool execution time</h2>
-    <div class="wrap"><table>
-      <thead><tr><th>Tool</th><th>Calls</th><th>Avg</th></tr></thead>
-      <tbody>${tools}</tbody></table></div>
-
-    <h2>Recent turns</h2>
+    <h2>Recent turns<span class="hcount">last ${Math.min(RECENT_ROWS, recentAll.length)}</span></h2>
     <div class="wrap"><table>
       <thead><tr><th>When</th><th>Model</th><th>Source</th><th>Out</th><th>Duration</th><th>Cost</th></tr></thead>
       <tbody>${recent}</tbody></table></div>`;
