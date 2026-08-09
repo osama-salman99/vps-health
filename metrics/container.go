@@ -108,6 +108,13 @@ func ReadContainer(t ContainerTarget) ServiceStatus {
 	s.MemPressure = readPressure(scope, "memory.pressure")
 	s.Breakdown = readBreakdown(scope, s.MemMB)
 
+	// The container has no systemd unit to ask, so its cumulative CPU comes from
+	// the same cgroup its memory does. cpu.stat counts microseconds; everything
+	// downstream works in nanoseconds, like systemd's CPUUsageNSec.
+	if usec, ok := readCgroupKV(scope, "cpu.stat")["usage_usec"]; ok {
+		s.CPUNSec = usec * 1000
+	}
+
 	return s
 }
 
@@ -287,8 +294,14 @@ func readCgroupInt(dir, file string) (uint64, bool) {
 
 // readCgroupStat parses memory.stat into its key/value pairs.
 func readCgroupStat(dir string) map[string]uint64 {
+	return readCgroupKV(dir, "memory.stat")
+}
+
+// readCgroupKV parses any of the cgroup v2 "key value" files (memory.stat,
+// cpu.stat, …) into a map.
+func readCgroupKV(dir, file string) map[string]uint64 {
 	out := map[string]uint64{}
-	b, err := os.ReadFile(filepath.Join(dir, "memory.stat"))
+	b, err := os.ReadFile(filepath.Join(dir, file))
 	if err != nil {
 		return out
 	}

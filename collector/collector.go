@@ -110,11 +110,38 @@ var workspace = metrics.ContainerTarget{
 // Services are polled on their own slower clock: each one costs a systemctl call
 // and an HTTP request, and none of it changes second to second.
 func runServices() {
+	// CPU is a counter, not a level: the kernel reports time burned since each
+	// cgroup was created, so a rate needs the previous poll to subtract from.
+	// Keyed on unit, which is unique per row and stable across polls.
+	prevCPU := map[string]uint64{}
+	var prevAt time.Time
+
 	update := func() {
 		atStart := deployer.DeployingAll()
 		statuses := metrics.ReadServiceStatuses(serviceTargets())
 		markDeploying(statuses, atStart)
 		statuses = append(statuses, metrics.ReadContainer(workspace))
+
+		// Ten seconds between polls, deliberately: sampling CPU over a wider
+		// window than the per-second overall figure smooths out the spikes that
+		// make a per-service number jump around and mean nothing.
+		now := time.Now()
+		if !prevAt.IsZero() {
+			elapsed := now.Sub(prevAt)
+			for i := range statuses {
+				if prev, ok := prevCPU[statuses[i].Unit]; ok {
+					statuses[i].CPUPct = metrics.CPUShareOfVPS(prev, statuses[i].CPUNSec, elapsed)
+				}
+			}
+		}
+		prevCPU = make(map[string]uint64, len(statuses))
+		for _, s := range statuses {
+			if s.CPUNSec > 0 {
+				prevCPU[s.Unit] = s.CPUNSec
+			}
+		}
+		prevAt = now
+
 		latestServices.Store(statuses)
 	}
 	update()

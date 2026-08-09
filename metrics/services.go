@@ -43,6 +43,14 @@ type ServiceStatus struct {
 	Enabled   bool    `json:"enabled"` // systemd starts it at boot; false = switched off on purpose
 	UptimeSec float64 `json:"uptime_sec"`
 	MemMB     float64 `json:"mem_mb"`
+	// Share of the whole VPS this is using, 0-100 across all four cores, so it
+	// reads on the same scale as the CPU figure at the top of the page and the
+	// services roughly sum to it. Derived from CPUNSec between two polls.
+	CPUPct float64 `json:"cpu_pct"`
+	// The cumulative counter CPUPct is derived from. The kernel has no "right
+	// now" reading to offer, only this total since the cgroup was created, so the
+	// collector keeps the previous poll and subtracts. Never rendered.
+	CPUNSec uint64 `json:"-"`
 	// The ceiling this thing dies at, 0 when it has none. Without it a memory
 	// figure is just a number: 400 MB is comfortable for one service and the edge
 	// of a throttle-and-thrash for another.
@@ -160,6 +168,11 @@ func describe(t ServiceTarget, props map[string]string, bootUptime float64) Serv
 	if max, err := strconv.ParseUint(props["MemoryMax"], 10, 64); err == nil && max < 1<<62 {
 		s.MemMaxMB = float64(max) / 1024 / 1024
 	}
+	// Same sentinel treatment as memory: "[not set]" on a unit with no accounting.
+	// This is only the running total — the collector turns it into a rate.
+	if cpu, err := strconv.ParseUint(props["CPUUsageNSec"], 10, 64); err == nil && cpu < 1<<62 {
+		s.CPUNSec = cpu
+	}
 	// A unit's cgroup is a file read away, so the kill count and pressure are free.
 	cgroup := filepath.Join("/sys/fs/cgroup/system.slice", t.Unit)
 	s.OOMKills = cgroupOOMKills(cgroup)
@@ -209,6 +222,12 @@ func showUnits(units []string) map[string]map[string]string {
 		"-p", "MemoryCurrent",
 		"-p", "MemoryMax",
 		"-p", "NRestarts",
+		// Cumulative CPU time. It rides along in the call we already make, so
+		// per-service CPU costs no extra process. Note there is nothing to switch
+		// on first: under cgroup v2 accounting is implicit, and the matching
+		// CPUAccounting property reads back as an empty string, which looks
+		// exactly like "disabled" and is not.
+		"-p", "CPUUsageNSec",
 	)
 
 	out, err := exec.CommandContext(ctx, "systemctl", args...).Output()

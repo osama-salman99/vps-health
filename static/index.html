@@ -848,6 +848,15 @@ function fmtRate(mbs) {
   if (kbs < 1024) return (kbs < 10 ? kbs.toFixed(1) : Math.round(kbs)) + ' KB/s';
   return fmt1(mbs) + ' MB/s';
 }
+// A service's CPU, as its share of the whole VPS. One decimal while the number is
+// small, because the difference between a service idling at 0.1% and one quietly
+// burning 3% is the entire reason to show it; whole numbers once it is big enough
+// that the decimal is just noise.
+function fmtPct(p) {
+  if (!p || p < 0.05) return '0%';
+  if (p < 10) return p.toFixed(1) + '%';
+  return Math.round(p) + '%';
+}
 function fmtDuration(sec) {
   if (!sec || sec < 0) return '—';
   const d = Math.floor(sec / 86400);
@@ -1330,6 +1339,18 @@ function metaItems(s) {
       colour: colourFor(s.name),
       val: fmtBytesMB(s.mem_mb),
       cap: s.mem_max_mb ? ` of ${fmtBytesMB(s.mem_max_mb)}` : '' });
+    // CPU sits on the same rows as memory, for the same reason: both come from the
+    // cgroup, so a row with one has the other. Shown even at 0%, rather than
+    // appearing only when busy — an item that comes and goes shifts everything
+    // beside it every ten seconds, and "this service is idle" is worth stating.
+    //
+    // Deliberately not colour-graded. A service using CPU is a service doing work,
+    // not a fault, and the workspace sits near 40% of the VPS all day by design;
+    // painting that red would cry wolf on the normal state of this machine. The
+    // alarm belongs to the overall figure at the top of the page.
+    items.push({ key: 'cpu', kind: 'cpu', val: fmtPct(s.cpu_pct),
+      title: `${(s.cpu_pct || 0).toFixed(1)}% of the whole VPS — all cores together, ` +
+        'the same scale as the CPU figure at the top, so the services add up to it' });
   }
   if (s.oom_kills)  items.push({ key: 'oom', html: `<b class="bad">${s.oom_kills}</b> OOM ${s.oom_kills === 1 ? 'kill' : 'kills'}` });
   if (s.restarts)   items.push({ key: 'restarts', html: `<b>${s.restarts}</b> restarts` });
@@ -1363,6 +1384,7 @@ function syncMeta(host, s) {
       const el = h('span', 'mi');
       if (it.kind === 'up') el.append(document.createTextNode('up '), h('b'));
       else if (it.kind === 'mem') el.append(h('i', 'sw'), document.createTextNode(' '), h('b'), h('span', 'cap'));
+      else if (it.kind === 'cpu') el.append(h('b'), document.createTextNode(' cpu'));
       return el;
     },
     (el, it) => {
@@ -1373,6 +1395,9 @@ function syncMeta(host, s) {
         setText(el, it.level);
       } else if (it.kind === 'up') {
         setText(el.children[0], it.val);
+      } else if (it.kind === 'cpu') {
+        setText(el.children[0], it.val);
+        setAttr(el, 'title', it.title);
       } else if (it.kind === 'mem') {
         setStyle(el.children[0], 'background', it.colour);
         setClass(el.children[1], it.cls);
@@ -1598,12 +1623,18 @@ function renderInfra(services) {
     }
     setHidden(p.note._sw, !s.mem_mb);
     if (s.mem_mb) setStyle(p.note._sw, 'background', colourFor(s.name));
-    const noteTxt = s.mem_mb ? ' ' + fmtBytesMB(s.mem_mb)
+    // These rows are one line each and stay that way; CPU joins the note only when
+    // there is something to say. Infrastructure is idle almost always, so a
+    // permanent "0% cpu" on four rows would be four rows of noise — but the build
+    // watchdog starts a Claude session when master breaks, and that is exactly the
+    // spike worth seeing without opening anything.
+    const cpuTxt = s.cpu_pct >= 1 ? ` · ${fmtPct(s.cpu_pct)} cpu` : '';
+    const noteTxt = (s.mem_mb ? ' ' + fmtBytesMB(s.mem_mb)
       : isDown(s) ? 'down'
       : isOff(s) ? 'off'
       : isUnknown(s) ? 'unknown'
       : s.uptime_sec ? fmtDuration(s.uptime_sec)
-      : '—';
+      : '—') + cpuTxt;
     if (p.note._txt.nodeValue !== noteTxt) p.note._txt.nodeValue = noteTxt;
     return row;
   });
