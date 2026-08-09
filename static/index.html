@@ -1710,7 +1710,9 @@ function apply(d) {
     renderVerdict(d);
   }
 
-  setText($('foot'), `Updated ${new Date(d.ts * 1000).toLocaleTimeString()} · streaming once a second`);
+  // Just the timestamp: the "live" pill already says the stream is connected, and
+  // watching the clock tick tells you the cadence better than naming it does.
+  setText($('foot'), `Updated ${new Date(d.ts * 1000).toLocaleTimeString()}`);
   redraw();
 }
 
