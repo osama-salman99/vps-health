@@ -1177,7 +1177,9 @@ function renderMemBar(d) {
     (svcSegs.length ? '<div class="legend-div"></div>' : '') +
     sysSegs.map(row).join(''));
 
-  setText($('mem-note'), `${fmtBytesMB(total - free)} used of ${fmtBytesMB(total)}`);
+  // Cache is reclaimable, so it doesn't count as "used" here — used is what the
+  // apps and the OS actually hold: total minus free minus cache.
+  setText($('mem-note'), `${fmtBytesMB(Math.max(0, total - free - cache))} used of ${fmtBytesMB(total)}`);
 }
 
 /* ── storage (root filesystem, by category) ─────────────────
