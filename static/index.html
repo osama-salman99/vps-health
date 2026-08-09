@@ -1649,8 +1649,33 @@ function renderCores(cores) {
 /* ── stream ─────────────────────────────────────────────── */
 let lastSeen = 0;
 
+/* Holding a selection pauses repainting. The guarded writers above already skip
+   anything that did not change, but a region whose numbers *did* change has to be
+   rewritten — and that drops a highlight inside it, so text could not be selected
+   for longer than a second. While a selection is live the newest frame is parked
+   and the DOM is left untouched; the moment the selection collapses the parked
+   frame lands, so nothing is lost but the redraws in between.                   */
+let parked = null;
+const hasSelection = () => {
+  const s = window.getSelection();
+  return !!s && s.rangeCount > 0 && !s.isCollapsed;
+};
+document.addEventListener('selectionchange', () => {
+  if (hasSelection() || !parked) return;
+  const d = parked;
+  parked = null;
+  apply(d);
+});
+
 function apply(d) {
   lastSeen = Date.now();
+  if (hasSelection()) {
+    parked = d;
+    // Still connected — but say so, otherwise a frozen dashboard looks broken.
+    setConn(true, 'paused — text selected');
+    return;
+  }
+  setConn(true, 'live');   // clears the paused label when a parked frame lands
 
   // CPU
   push(cpuData, d.cpu.overall);
