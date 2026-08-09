@@ -151,11 +151,10 @@ func main() {
 	// tell "switched off on purpose" apart from "down" (fleet omits disabled).
 	mux.HandleFunc("/api/services", deployer.HandleServices)
 
-	// QA-reports dashboard: the autonomous QA agent's shift reports + metrics,
-	// fetched from the qa-reports repo. Linked from the header on the main page.
-	mux.HandleFunc("/cleanup", deployer.RequireAuth(serveStaticFile("static/cleanup.html", "text/html; charset=utf-8")))
-	mux.HandleFunc("/cleanup/report", deployer.RequireAuth(serveStaticFile("static/report.html", "text/html; charset=utf-8")))
-	mux.HandleFunc("/api/qa-reports", deployer.RequireAuth(handleQAReports))
+	// The QA-reports dashboard (/cleanup, /cleanup/report, /api/qa-reports) was
+	// retired 2026-08-09 along with the QA nav tab: the agent that wrote those
+	// shift reports was retired 2026-08-04, so the page only ever showed a frozen
+	// archive. The reports themselves still live in the qa-reports repo's REPORTS/.
 
 	// Bind loopback only: Caddy reverse-proxies health.example.test to
 	// 127.0.0.1:8200 and the GitHub webhook arrives through Caddy too, so the
