@@ -1574,16 +1574,20 @@ function renderVerdict(d) {
   } else {
     cls = 'ok'; glyph = '✓';
     title = 'All systems operational';
-    const up = svcs.length - off.length;
-    sub = `${up} service${up === 1 ? '' : 's'} up`
-      + (off.length ? ` · ${off.length} switched off` : '')
-      + ` · host up ${fmtDuration(d.host.uptime_sec)}`;
+    // No subline when everything is fine: the counts it recited are all visible
+    // a few hundred pixels below (Services lists every one, with its state), and
+    // host uptime is on the host card. "All systems operational" says it already.
+    sub = '';
   }
 
   setClass(v, 'verdict ' + cls);
   setText($('verdict-glyph'), glyph);
   setText($('verdict-title'), title);
   setText($('verdict-sub'), sub);
+  // An empty <p> still occupies its line-height and margin, which leaves the
+  // healthy card looking bottom-heavy — take it out of flow entirely.
+  const vsub = $('verdict-sub');
+  if (vsub) vsub.style.display = sub ? '' : 'none';
 
   const docTitle = broken.length ? `(${broken.length}) VPS Health` : 'VPS Health';
   if (document.title !== docTitle) document.title = docTitle;
