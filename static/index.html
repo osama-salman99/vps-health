@@ -203,6 +203,10 @@
   .mem-legend { display: inline-grid;
     grid-template-columns: auto auto minmax(120px, 1fr) auto;
     align-items: center; gap: 5px 15px; font-size: 0.8rem; }
+  /* One wrapper per legend row so a row can be patched as a unit; display:contents
+     hands its four cells straight back to the legend's grid, so it lays out
+     exactly as it did when the cells were direct children. */
+  .mem-legend .lrow { display: contents; }
   .mem-legend .lbl { white-space: nowrap; color: var(--ink-soft); }
   .mem-legend .rail { height: 7px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
   .mem-legend .rail > i { display: block; height: 100%; border-radius: 4px; min-width: 2px; }
@@ -874,6 +878,40 @@ function setHTML(el, html) {
   el._html = html;
   el.innerHTML = html;
 }
+function setStyle(el, prop, val) { if (el.style[prop] !== val) el.style[prop] = val; }
+function setAttr(el, name, val) { if (el.getAttribute(name) !== val) el.setAttribute(name, val); }
+function h(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; }
+
+/* syncList is the reason a reading can be held on screen. setHTML still rewrites
+   a whole region whenever any part of it changed, and a region that carries a
+   figure ticking every second changed every second — so the nodes around it were
+   thrown away and rebuilt too, taking any selection with them. This keeps one
+   element per key across frames, creates and removes only what actually appeared
+   or went away, and leaves everything else where it is; the update callback then
+   writes individual fields through the guarded setters above, so a number that
+   did not move is never touched at all.
+
+   `items` are {key, …} objects. create(item) builds the element; update(el, item)
+   fills it in. Keys must be unique within the host.                            */
+function syncList(host, items, create, update) {
+  const kept = host._keyed || new Map();
+  const next = new Map();
+  let prev = null;
+  for (const it of items) {
+    let el = kept.get(it.key);
+    if (el) kept.delete(it.key);
+    else el = create(it);
+    update(el, it);
+    // Move it only if it is not already sitting where it belongs.
+    const want = prev ? prev.nextSibling : host.firstChild;
+    if (el !== want) host.insertBefore(el, want);
+    prev = el;
+    next.set(it.key, el);
+  }
+  for (const el of kept.values()) el.remove();
+  host._keyed = next;
+  host._html = null;   // this host is no longer setHTML's to cache
+}
 
 /* ── series + canvas charts ─────────────────────────────────
    Prefilled with nulls so the newest sample always sits on the right edge and
@@ -1121,6 +1159,66 @@ function assignColours(services) {
   }
 }
 
+/* The memory and storage bars are the same drawing over different units — one
+   carries megabytes, the other bytes — so both read their size through here. */
+const segVal = x => (x.mb !== undefined ? x.mb : x.bytes);
+
+// The stacked bar: one div per slice, sized by flex-grow so the stack divides
+// whatever height the row settles at. Patched rather than rebuilt, which also
+// lets the CSS transition on flex-grow actually run — a rebuilt div starts at
+// its final size and animates nothing.
+function syncBar(host, segs, total, fmt) {
+  syncList(host, segs.map(x => ({ key: x.label, x })),
+    () => h('div'),
+    (el, { x }) => {
+      const v = segVal(x);
+      setClass(el, 'memseg' + (x.hatch ? ' hatch' : ''));
+      setStyle(el, 'flexGrow', String(v));
+      setStyle(el, 'flexShrink', '0');
+      setStyle(el, 'flexBasis', '0%');
+      setStyle(el, 'backgroundColor', x.colour);
+      setAttr(el, 'title', `${x.label} — ${fmt(v)} (${(100 * v / total).toFixed(1)}%)`);
+    });
+}
+
+// The ranked key beside the bar: a swatch, the label, a mini bar scaled to the
+// largest slice, and the figure. `display:contents` on the row wrapper keeps the
+// four cells in the legend's own grid, so grouping the row costs no layout.
+function syncLegend(host, primary, tail, fmt) {
+  const segs = [...primary, ...tail];
+  const max = Math.max(...segs.map(segVal), 1);
+  const items = [
+    ...primary.map(x => ({ key: 'r:' + x.label, x })),
+    ...(primary.length ? [{ key: 'divider' }] : []),
+    ...tail.map(x => ({ key: 'r:' + x.label, x })),
+  ];
+  syncList(host, items,
+    (it) => {
+      if (!it.x) return h('div', 'legend-div');
+      const row = h('div', 'lrow');
+      const rail = h('span', 'rail');
+      rail.appendChild(h('i'));
+      row.append(h('i', 'sw'), h('span', 'lbl'), rail, h('b'));
+      return row;
+    },
+    (el, it) => {
+      const x = it.x;
+      if (!x) return;
+      const [sw, lbl, rail, val] = el.children;
+      const hat = x.hatch ? ' hatch' : '';
+      const v = segVal(x);
+      setClass(sw, 'sw' + hat);
+      setStyle(sw, 'backgroundColor', x.colour);
+      setText(lbl, x.label);
+      setAttr(lbl, 'title', x.title || x.label);
+      const fill = rail.firstChild;
+      setClass(fill, hat.trim());
+      setStyle(fill, 'width', Math.max(2, 100 * v / max).toFixed(1) + '%');
+      setStyle(fill, 'backgroundColor', x.colour);
+      setText(val, fmt(v));
+    });
+}
+
 function renderMemBar(d) {
   const total = d.mem.total_mb;
   if (!total) return;
@@ -1149,28 +1247,13 @@ function renderMemBar(d) {
 
   // Bar is drawn top-down in reverse of the ranked order, so free/cache (green)
   // sit at the top and the biggest service anchors the bottom.
-  setHTML($('membar'), [...segs].reverse().map(x =>
-    `<div class="memseg${x.hatch ? ' hatch' : ''}" style="flex:${x.mb} 0 0;background-color:${x.colour}"
-          title="${esc(x.label)} — ${fmtBytesMB(x.mb)} (${(100 * x.mb / total).toFixed(1)}%)"></div>`
-  ).join(''));
+  syncBar($('membar'), [...segs].reverse(), total, fmtBytesMB);
 
   // An unstacked, ranked read of the bar: one row per slice with a mini bar scaled
   // to the largest slice, so rank is obvious. Named services first, then a divider,
   // then the four non-service slices (smaller-services / system / cache / free).
-  const maxMb = Math.max(...segs.map(x => x.mb), 1);
-  const row = x => {
-    const w = Math.max(2, 100 * x.mb / maxMb).toFixed(1);
-    const h = x.hatch ? ' hatch' : '';
-    return `<i class="sw${h}" style="background-color:${x.colour}"></i>` +
-      `<span class="lbl" title="${esc(x.title || x.label)}">${esc(x.label)}</span>` +
-      `<span class="rail"><i class="${h.trim()}" style="width:${w}%;background-color:${x.colour}"></i></span>` +
-      `<b>${fmtBytesMB(x.mb)}</b>`;
-  };
   const svcSegs = segs.filter(x => !x.sys), sysSegs = segs.filter(x => x.sys);
-  setHTML($('mem-legend'),
-    svcSegs.map(row).join('') +
-    (svcSegs.length ? '<div class="legend-div"></div>' : '') +
-    sysSegs.map(row).join(''));
+  syncLegend($('mem-legend'), svcSegs, sysSegs, fmtBytesMB);
 
   // Cache is reclaimable, so it doesn't count as "used" here — used is what the
   // apps and the OS actually hold: total minus free minus cache.
@@ -1206,27 +1289,12 @@ function renderStorageBar(d) {
   ].filter(x => x.bytes > 0);
 
   // Reversed so Free (green) sits at the top, biggest category at the bottom.
-  setHTML($('storagebar'), [...segs].reverse().map(x =>
-    `<div class="memseg${x.hatch ? ' hatch' : ''}" style="flex:${x.bytes} 0 0;background-color:${x.colour}"
-          title="${esc(x.label)} — ${fmtBytes(x.bytes)} (${(100 * x.bytes / total).toFixed(1)}%)"></div>`
-  ).join(''));
+  syncBar($('storagebar'), [...segs].reverse(), total, fmtBytes);
 
   // A ranked read of the same bar (mini bars scaled to the largest slice), with a
   // divider between the real categories and the Other/Free tail.
-  const maxB = Math.max(...segs.map(x => x.bytes), 1);
-  const row = x => {
-    const w = Math.max(2, 100 * x.bytes / maxB).toFixed(1);
-    const h = x.hatch ? ' hatch' : '';
-    return `<i class="sw${h}" style="background-color:${x.colour}"></i>` +
-      `<span class="lbl" title="${esc(x.title || x.label)}">${esc(x.label)}</span>` +
-      `<span class="rail"><i class="${h.trim()}" style="width:${w}%;background-color:${x.colour}"></i></span>` +
-      `<b>${fmtBytes(x.bytes)}</b>`;
-  };
   const catSegs = segs.filter(x => !x.sys), tailSegs = segs.filter(x => x.sys);
-  setHTML($('storage-legend'),
-    catSegs.map(row).join('') +
-    (catSegs.length ? '<div class="legend-div"></div>' : '') +
-    tailSegs.map(row).join(''));
+  syncLegend($('storage-legend'), catSegs, tailSegs, fmtBytes);
 
   setText($('storage-note'), `${fmtBytes(s.used_bytes)} used of ${fmtBytes(total)}`);
 }
@@ -1285,37 +1353,79 @@ function setIcon(img, name) {
 // when there is no pressure to read at all (a static site, or a kernel without
 // per-cgroup PSI). The word is graded on the server (calm/light/medium/heavy);
 // the tooltip carries the PSI numbers it was graded from.
-function loadPill(s) {
+function metaItems(s) {
+  const items = [];
   const p = s.mem_pressure;
-  if (!p) return '';
-  const title = p.level === 'calm'
-    ? 'memory load calm — not waiting on memory'
-    : `memory load — stalled ${p.some.toFixed(0)}% of the last 60s` +
-      (p.full >= 1 ? ` (fully ${p.full.toFixed(0)}%)` : '');
-  return `<span class="load ${p.level}" title="${esc(title)}">${p.level}</span>`;
-}
-
-function svcMeta(s) {
-  const meta = [];
-  if (s.uptime_sec) meta.push(`up <b>${fmtDuration(s.uptime_sec)}</b>`);
+  if (p) {
+    items.push({ key: 'load', kind: 'load', level: p.level,
+      title: p.level === 'calm'
+        ? 'memory load calm — not waiting on memory'
+        : `memory load — stalled ${p.some.toFixed(0)}% of the last 60s` +
+          (p.full >= 1 ? ` (fully ${p.full.toFixed(0)}%)` : '') });
+  }
+  if (s.uptime_sec) items.push({ key: 'up', kind: 'up', val: fmtDuration(s.uptime_sec) });
   if (s.mem_mb) {
     // Against its own limit, when it has one: 400 MB is roomy for one service and
     // the edge of a throttle-and-thrash for the next. This is the number that was
     // missing when feed-c sat above its MemoryHigh for days.
     const pct = s.mem_max_mb ? 100 * s.mem_mb / s.mem_max_mb : 0;
-    const cls = pct >= 90 ? ' class="bad"' : pct >= 75 ? ' class="warn"' : '';
-    const cap = s.mem_max_mb ? ` <span class="cap">of ${fmtBytesMB(s.mem_max_mb)}</span>` : '';
-    const sw = `<i class="sw" style="background:${colourFor(s.name)}"></i> `;
-    meta.push(`${sw}<b${cls}>${fmtBytesMB(s.mem_mb)}</b>${cap}`);
+    items.push({ key: 'mem', kind: 'mem',
+      cls: pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '',
+      colour: colourFor(s.name),
+      val: fmtBytesMB(s.mem_mb),
+      cap: s.mem_max_mb ? ` of ${fmtBytesMB(s.mem_max_mb)}` : '' });
   }
-  if (s.oom_kills)  meta.push(`<b class="bad">${s.oom_kills}</b> OOM ${s.oom_kills === 1 ? 'kill' : 'kills'}`);
-  if (s.restarts)   meta.push(`<b>${s.restarts}</b> restarts`);
-  if (isStaticSite(s)) meta.push('static site');
-  if (isOff(s))     meta.push('auto-start <b>disabled</b>');
+  if (s.oom_kills)  items.push({ key: 'oom', html: `<b class="bad">${s.oom_kills}</b> OOM ${s.oom_kills === 1 ? 'kill' : 'kills'}` });
+  if (s.restarts)   items.push({ key: 'restarts', html: `<b>${s.restarts}</b> restarts` });
+  if (isStaticSite(s)) items.push({ key: 'static', html: 'static site' });
+  if (isOff(s))     items.push({ key: 'off', html: 'auto-start <b>disabled</b>' });
   // Mid-deploy the health check fails because the unit is stopped on purpose;
   // reporting that as "health failing" states a symptom of nothing.
-  if (s.has_health && !isDeploying(s)) meta.push(s.http_ok ? 'health <b>ok</b>' : 'health <b>failing</b>');
-  return meta.map(m => `<span>${m}</span>`).join('<span class="sep">·</span>');
+  if (s.has_health && !isDeploying(s)) items.push({ key: 'health', html: s.http_ok ? 'health <b>ok</b>' : 'health <b>failing</b>' });
+  return items;
+}
+
+/* The meta line under a card name. Uptime and the memory figure move on every
+   frame while the rest of the line does not, so each item owns its element and
+   only the ticking numbers get written. The separators between items are keyed
+   too, so adding or dropping an item does not disturb the ones around it. */
+function syncMeta(host, s) {
+  // Separators are elements, not a CSS ::before: as their own flex items they
+  // wrap the way they always did, instead of a dot being dragged to the start of
+  // a wrapped line. Keying each one to the item it precedes keeps them stable.
+  const items = [];
+  for (const it of metaItems(s)) {
+    if (it.kind !== 'load' && items.length && items[items.length - 1].kind !== 'load') {
+      items.push({ key: 'sep:' + it.key, sep: true });
+    }
+    items.push(it);
+  }
+  syncList(host, items,
+    (it) => {
+      if (it.sep) { const e = h('span', 'sep'); e.textContent = '·'; return e; }
+      if (it.kind === 'load') return h('span');
+      const el = h('span', 'mi');
+      if (it.kind === 'up') el.append(document.createTextNode('up '), h('b'));
+      else if (it.kind === 'mem') el.append(h('i', 'sw'), document.createTextNode(' '), h('b'), h('span', 'cap'));
+      return el;
+    },
+    (el, it) => {
+      if (it.sep) return;
+      if (it.kind === 'load') {
+        setClass(el, 'load ' + it.level);
+        setAttr(el, 'title', it.title);
+        setText(el, it.level);
+      } else if (it.kind === 'up') {
+        setText(el.children[0], it.val);
+      } else if (it.kind === 'mem') {
+        setStyle(el.children[0], 'background', it.colour);
+        setClass(el.children[1], it.cls);
+        setText(el.children[1], it.val);
+        setText(el.children[2], it.cap);
+      } else {
+        setHTML(el, it.html);
+      }
+    });
 }
 
 function svcVer(s) {
@@ -1444,7 +1554,7 @@ function fillCard(s, store) {
       });
     }
   }
-  setHTML(p.meta, loadPill(s) + svcMeta(s));
+  syncMeta(p.meta, s);
   renderSplit(p.split, s);
 
   const verHTML = svcVer(s);
@@ -1522,13 +1632,23 @@ function renderInfra(services) {
     // Show the memory these are now ordered by, carrying the same swatch as its
     // slice of the bar. An order whose key is invisible just reads as arbitrary;
     // uptime only fills in when there is no reading to show.
-    setHTML(p.note, s.mem_mb
-      ? `<i class="sw" style="background:${colourFor(s.name)}"></i> ${fmtBytesMB(s.mem_mb)}`
+    // The figure ticks every second; give it its own text node so the swatch
+    // beside it is not thrown away and rebuilt along with it.
+    if (!p.note._sw) {
+      p.note.textContent = '';
+      p.note._sw = h('i', 'sw');
+      p.note._txt = document.createTextNode('');
+      p.note.append(p.note._sw, p.note._txt);
+    }
+    setHidden(p.note._sw, !s.mem_mb);
+    if (s.mem_mb) setStyle(p.note._sw, 'background', colourFor(s.name));
+    const noteTxt = s.mem_mb ? ' ' + fmtBytesMB(s.mem_mb)
       : isDown(s) ? 'down'
       : isOff(s) ? 'off'
       : isUnknown(s) ? 'unknown'
       : s.uptime_sec ? fmtDuration(s.uptime_sec)
-      : '—');
+      : '—';
+    if (p.note._txt.nodeValue !== noteTxt) p.note._txt.nodeValue = noteTxt;
     return row;
   });
   place($('infra'), rows, infraRows);
@@ -1620,7 +1740,11 @@ function renderKPIs(d) {
   // it only means something against the number of cores there are to run on, and
   // 0.4 is idle here but would be a queue on a single-core machine. So show the
   // ceiling next to it, which is also the number the amber/red thresholds use.
-  setHTML($('k-load'), `${fmt1(d.host.load1)}<small> of ${cores}</small>`);
+  const kl = $('k-load');
+  if (!kl._n) { kl.textContent = ''; kl._n = document.createTextNode(''); kl._s = h('small'); kl.append(kl._n, kl._s); }
+  const l1 = fmt1(d.host.load1);
+  if (kl._n.nodeValue !== l1) kl._n.nodeValue = l1;
+  setText(kl._s, ` of ${cores}`);
   setText($('k-load-sub'),
     `${Math.round(loadPct)}% of ${cores} core${cores === 1 ? '' : 's'} · ${fmt1(d.host.load5)} · ${fmt1(d.host.load15)} (5m · 15m)`);
   setClass($('kpi-load'), 'kpi ' + level(loadPct));
@@ -1649,33 +1773,8 @@ function renderCores(cores) {
 /* ── stream ─────────────────────────────────────────────── */
 let lastSeen = 0;
 
-/* Holding a selection pauses repainting. The guarded writers above already skip
-   anything that did not change, but a region whose numbers *did* change has to be
-   rewritten — and that drops a highlight inside it, so text could not be selected
-   for longer than a second. While a selection is live the newest frame is parked
-   and the DOM is left untouched; the moment the selection collapses the parked
-   frame lands, so nothing is lost but the redraws in between.                   */
-let parked = null;
-const hasSelection = () => {
-  const s = window.getSelection();
-  return !!s && s.rangeCount > 0 && !s.isCollapsed;
-};
-document.addEventListener('selectionchange', () => {
-  if (hasSelection() || !parked) return;
-  const d = parked;
-  parked = null;
-  apply(d);
-});
-
 function apply(d) {
   lastSeen = Date.now();
-  if (hasSelection()) {
-    parked = d;
-    // Still connected — but say so, otherwise a frozen dashboard looks broken.
-    setConn(true, 'paused — text selected');
-    return;
-  }
-  setConn(true, 'live');   // clears the paused label when a parked frame lands
 
   // CPU
   push(cpuData, d.cpu.overall);
@@ -1719,10 +1818,21 @@ function apply(d) {
     const rx = nets.reduce((a, n) => a + n.rx_mbs, 0);
     const tx = nets.reduce((a, n) => a + n.tx_mbs, 0);
     setText($('net-val'), fmtRate(rx + tx));
-    setHTML($('net-legend'), nets.map(n =>
-      `<span><i style="background:#16a34a"></i>${esc(n.iface)} in <b>${fmtRate(n.rx_mbs)}</b></span>
-       <span><i style="background:#2f6fed"></i>${esc(n.iface)} out <b>${fmtRate(n.tx_mbs)}</b></span>`
-    ).join(''));
+    // Both figures move every second; keyed rows mean only the two <b>s are
+    // rewritten, not the whole legend around them.
+    const netItems = [];
+    for (const n of nets) {
+      netItems.push({ key: n.iface + ':in',  colour: '#16a34a', label: n.iface + ' in ',  val: fmtRate(n.rx_mbs) });
+      netItems.push({ key: n.iface + ':out', colour: '#2f6fed', label: n.iface + ' out ', val: fmtRate(n.tx_mbs) });
+    }
+    syncList($('net-legend'), netItems,
+      () => { const s = h('span'); s.append(h('i'), document.createTextNode(''), h('b')); return s; },
+      (el, it) => {
+        const [sw, txt, val] = [el.children[0], el.childNodes[1], el.children[1]];
+        setStyle(sw, 'background', it.colour);
+        if (txt.nodeValue !== it.label) txt.nodeValue = it.label;
+        setText(val, it.val);
+      });
   }
 
   // Services, verdict
