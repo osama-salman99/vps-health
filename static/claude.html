@@ -47,9 +47,6 @@
   .bk .big small { font-size:.9rem; color:var(--faint); font-weight:600; }
   .bar { height:7px; background:var(--line-soft); border-radius:4px; overflow:hidden; margin:11px 0 9px; }
   .bar i { display:block; height:100%; background:var(--blue); border-radius:4px; transition:width .5s ease; }
-  .bk.low   .bar i { background:var(--green); }
-  .bk.medium .bar i { background:var(--blue); }
-  .bk.high  .bar i { background:var(--amber); }
   .bk .pp { display:flex; flex-wrap:wrap; gap:8px 15px; color:var(--faint); font-size:.76rem; }
   .bk .pp b { color:var(--soft); font-variant-numeric:tabular-nums; }
 
@@ -168,10 +165,6 @@ h2::before { content:""; width:11px; height:2px; background:var(--signal); borde
 .kpi .n { letter-spacing:-.02em; }
 .kpi .l, .bk .rng { color:var(--faint); }
 
-/* buckets: bring the accent into the mid-load bar */
-.bk.low .bar i { background:var(--green); }
-.bk.medium .bar i { background:var(--signal); }
-.bk.high .bar i { background:var(--amber); }
 
 /* window quota bars */
 .win .pbar i.g { background:var(--green); }
@@ -258,7 +251,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
 
 /* The one-line quota note reads as a caption, not a paragraph. */
 .note{ font-size:.75rem; margin-top:10px; }
-.note [title]{ cursor:help; border-bottom:1px dotted var(--line); padding-bottom:1px; }
+.note [title]{ cursor:help; border-bottom:1px dotted #b9c6bf; padding-bottom:1px; }
 </style>
 </head>
 <body>
