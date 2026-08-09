@@ -163,7 +163,10 @@
   /* Memory and Storage sit side by side on a wide screen. Memory keeps its bar on
      the right, Storage on the left, so the two bars meet in the middle with the
      legends flanking the outer edges. */
-  .mem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; }
+  /* margin-bottom matches a normal section's, so "Services" below clears the
+     bars instead of crowding them (the bar is taller than the legend on a
+     phone, and section margins don't collapse out of a grid item). */
+  .mem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; margin-bottom: 26px; }
   .mem-grid > section { margin-bottom: 0; }
   /* Memory's bar is on the right, so flip its header row to put the "Memory"
      title over the bar (and the used/total note over the legend) — mirroring
@@ -649,18 +652,11 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
   .card.expanded { grid-column:1 / -1; }
   .card.expanded .card-ver:not([hidden]) { display:block; }
 
-  /* Memory & Storage: show only the bar (+ the used/total note); tap the section
-     to reveal the per-slice legend. */
-  #mem-section, #storage-section { cursor:pointer; }
-  #mem-section h3, #storage-section h3 { display:inline-block; }
-  #mem-section h3::after, #storage-section h3::after { content:"\203A"; margin-left:7px; color:var(--ink-faint);
-    font-weight:700; display:inline-block; transition:transform .2s; }
-  #mem-section.mem-expanded h3::after, #storage-section.mem-expanded h3::after { transform:rotate(90deg); }
-  #mem-section .mem-legend, #storage-section .mem-legend { display:none; }
-  /* On a phone the stacked bar already carries the proportions, so drop the mini
+  /* Memory & Storage are always open — there is no collapsing them.
+     On a phone the stacked bar already carries the proportions, so drop the mini
      bars and lay the key out as plain name-left / value-right rows that fit the
      narrow width without wrapping the value. */
-  #mem-section.mem-expanded .mem-legend, #storage-section.mem-expanded .mem-legend { display:grid; grid-template-columns:auto 1fr auto; flex:1; min-width:0; }
+  #mem-section .mem-legend, #storage-section .mem-legend { display:grid; grid-template-columns:auto 1fr auto; flex:1; min-width:0; }
   #mem-section .mem-legend .rail, #storage-section .mem-legend .rail { display:none; }
 }
 </style>
@@ -1749,14 +1745,6 @@ async function loadDeployInfo() {
 }
 
 window.addEventListener('resize', redraw);
-
-// On phones the memory & storage sections show only the bar; tap to reveal the legend.
-$('mem-section')?.addEventListener('click', () => {
-  if (isNarrow()) $('mem-section').classList.toggle('mem-expanded');
-});
-$('storage-section')?.addEventListener('click', () => {
-  if (isNarrow()) $('storage-section').classList.toggle('mem-expanded');
-});
 
 loadDeployInfo();
 setInterval(loadDeployInfo, 60000);
