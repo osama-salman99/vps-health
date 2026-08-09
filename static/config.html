@@ -8,6 +8,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <script src="/spa.js"></script>
+<script src="/dom.js"></script>
 <style>
   :root {
     --bg: #0d1117;
@@ -89,6 +90,10 @@
   /* Fixed-width name column so the status badge lands at the same x on every row;
      a rare longer name ellipsizes (full name in the title) rather than push it. */
   .svc-nm { flex: 0 0 206px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The badges share one wrapper so they can be patched as a unit; display:contents
+     hands them straight back to the name row's flex layout, so they space and wrap
+     exactly as they did when each badge was a direct child. */
+  .svc-name .badges { display: contents; }
   .svc-name a { color: inherit; text-decoration: none; }
   .svc-name a:hover { color: var(--blue); }
   /* Version / freshness / uptime as fixed columns, so where "up to date" and the
@@ -523,18 +528,225 @@ button.link.danger{ color:var(--red); } button.link.danger:hover{ color:var(--re
     const paused = status.filter(s => !s.enabled);
     const stale = status.filter(isStale);
 
-    $('summary').innerHTML = `
-      <div class="stat good"><div class="n">${up.length}</div><div class="l">Running</div></div>
-      <div class="stat ${down.length ? 'bad' : ''}"><div class="n">${down.length}</div><div class="l">Down</div></div>
-      <div class="stat ${stale.length ? 'warn' : ''}"><div class="n">${stale.length}</div><div class="l">Outdated</div></div>
-      <div class="stat ${paused.length ? 'off' : ''}"><div class="n">${paused.length}</div><div class="l">Paused</div></div>
-      <div class="stat"><div class="n">${status.length}</div><div class="l">Services</div></div>`;
+    // Five tiles that never change shape, only their numbers — so they are built
+    // once and then only the numbers are written.
+    const tiles = [
+      { key: 'up',     n: up.length,     l: 'Running',  cls: 'good' },
+      { key: 'down',   n: down.length,   l: 'Down',     cls: down.length ? 'bad' : '' },
+      { key: 'stale',  n: stale.length,  l: 'Outdated', cls: stale.length ? 'warn' : '' },
+      { key: 'paused', n: paused.length, l: 'Paused',   cls: paused.length ? 'off' : '' },
+      { key: 'total',  n: status.length, l: 'Services', cls: '' },
+    ];
+    syncList($('summary'), tiles,
+      () => { const el = h('div'); el.append(h('div', 'n'), h('div', 'l')); return el; },
+      (el, t) => {
+        setClass(el, 'stat' + (t.cls ? ' ' + t.cls : ''));
+        setText(el.children[0], String(t.n));
+        setText(el.children[1], t.l);
+      });
+  }
+
+  /* The card scaffolding — lamp, name, version line, buttons, the Details panel —
+     is identical for every service and on every refresh; only the labels inside it
+     move. It is built once per service, and the listeners are bound to that one
+     element, so a refresh can no longer collapse a panel you opened, wipe a field
+     you were typing in, or drop text you had selected. */
+  const CARD_HTML = `
+    <div class="svc-main">
+      <span class="lamp"></span>
+      <div class="svc-id">
+        <div class="svc-name"><span class="svc-nm"></span><span class="badges"></span></div>
+        <div class="svc-sub">
+          <span class="ver-wrap"></span>
+          <span class="fresh-wrap"></span>
+          <span class="ago-wrap"></span>
+        </div>
+      </div>
+      <div class="svc-act">
+        <button data-act="redeploy"></button>
+        <button class="link" data-act="adv">Details</button>
+        <button class="link danger" data-act="decom" title="Stop this service and remove the installed build">Decommission</button>
+        <label class="sw" title="Auto-deploy">
+          <input type="checkbox" data-act="toggle">
+          <span></span>
+        </label>
+      </div>
+    </div>
+    <div class="adv" hidden>
+      <div class="grid2">
+        <div class="f"><label>Repository</label><input type="text" data-k="repo"></div>
+        <div class="f"><label>systemd unit</label><input type="text" data-k="unit"></div>
+        <div class="f"><label>Installs to</label><input type="text" data-k="target"></div>
+        <div class="f"><label>Artifact type</label><input type="text" data-k="kind"></div>
+        <div class="f"><label>Asset pattern</label><input type="text" data-k="asset_pattern"></div>
+        <div class="f"><label>Health check URL</label><input type="text" data-k="health_url"></div>
+        <div class="f"><label>Public URL</label><input type="text" data-k="public_url"></div>
+      </div>
+    </div>`;
+
+  function buildCard() {
+    const card = h('div', 'svc');
+    card.innerHTML = CARD_HTML;
+    // Every listener reads the service and its status off the card rather than
+    // closing over them: the card outlives the refresh, and /api/status hands back
+    // fresh objects each time.
+    card.querySelector('[data-act="toggle"]').addEventListener('change', (e) => {
+      card._svc.enabled = e.target.checked;
+      markDirty();
+      renderServices();
+    });
+
+    card.querySelector('[data-act="adv"]').addEventListener('click', () => {
+      const d = card.querySelector('.adv');
+      d.hidden = !d.hidden;
+    });
+
+    card.querySelectorAll('[data-k]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        card._svc[inp.dataset.k] = inp.value;
+        markDirty();
+      });
+    });
+
+    const rb = card.querySelector('[data-act="redeploy"]');
+    rb.addEventListener('click', async () => {
+      const svc = card._svc;
+      // Hold the button in its pressed state until the request has had time to
+      // land: a refresh arriving in between must not put "Redeploy" back on a
+      // button that is mid-flight.
+      rb._pending = true;
+      rb.disabled = true; rb.textContent = 'Deploying…';
+      try {
+        const r = await fetch('/api/redeploy/' + encodeURIComponent(svc.name), { method: 'POST' });
+        toast(r.ok ? `Redeploying ${svc.name} — this page will catch up on its own` : `Could not redeploy ${svc.name}`, r.ok);
+      } catch { toast('Could not reach the server', false); }
+      setTimeout(() => { rb._pending = false; refresh(); }, 4000);
+    });
+
+    // Destructive and not undoable by another click, so spell out what goes and
+    // what stays before doing it — the difference between this and a teardown is
+    // the whole reason it is safe to have behind a button.
+    const db = card.querySelector('[data-act="decom"]');
+    db.addEventListener('click', async () => {
+      const svc = card._svc;
+      const keeps = svc.unit ? 'The systemd unit, Caddy block and data directory stay' : 'The repo entry stays';
+      const lines = [
+        `Decommission ${svc.name}?`, '',
+        svc.unit ? `• stop and disable ${svc.unit}` : '• (no unit to stop)',
+        `• delete the installed build at ${svc.target || '—'}`,
+        '• switch auto-deploy off', '',
+        `${keeps}, so Redeploy can bring it back.`
+      ];
+      if (!confirm(lines.join('\n'))) return;
+      db._pending = true;
+      db.disabled = true; db.textContent = 'Decommissioning…';
+      try {
+        const r = await fetch('/api/decommission/' + encodeURIComponent(svc.name), { method: 'POST' });
+        const d = await r.json().catch(() => ({}));
+        toast(r.ok ? `Decommissioned ${svc.name}` : `Could not decommission ${svc.name}: ${d.error || r.status}`, r.ok);
+        if (d.steps && d.steps.length) console.log(`decommission ${svc.name}:`, d.steps);
+      } catch { toast('Could not reach the server', false); }
+      // The server switched auto-deploy off. Mirror that here AND in the saved
+      // baseline — otherwise this page still holds `enabled: true` and the next
+      // Save would put the service straight back into the deploy loop. Only this
+      // one field is touched, so edits in progress elsewhere survive.
+      svc.enabled = false;
+      const base = saved && saved.services && saved.services.find(s => s.name === svc.name);
+      if (base) base.enabled = false;
+      db._pending = false;
+      db.disabled = false; db.textContent = 'Decommission';
+      markDirty();
+      await refresh();
+    });
+
+    return card;
+  }
+
+  function fillCard(card, svc, st) {
+    card._svc = svc;
+    card._st = st;
+
+    const isStatic = !svc.unit;
+    const busy = !!st.deploying;
+    const up = st.state === 'active' || (isStatic && st.tag);
+    const down = !busy && (st.state === 'inactive' || st.state === 'unknown');
+    const stale = isStale(st);
+
+    setClass(card, 'svc' + (svc.enabled ? '' : ' off'));
+
+    // Deploying wins over everything: it explains the state, and it is the state
+    // the other labels would otherwise be guessing wrong about.
+    const lamp = busy ? 'busy' : !svc.enabled ? 'na' : up ? 'up' : down ? 'down' : 'na';
+    setClass(card.querySelector('.lamp'), 'lamp ' + lamp);
+
+    const url = st.has_health ? svc.health_url : null;
+    const nm = card.querySelector('.svc-nm');
+    setAttr(nm, 'title', svc.name);
+    setHTML(nm, url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(svc.name)}</a>` : esc(svc.name));
+
+    // Paused and decommissioned are both "switched off", but only one still has
+    // a build sitting on disk — worth telling apart, since it is the difference
+    // between flipping the toggle back on and a full redeploy.
+    const badge = busy
+      ? '<span class="badge busy">Deploying</span>'
+      : !svc.enabled
+      ? (st.tag || st.state === 'active'
+          ? '<span class="badge paused">Paused</span>'
+          : '<span class="badge gone" title="Nothing is installed — press Redeploy to bring it back.">Not deployed</span>')
+      : up ? '<span class="badge up">Running</span>'
+      : down ? '<span class="badge down">Down</span>'
+      : '<span class="badge na">—</span>';
+    const staleBadge = stale ? ' <span class="badge stale">Update available</span>' : '';
+    // Shown when the newest release used up all its retries and gave up: the poller
+    // will not try it again on its own, so the Retry button below is the way back.
+    // A failed latest release is either still auto-retrying on a backoff (amber)
+    // or has spent its auto-retries and is waiting for a human (red).
+    const failedBadge = st.failed
+      ? (st.failed_permanent
+          ? ' <span class="badge failed" title="The latest release failed every automatic retry. Press Retry to try again.">Deploy failed</span>'
+          : ' <span class="badge retrying" title="The latest release failed and is auto-retrying with backoff. Press Retry to try now.">Retrying…</span>')
+      : '';
+    setHTML(card.querySelector('.badges'), badge + staleBadge + failedBadge);
+
+    // Version: what is running, and how it compares to the newest release —
+    // except mid-deploy, when what matters is the one coming in.
+    const verHTML = busy && st.deploy_tag
+      ? `<span class="ver">${st.tag ? esc(st.tag) : 'nothing'}</span><span class="arrow"> → </span><span class="ver new">${esc(st.deploy_tag)}</span>`
+      : !st.tag
+      ? '<span class="ver">no release yet</span>'
+      : stale
+        ? `<span class="ver old">${esc(st.tag)}</span><span class="arrow"> → </span><span class="ver">${esc(st.latest)}</span>`
+        : `<span class="ver">${esc(st.tag)}</span>`;
+    setHTML(card.querySelector('.ver-wrap'), verHTML);
+
+    setHTML(card.querySelector('.fresh-wrap'), st.up_to_date
+      ? '<span class="fresh-txt">up to date</span>'
+      : st.latest_err
+        ? `<span class="unk-txt" title="${esc(st.latest_err)}">latest unknown</span>`
+        : '');
+
+    // The only part of the card that moves on its own, so it gets its own node:
+    // rewriting "4 minutes ago" must not disturb the version beside it.
+    setText(card.querySelector('.ago-wrap'), ago(st.deployed_at));
+
+    const rb = card.querySelector('[data-act="redeploy"]');
+    if (!rb._pending) {
+      setClass(rb, st.failed_permanent ? 'retry' : '');
+      setProp(rb, 'disabled', busy);
+      setText(rb, busy ? 'Deploying…' : st.failed ? (st.failed_permanent ? 'Retry' : 'Retry now') : stale ? 'Update' : 'Redeploy');
+    }
+
+    // Decommissioning is only meaningful while there is something installed or
+    // running to take away — and never for vps-health, which is the process that
+    // would have to stop itself and delete its own binary to do it.
+    const db = card.querySelector('[data-act="decom"]');
+    setHidden(db, !(!busy && !isSelf(svc) && (!!st.tag || st.state === 'active')));
+
+    setProp(card.querySelector('[data-act="toggle"]'), 'checked', !!svc.enabled);
+    card.querySelectorAll('[data-k]').forEach(inp => setValue(inp, svc[inp.dataset.k] || ''));
   }
 
   function renderServices() {
-    const list = $('list');
-    list.innerHTML = '';
-
     // Order by how much each service is still part of the running fleet: live
     // ones first, then switched off but still installed, then nothing deployed at
     // all (decommissioned, or configured but never deployed). What you no longer
@@ -551,166 +763,16 @@ button.link.danger{ color:var(--red); } button.link.danger:hover{ color:var(--re
       .map((svc, i) => ({ svc, i, st: status.find(s => s.name === svc.name) || {} }))
       .sort((a, b) => tierOf(a.svc, a.st) - tierOf(b.svc, b.st) || a.i - b.i);
 
-    ordered.forEach(({ svc, st }) => {
-      const isStatic = !svc.unit;
-      const busy = !!st.deploying;
-      const up = st.state === 'active' || (isStatic && st.tag);
-      const down = !busy && (st.state === 'inactive' || st.state === 'unknown');
+    // Clear the "Loading…" placeholder the page ships with. syncList only removes
+    // the elements it put there itself, so anything already in the list would
+    // otherwise sit below the cards forever.
+    scaffold($('list'), '');
 
-      const card = document.createElement('div');
-      card.className = 'svc' + (svc.enabled ? '' : ' off');
-
-      // Deploying wins over everything: it explains the state, and it is the state
-      // the other labels would otherwise be guessing wrong about.
-      const lamp = busy ? 'busy' : !svc.enabled ? 'na' : up ? 'up' : down ? 'down' : 'na';
-      // Paused and decommissioned are both "switched off", but only one still has
-      // a build sitting on disk — worth telling apart, since it is the difference
-      // between flipping the toggle back on and a full redeploy.
-      const badge = busy
-        ? '<span class="badge busy">Deploying</span>'
-        : !svc.enabled
-        ? (st.tag || st.state === 'active'
-            ? '<span class="badge paused">Paused</span>'
-            : '<span class="badge gone" title="Nothing is installed — press Redeploy to bring it back.">Not deployed</span>')
-        : up ? '<span class="badge up">Running</span>'
-        : down ? '<span class="badge down">Down</span>'
-        : '<span class="badge na">—</span>';
-
-      const url = st.has_health ? svc.health_url : null;
-      const nameHTML = url
-        ? `<a href="${url}" target="_blank" rel="noopener">${svc.name}</a>`
-        : svc.name;
-
-      // Version: what is running, and how it compares to the newest release —
-      // except mid-deploy, when what matters is the one coming in.
-      const stale = isStale(st);
-      const verHTML = busy && st.deploy_tag
-        ? `<span class="ver">${st.tag ? esc(st.tag) : 'nothing'}</span><span class="arrow"> → </span><span class="ver new">${esc(st.deploy_tag)}</span>`
-        : !st.tag
-        ? '<span class="ver">no release yet</span>'
-        : stale
-          ? `<span class="ver old">${esc(st.tag)}</span><span class="arrow"> → </span><span class="ver">${esc(st.latest)}</span>`
-          : `<span class="ver">${esc(st.tag)}</span>`;
-
-      const freshness = st.up_to_date
-        ? '<span class="fresh-txt">up to date</span>'
-        : st.latest_err
-          ? `<span class="unk-txt" title="${esc(st.latest_err)}">latest unknown</span>`
-          : '';
-
-      // Decommissioning is only meaningful while there is something installed or
-      // running to take away — and never for vps-health, which is the process that
-      // would have to stop itself and delete its own binary to do it.
-      const canDecom = !busy && !isSelf(svc) && (!!st.tag || st.state === 'active');
-
-      const staleBadge = stale ? ' <span class="badge stale">Update available</span>' : '';
-      // Shown when the newest release used up all its retries and gave up: the poller
-      // will not try it again on its own, so the Retry button below is the way back.
-      // A failed latest release is either still auto-retrying on a backoff (amber)
-      // or has spent its auto-retries and is waiting for a human (red).
-      const failedBadge = st.failed
-        ? (st.failed_permanent
-            ? ' <span class="badge failed" title="The latest release failed every automatic retry. Press Retry to try again.">Deploy failed</span>'
-            : ' <span class="badge retrying" title="The latest release failed and is auto-retrying with backoff. Press Retry to try now.">Retrying…</span>')
-        : '';
-
-      card.innerHTML = `
-        <div class="svc-main">
-          <span class="lamp ${lamp}"></span>
-          <div class="svc-id">
-            <div class="svc-name"><span class="svc-nm" title="${esc(svc.name)}">${nameHTML}</span> ${badge}${staleBadge}${failedBadge}</div>
-            <div class="svc-sub">
-              <span class="ver-wrap">${verHTML}</span>
-              <span class="fresh-wrap">${freshness}</span>
-              <span class="ago-wrap">${ago(st.deployed_at)}</span>
-            </div>
-          </div>
-          <div class="svc-act">
-            <button class="${st.failed_permanent ? 'retry' : ''}" data-act="redeploy" ${busy ? 'disabled' : ''}>${busy ? 'Deploying…' : st.failed ? (st.failed_permanent ? 'Retry' : 'Retry now') : stale ? 'Update' : 'Redeploy'}</button>
-            <button class="link" data-act="adv">Details</button>
-            ${canDecom ? '<button class="link danger" data-act="decom" title="Stop this service and remove the installed build">Decommission</button>' : ''}
-            <label class="sw" title="Auto-deploy">
-              <input type="checkbox" ${svc.enabled ? 'checked' : ''} data-act="toggle">
-              <span></span>
-            </label>
-          </div>
-        </div>
-        <div class="adv" hidden>
-          <div class="grid2">
-            <div class="f"><label>Repository</label><input type="text" data-k="repo" value="${svc.repo || ''}"></div>
-            <div class="f"><label>systemd unit</label><input type="text" data-k="unit" value="${svc.unit || ''}"></div>
-            <div class="f"><label>Installs to</label><input type="text" data-k="target" value="${svc.target || ''}"></div>
-            <div class="f"><label>Artifact type</label><input type="text" data-k="kind" value="${svc.kind || ''}"></div>
-            <div class="f"><label>Asset pattern</label><input type="text" data-k="asset_pattern" value="${svc.asset_pattern || ''}"></div>
-            <div class="f"><label>Health check URL</label><input type="text" data-k="health_url" value="${svc.health_url || ''}"></div>
-            <div class="f"><label>Public URL</label><input type="text" data-k="public_url" value="${svc.public_url || ''}"></div>
-          </div>
-        </div>`;
-
-      card.querySelector('[data-act="toggle"]').addEventListener('change', (e) => {
-        svc.enabled = e.target.checked;
-        card.classList.toggle('off', !svc.enabled);
-        markDirty();
-        renderServices();
-      });
-
-      card.querySelector('[data-act="adv"]').addEventListener('click', () => {
-        const d = card.querySelector('.adv');
-        d.hidden = !d.hidden;
-      });
-
-      card.querySelectorAll('[data-k]').forEach(inp => {
-        inp.addEventListener('input', () => {
-          svc[inp.dataset.k] = inp.value;
-          markDirty();
-        });
-      });
-
-      const rb = card.querySelector('[data-act="redeploy"]');
-      const rbLabel = rb.textContent;
-      rb.addEventListener('click', async () => {
-        rb.disabled = true; rb.textContent = 'Deploying…';
-        try {
-          const r = await fetch('/api/redeploy/' + encodeURIComponent(svc.name), { method: 'POST' });
-          toast(r.ok ? `Redeploying ${svc.name} — refresh in a moment` : `Could not redeploy ${svc.name}`, r.ok);
-        } catch { toast('Could not reach the server', false); }
-        setTimeout(() => { rb.disabled = false; rb.textContent = rbLabel; refresh(); }, 4000);
-      });
-
-      // Destructive and not undoable by another click, so spell out what goes and
-      // what stays before doing it — the difference between this and a teardown is
-      // the whole reason it is safe to have behind a button.
-      const db = card.querySelector('[data-act="decom"]');
-      if (db) db.addEventListener('click', async () => {
-        const keeps = svc.unit ? 'The systemd unit, Caddy block and data directory stay' : 'The repo entry stays';
-        const lines = [
-          `Decommission ${svc.name}?`, '',
-          svc.unit ? `• stop and disable ${svc.unit}` : '• (no unit to stop)',
-          `• delete the installed build at ${svc.target || '—'}`,
-          '• switch auto-deploy off', '',
-          `${keeps}, so Redeploy can bring it back.`
-        ];
-        if (!confirm(lines.join('\n'))) return;
-        db.disabled = true; db.textContent = 'Decommissioning…';
-        try {
-          const r = await fetch('/api/decommission/' + encodeURIComponent(svc.name), { method: 'POST' });
-          const d = await r.json().catch(() => ({}));
-          toast(r.ok ? `Decommissioned ${svc.name}` : `Could not decommission ${svc.name}: ${d.error || r.status}`, r.ok);
-          if (d.steps && d.steps.length) console.log(`decommission ${svc.name}:`, d.steps);
-        } catch { toast('Could not reach the server', false); }
-        // The server switched auto-deploy off. Mirror that here AND in the saved
-        // baseline — otherwise this page still holds `enabled: true` and the next
-        // Save would put the service straight back into the deploy loop. Only this
-        // one field is touched, so edits in progress elsewhere survive.
-        svc.enabled = false;
-        const base = saved && saved.services && saved.services.find(s => s.name === svc.name);
-        if (base) base.enabled = false;
-        markDirty();
-        await refresh();
-      });
-
-      list.appendChild(card);
-    });
+    // Keyed by service name, so flipping a toggle re-sorts by moving cards rather
+    // than rebuilding all of them.
+    syncList($('list'), ordered.map(o => ({ key: o.svc.name, ...o })),
+      buildCard,
+      (card, { svc, st }) => fillCard(card, svc, st));
   }
 
   $('gen').addEventListener('click', () => {
@@ -794,7 +856,7 @@ button.link.danger{ color:var(--red); } button.link.danger:hover{ color:var(--re
       saved = clone(cfg);
       paint();
     } catch (e) {
-      $('list').innerHTML = '<div class="empty">Could not load configuration.</div>';
+      scaffold($('list'), '<div class="empty">Could not load configuration.</div>');
     }
   })();
 

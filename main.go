@@ -22,6 +22,11 @@ import (
 //go:embed static
 var staticFS embed.FS
 
+// Scripts every page loads from <head>: client-side navigation, and the guarded
+// DOM writers each page uses to update itself in place. Both get a route and a
+// per-deploy cache-busting query.
+var sharedScripts = []string{"spa.js", "dom.js"}
+
 // Build version, set at link time via -ldflags "-X main.version=v<run>".
 // Served uncached at /version and baked into every HTML page's bottom-left
 // badge, so a stale cached tab shows red against the running build.
@@ -38,12 +43,14 @@ func versionBadge() []byte {
 // withBadge inserts the version badge just before the last </body> in an HTML
 // document. If there is no </body> it returns the document unchanged.
 func withBadge(data []byte) []byte {
-	// Cache-bust the shared nav script per deploy: /spa.js is edge-cached for hours
-	// (a proxy rule overrides its no-cache), so without a version query a fix to it
+	// Cache-bust the shared scripts per deploy: they are edge-cached for hours (a
+	// proxy rule overrides their no-cache), so without a version query a fix to one
 	// would not reach browsers. The HTML itself is no-cache, so a fresh page always
 	// points at the current version.
 	if version != "dev" {
-		data = bytes.Replace(data, []byte(`src="/spa.js"`), []byte(`src="/spa.js?v=`+version+`"`), 1)
+		for _, name := range sharedScripts {
+			data = bytes.Replace(data, []byte(`src="/`+name+`"`), []byte(`src="/`+name+`?v=`+version+`"`), 1)
+		}
 	}
 	i := bytes.LastIndex(data, []byte("</body>"))
 	if i < 0 {
@@ -108,18 +115,22 @@ func main() {
 	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
 	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
 	mux.HandleFunc("/icons/", serveIcon)
-	// Client-side navigation script, shared by every page. No auth (it holds no
-	// data) and no-cache so a deploy's version is picked up on the next load.
-	mux.HandleFunc("/spa.js", func(w http.ResponseWriter, r *http.Request) {
-		data, err := staticFS.ReadFile("static/spa.js")
-		if err != nil {
-			http.Error(w, "not found", http.StatusNotFound)
-			return
-		}
-		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-cache")
-		w.Write(data)
-	})
+	// Client-side navigation, and the DOM helpers every page patches itself with.
+	// Both are shared by every page, hold no data (so no auth) and are served
+	// no-cache so a deploy's version is picked up on the next load.
+	for _, name := range sharedScripts {
+		path := "static/" + name
+		mux.HandleFunc("/"+name, func(w http.ResponseWriter, r *http.Request) {
+			data, err := staticFS.ReadFile(path)
+			if err != nil {
+				http.Error(w, "not found", http.StatusNotFound)
+				return
+			}
+			w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Write(data)
+		})
+	}
 	mux.HandleFunc("/events", deployer.RequireAuth(serveSSE))
 
 	// GitHub calls this; it authenticates with an HMAC signature, not a session.

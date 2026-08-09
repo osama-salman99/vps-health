@@ -8,6 +8,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <script src="/spa.js"></script>
+<script src="/dom.js"></script>
 <style>
   :root {
     --bg:#0d1117; --panel:#161b22; --panel2:#1c2129; --line:#30363d; --line-soft:#21262d;
@@ -289,14 +290,27 @@ const ago = ts => { const s=Math.max(0,Date.now()/1000-ts); if(s<90)return Math.
 const shortModel = m => (m||'').replace(/^claude-/,'').replace(/-\d{8}$/,'');
 
 function render(d) {
-  $('foot').textContent = 'Updated ' + new Date((d.updated||0)*1000).toLocaleTimeString()
-    + ' · refreshes every 5s';
+  // Just the timestamp: watching the clock tick tells you the cadence better
+  // than naming it does.
+  $('foot').textContent = 'Updated ' + new Date((d.updated||0)*1000).toLocaleTimeString();
 
   if (!d.enabled) {
-    $('body').innerHTML = `<div class="empty">No turns recorded yet.<br>
-      <b>Open a new Claude Code session</b> — it appears here within a minute.</div>`;
+    scaffold($('body'), `<div class="empty">No turns recorded yet.<br>
+      <b>Open a new Claude Code session</b> — it appears here within a minute.</div>`);
     return;
   }
+
+  /* Everything below this line is the same shape on every refresh — the same
+     headings, the same table headers, the same empty cells. It is built once and
+     then only filled in, so a five-second refresh no longer drops the text you
+     were reading, snaps a scrolled table back to the left, or restarts the bar
+     animations from zero. */
+  scaffold($('body'), SKELETON);
+
+  setText($('k-turns'), String(d.turns));
+  setText($('k-sessions'), String(d.sessions));
+  setText($('k-out'), tok(d.total_out_tokens));
+  setText($('k-cost'), usd(d.total_cost));
 
   const winLabel = {'5h':'5-hour limit','7d':'weekly limit'};
   const L = d.limits || {};
@@ -306,120 +320,228 @@ function render(d) {
   const until = ts => { let s=(ts||0)-Date.now()/1000; if(s<=0)return 'now';
     const h=Math.floor(s/3600), m=Math.floor((s%3600)/60); return h?`${h}h ${m}m`:`${m}m`; };
 
-  const windows = (d.windows||[]).map(w => {
-    const lim = limOf[w.label] || {};
-    const has = L.fetched > 0 && lim.utilization !== undefined;
-    const used = has ? lim.utilization*100 : 0;
-    const cls = used >= 85 ? 'r' : used >= 60 ? 'y' : 'g';
-    const st = stMap[lim.status] || ['ok', lim.status||''];
-    const pill = has && lim.status ? `<span class="lpill ${st[0]}">${st[1]}</span>` : '';
-    const binding = has && L.representative === claimOf[w.label] ? `<span class="badge">binding</span>` : '';
-    const bar = has ? `
-      <div class="big">${(100-used).toFixed(0)}%<small> left</small></div>
-      <div class="pbar"><i class="${cls}" style="width:${used.toFixed(1)}%"></i></div>
-      <div class="spent"><span><b>${used.toFixed(0)}%</b> used</span><span>resets in ${until(lim.reset)}</span></div>`
-      : `<div class="big mut" style="font-size:1.15rem">quota unavailable</div>
-         <div class="note" style="margin:7px 0 2px">${esc(L.err||'probe pending…')}</div>`;
-    return `
-    <div class="win">
-      <div class="h"><span class="lab">${winLabel[w.label]||esc(w.label)}${binding}</span>${pill}</div>
-      ${bar}
-      <div class="brk">
-        <span>${w.turns} turns</span>
-        <span>in <b>${tok(w.in_tokens)}</b></span>
-        <span>out <b>${tok(w.out_tokens)}</b></span>
-        <span>cache <b>${tok(w.cache_read)}</b></span>
-        <span>cost <b>${usd(w.cost)}</b></span>
-      </div>
-    </div>`;
-  }).join('');
+  /* The percentage left and the reset countdown move on every refresh while the
+     rest of a window card does not, so each card keeps its elements and only
+     those two figures get rewritten. It is also what lets the usage bar animate:
+     a bar that is rebuilt starts at its new width and slides nowhere. */
+  syncList($('windows'), (d.windows||[]).map(w => ({ key: w.label, w })),
+    () => {
+      const el = h('div', 'win');
+      const head = h('div', 'h');
+      const lab = h('span', 'lab');
+      lab.append(document.createTextNode(''), h('span', 'badge'));
+      head.append(lab, h('span', 'lpill'));
+      const big = h('div', 'big');
+      big.append(document.createTextNode(''), h('small'));
+      const pbar = h('div', 'pbar');
+      pbar.appendChild(h('i'));
+      const spent = h('div', 'spent');
+      const usedTxt = h('span'); usedTxt.append(h('b'), document.createTextNode(' used'));
+      spent.append(usedTxt, h('span'));
+      const err = h('div', 'note');
+      err.style.margin = '7px 0 2px';
+      const brk = h('div', 'brk');
+      for (let i = 0; i < 5; i++) {
+        const s = h('span');
+        s.append(document.createTextNode(''), h('b'));
+        brk.appendChild(s);
+      }
+      el.append(head, big, pbar, spent, err, brk);
+      return el;
+    },
+    (el, { key, w }) => {
+      const lim = limOf[key] || {};
+      const has = L.fetched > 0 && lim.utilization !== undefined;
+      const used = has ? lim.utilization*100 : 0;
+      const st = stMap[lim.status] || ['ok', lim.status||''];
+      const [head, big, pbar, spent, err, brk] = el.children;
+      const [lab, pill] = head.children;
+
+      lab.firstChild.nodeValue = winLabel[key] || key;
+      setHidden(lab.children[0], !(has && L.representative === claimOf[key]));
+      setText(lab.children[0], 'binding');
+      setHidden(pill, !(has && lim.status));
+      setClass(pill, 'lpill ' + st[0]);
+      setText(pill, st[1]);
+
+      // Without a quota reading there is nothing to draw a bar from, so the card
+      // says so in place of the number rather than showing a confident 100%.
+      setClass(big, has ? 'big' : 'big mut');
+      setStyle(big, 'fontSize', has ? '' : '1.15rem');
+      big.firstChild.nodeValue = has ? (100-used).toFixed(0)+'%' : 'quota unavailable';
+      setText(big.children[0], has ? ' left' : '');
+      // Hidden through display, not the hidden attribute: .spent sets display:flex
+      // in the stylesheet, and an author rule beats the browser's own [hidden].
+      setStyle(pbar, 'display', has ? '' : 'none');
+      setStyle(spent, 'display', has ? '' : 'none');
+      setStyle(err, 'display', has ? 'none' : '');
+      if (has) {
+        setClass(pbar.firstChild, used >= 85 ? 'r' : used >= 60 ? 'y' : 'g');
+        setStyle(pbar.firstChild, 'width', used.toFixed(1)+'%');
+        setText(spent.children[0].firstChild, used.toFixed(0)+'%');
+        setText(spent.children[1], 'resets in ' + until(lim.reset));
+      } else {
+        setText(err, L.err || 'probe pending…');
+      }
+
+      const cells = [[w.turns+' turns', null], ['in ', tok(w.in_tokens)], ['out ', tok(w.out_tokens)],
+                     ['cache ', tok(w.cache_read)], ['cost ', usd(w.cost)]];
+      cells.forEach(([txt, bold], i) => {
+        const s = brk.children[i];
+        if (s.firstChild.nodeValue !== txt) s.firstChild.nodeValue = txt;
+        setText(s.children[0], bold || '');
+      });
+    });
+
 
   // The full explanation lives in the hover title — on screen it earns one line.
   const limWhy = 'Read straight from the anthropic-ratelimit-unified-* response headers by a '
     + 'read-only probe every 5 min — the same quota /status shows. The figures under each bar '
     + 'are what this telemetry observed in that rolling window.';
-  const limNote = L.fetched > 0
-    ? `<span title="${esc(limWhy)}">Live quota · checked ${ago(L.fetched)}${L.ok?'':' · <b>stale, last probe failed</b>'}</span>`
-    : `<span title="${esc(limWhy)}">Probing account quota…</span>`;
+  const noteEl = $('limnote').firstElementChild;
+  const [noteTxt, noteBad] = noteEl.children;
+  setAttr(noteEl, 'title', limWhy);
+  setText(noteTxt, L.fetched > 0
+    ? `Live quota · checked ${ago(L.fetched)}` + (L.ok ? '' : ' · ')
+    : 'Probing account quota…');
+  setHidden(noteBad, !(L.fetched > 0) || !!L.ok);
+  setText(noteBad, 'stale, last probe failed');
 
   const maxAvg = Math.max(0.001, ...d.buckets.map(b => b.avg_sec));
-  const buckets = d.buckets.map(b => `
-    <div class="bk ${b.name}">
-      <div class="h"><span class="name">${b.name}</span><span class="rng">${esc(b.range)}</span></div>
-      <div class="big">${b.count ? secs(b.avg_sec) : '—'}<small> avg</small></div>
-      <div class="bar"><i style="width:${b.count ? Math.max(3,100*b.avg_sec/maxAvg) : 0}%"></i></div>
-      <div class="pp"><span>p50 <b>${b.count?secs(b.p50_sec):'—'}</b></span>
-        <span>p95 <b>${b.count?secs(b.p95_sec):'—'}</b></span>
-        <span>tok/s <b>${b.count?Math.round(b.tok_per_sec):'—'}</b></span>
-        <span>n <b>${b.count}</b></span></div>
-    </div>`).join('');
+  syncList($('buckets'), d.buckets.map(b => ({ key: b.name, b })),
+    () => {
+      const el = h('div', 'bk');
+      const head = h('div', 'h');
+      head.append(h('span', 'name'), h('span', 'rng'));
+      const big = h('div', 'big');
+      big.append(document.createTextNode(''), h('small'));
+      setText(big.children[0], ' avg');
+      const bar = h('div', 'bar');
+      bar.appendChild(h('i'));
+      const pp = h('div', 'pp');
+      for (let i = 0; i < 4; i++) {
+        const s = h('span');
+        s.append(document.createTextNode(''), h('b'));
+        pp.appendChild(s);
+      }
+      el.append(head, big, bar, pp);
+      return el;
+    },
+    (el, { b }) => {
+      const [head, big, bar, pp] = el.children;
+      setClass(el, 'bk ' + b.name);
+      setText(head.children[0], b.name);
+      setText(head.children[1], b.range);
+      big.firstChild.nodeValue = b.count ? secs(b.avg_sec) : '—';
+      setStyle(bar.firstChild, 'width', (b.count ? Math.max(3, 100*b.avg_sec/maxAvg) : 0) + '%');
+      const cells = [['p50 ', b.count?secs(b.p50_sec):'—'], ['p95 ', b.count?secs(b.p95_sec):'—'],
+                     ['tok/s ', b.count?String(Math.round(b.tok_per_sec)):'—'], ['n ', String(b.count)]];
+      cells.forEach(([txt, bold], i) => {
+        const s = pp.children[i];
+        if (s.firstChild.nodeValue !== txt) s.firstChild.nodeValue = txt;
+        setText(s.children[0], bold);
+      });
+    });
+
+  // The two small tables and the recent-turns list are all "a bar in the first
+  // cell, plain figures after it", so one row builder covers all three.
+  const row = (bar, n) => () => {
+    const tr = h('tr');
+    if (bar) { const td = h('td'); td.append(h('i'), h('span')); tr.appendChild(td); }
+    for (let i = bar ? 1 : 0; i < n; i++) tr.appendChild(h('td'));
+    return tr;
+  };
+  const fillBar = (tr, cls, width, label) => {
+    const td = tr.children[0];
+    setClass(td, cls + ' mbar');
+    setStyle(td.children[0], 'width', width + '%');
+    setText(td.children[1], label);
+  };
+  const fillCells = (tr, from, vals) => vals.forEach((v, i) => {
+    setClass(tr.children[from + i], v[1] || '');
+    setText(tr.children[from + i], v[0]);
+  });
 
   const maxModel = Math.max(1, ...d.by_model.map(m => m.count));
-  const models = d.by_model.map(m => `<tr>
-      <td class="model mbar"><i style="width:${100*m.count/maxModel}%"></i><span>${esc(shortModel(m.model))}</span></td>
-      <td>${m.count}</td><td>${secs(m.avg_sec)}</td><td class="mut">${usd(m.cost)}</td></tr>`).join('');
+  syncList($('models'), d.by_model.map(m => ({ key: m.model, m })), row(true, 4),
+    (tr, { m }) => {
+      fillBar(tr, 'model', 100*m.count/maxModel, shortModel(m.model));
+      fillCells(tr, 1, [[String(m.count)], [secs(m.avg_sec)], [usd(m.cost), 'mut']]);
+    });
 
-  const maxTool = Math.max(1, ...(d.tools||[]).map(t => t.count));
-  const tools = (d.tools||[]).map(t => `<tr>
-      <td class="tool mbar"><i style="width:${100*t.count/maxTool}%"></i><span>${esc(t.tool||'?')}</span></td>
-      <td>${t.count}</td><td>${secs(t.avg_sec)}</td></tr>`).join('')
-      || `<tr><td colspan="3" class="mut">no tool events yet</td></tr>`;
+  const toolList = d.tools || [];
+  const maxTool = Math.max(1, ...toolList.map(t => t.count));
+  syncList($('tools'),
+    toolList.length ? toolList.map(t => ({ key: t.tool || '?', t })) : [{ key: '__empty' }],
+    (it) => {
+      if (it.key === '__empty') {
+        const tr = h('tr'); const td = h('td', 'mut');
+        td.colSpan = 3; td.textContent = 'no tool events yet';
+        tr.appendChild(td); return tr;
+      }
+      return row(true, 3)();
+    },
+    (tr, { t }) => {
+      if (!t) return;
+      fillBar(tr, 'tool', 100*t.count/maxTool, t.tool || '?');
+      fillCells(tr, 1, [[String(t.count)], [secs(t.avg_sec)]]);
+    });
 
   // 25 near-identical rows buried the rest of the page; the last 10 tell the same
   // story in a third of the height.
   const RECENT_ROWS = 10;
   const recentAll = d.recent || [];
-  const recent = recentAll.slice(0, RECENT_ROWS).map(t => `<tr>
-      <td class="mut">${ago(t.ts)}</td>
-      <td class="model">${esc(shortModel(t.model))}</td>
-      <td class="mut">${esc(shortSrc(t.source))}</td>
-      <td>${tok(t.out_tokens)}</td>
-      <td>${secs(t.dur_sec)}</td>
-      <td class="mut">${usd(t.cost_usd)}</td></tr>`).join('');
-
-  const html = `
-    <div class="kpis">
-      <div class="kpi"><div class="n">${d.turns}</div><div class="l">turns observed</div></div>
-      <div class="kpi"><div class="n">${d.sessions}</div><div class="l">sessions seen</div></div>
-      <div class="kpi"><div class="n">${tok(d.total_out_tokens)}</div><div class="l">output tokens</div></div>
-      <div class="kpi"><div class="n">${usd(d.total_cost)}</div><div class="l">total cost</div></div>
-    </div>
-
-    <h2>Usage limits</h2>
-    <div class="windows">${windows}</div>
-    <div class="note">${limNote}</div>
-
-    <h2 title="Turns grouped by how many output tokens they produced — bigger tasks take longer.">Speed by output size</h2>
-    <div class="buckets">${buckets}</div>
-
-    <div class="duo">
-      <div>
-        <h2>By model</h2>
-        <div class="wrap"><table>
-          <thead><tr><th>Model</th><th>Turns</th><th>Avg</th><th>Cost</th></tr></thead>
-          <tbody>${models}</tbody></table></div>
-      </div>
-      <div>
-        <h2>Tools</h2>
-        <div class="wrap"><table>
-          <thead><tr><th>Tool</th><th>Calls</th><th>Avg</th></tr></thead>
-          <tbody>${tools}</tbody></table></div>
-      </div>
-    </div>
-
-    <h2>Recent turns<span class="hcount">last ${Math.min(RECENT_ROWS, recentAll.length)}</span></h2>
-    <div class="wrap"><table>
-      <thead><tr><th>When</th><th>Model</th><th>Source</th><th>Out</th><th>Duration</th><th>Cost</th></tr></thead>
-      <tbody>${recent}</tbody></table></div>`;
-
-  // Rebuilding innerHTML recreates the scrollable table wrappers, which would
-  // snap their horizontal scroll back to 0 every refresh. Preserve each one.
-  const scrolls = [...document.querySelectorAll('#body .wrap')].map(el => el.scrollLeft);
-  $('body').innerHTML = html;
-  document.querySelectorAll('#body .wrap').forEach((el, i) => {
-    if (scrolls[i]) el.scrollLeft = scrolls[i];
+  // Keyed by the turn itself, not by row number: a new turn arriving at the top
+  // then pushes the others down instead of renumbering — and rewriting — all ten.
+  const seen = new Set();
+  const recentItems = recentAll.slice(0, RECENT_ROWS).map(t => {
+    let key = `${t.ts}|${t.source}|${t.out_tokens}`;
+    while (seen.has(key)) key += '·';
+    seen.add(key);
+    return { key, t };
   });
+  syncList($('recent'), recentItems, row(false, 6), (tr, { t }) => {
+    fillCells(tr, 0, [[ago(t.ts), 'mut'], [shortModel(t.model), 'model'], [shortSrc(t.source), 'mut'],
+                      [tok(t.out_tokens)], [secs(t.dur_sec)], [usd(t.cost_usd), 'mut']]);
+  });
+  setText($('recent-count'), 'last ' + Math.min(RECENT_ROWS, recentAll.length));
 }
+
+
+const SKELETON = `
+  <div class="kpis">
+    <div class="kpi"><div class="n" id="k-turns"></div><div class="l">turns observed</div></div>
+    <div class="kpi"><div class="n" id="k-sessions"></div><div class="l">sessions seen</div></div>
+    <div class="kpi"><div class="n" id="k-out"></div><div class="l">output tokens</div></div>
+    <div class="kpi"><div class="n" id="k-cost"></div><div class="l">total cost</div></div>
+  </div>
+
+  <h2>Usage limits</h2>
+  <div class="windows" id="windows"></div>
+  <div class="note" id="limnote"><span><span class="ltxt"></span><b></b></span></div>
+
+  <h2 title="Turns grouped by how many output tokens they produced \u2014 bigger tasks take longer.">Speed by output size</h2>
+  <div class="buckets" id="buckets"></div>
+
+  <div class="duo">
+    <div>
+      <h2>By model</h2>
+      <div class="wrap"><table>
+        <thead><tr><th>Model</th><th>Turns</th><th>Avg</th><th>Cost</th></tr></thead>
+        <tbody id="models"></tbody></table></div>
+    </div>
+    <div>
+      <h2>Tools</h2>
+      <div class="wrap"><table>
+        <thead><tr><th>Tool</th><th>Calls</th><th>Avg</th></tr></thead>
+        <tbody id="tools"></tbody></table></div>
+    </div>
+  </div>
+
+  <h2>Recent turns<span class="hcount" id="recent-count"></span></h2>
+  <div class="wrap"><table>
+    <thead><tr><th>When</th><th>Model</th><th>Source</th><th>Out</th><th>Duration</th><th>Cost</th></tr></thead>
+    <tbody id="recent"></tbody></table></div>`;
 
 async function tick() {
   try {

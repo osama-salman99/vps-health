@@ -9,6 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <script src="/spa.js"></script>
+<script src="/dom.js"></script>
 <style>
   :root {
     --bg: #0d1117;
@@ -863,55 +864,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
 const level = (pct) => pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '';
 
 /* ── writing to the DOM ─────────────────────────────────────
-   A frame arrives every second, but most of what is on the page did not change
-   in that second. Assigning textContent replaces the text node even when the
-   string is identical, which drops any selection the reader is holding — so the
-   page could not be highlighted for longer than a second. These write only on an
-   actual change, and an unchanged node is left alone.                          */
-function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
-function setClass(el, cls) { if (el.className !== cls) el.className = cls; }
-// Assigning an attribute rewrites it even when the value is identical, so this is
-// a real write, not a no-op: guard it like the rest.
-function setHidden(el, hidden) { if (el.hidden !== hidden) el.hidden = hidden; }
-function setHTML(el, html) {
-  if (el._html === html) return;   // cached: reading innerHTML back would serialize the DOM
-  el._html = html;
-  el.innerHTML = html;
-}
-function setStyle(el, prop, val) { if (el.style[prop] !== val) el.style[prop] = val; }
-function setAttr(el, name, val) { if (el.getAttribute(name) !== val) el.setAttribute(name, val); }
-function h(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; }
-
-/* syncList is the reason a reading can be held on screen. setHTML still rewrites
-   a whole region whenever any part of it changed, and a region that carries a
-   figure ticking every second changed every second — so the nodes around it were
-   thrown away and rebuilt too, taking any selection with them. This keeps one
-   element per key across frames, creates and removes only what actually appeared
-   or went away, and leaves everything else where it is; the update callback then
-   writes individual fields through the guarded setters above, so a number that
-   did not move is never touched at all.
-
-   `items` are {key, …} objects. create(item) builds the element; update(el, item)
-   fills it in. Keys must be unique within the host.                            */
-function syncList(host, items, create, update) {
-  const kept = host._keyed || new Map();
-  const next = new Map();
-  let prev = null;
-  for (const it of items) {
-    let el = kept.get(it.key);
-    if (el) kept.delete(it.key);
-    else el = create(it);
-    update(el, it);
-    // Move it only if it is not already sitting where it belongs.
-    const want = prev ? prev.nextSibling : host.firstChild;
-    if (el !== want) host.insertBefore(el, want);
-    prev = el;
-    next.set(it.key, el);
-  }
-  for (const el of kept.values()) el.remove();
-  host._keyed = next;
-  host._html = null;   // this host is no longer setHTML's to cache
-}
+   setText, setClass, setHidden, setHTML, setStyle, setAttr, h and syncList all
+   live in /dom.js now, shared with the Claude and Deploy tabs, which repaint on
+   their own timers and had the same problem. Nothing here changed; the comments
+   explaining why each write is guarded moved with them.                        */
 
 /* ── series + canvas charts ─────────────────────────────────
    Prefilled with nulls so the newest sample always sits on the right edge and
