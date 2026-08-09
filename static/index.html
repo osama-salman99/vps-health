@@ -156,14 +156,19 @@
     --free:      #3fb950;  /* yours right now */
   }
 
+  /* The bar is vertical: a fixed-width column standing beside its legend. Segment
+     heights come from flex-grow (proportional to the value) so the stack divides
+     whatever height the row settles at — which is the legend's, via stretch — with
+     no dependency on a definite parent height. */
+  .mem-row { display: flex; align-items: stretch; gap: 18px; }
   .membar {
-    display: flex; gap: 2px;              /* the gap IS the separator — no borders */
-    height: 26px; margin-bottom: 10px;
+    display: flex; flex-direction: column; gap: 2px;   /* the gap IS the separator — no borders */
+    width: 60px; min-height: 240px; flex: none;        /* fixed width; height stretches to the legend */
     background: var(--line-soft); border-radius: 6px; overflow: hidden;
   }
-  .memseg { height: 100%; min-width: 2px; transition: width .6s ease; }
-  .memseg:first-child { border-radius: 6px 0 0 6px; }
-  .memseg:last-child  { border-radius: 0 6px 6px 0; }
+  .memseg { width: 100%; min-height: 2px; transition: flex-grow .6s ease; }
+  .memseg:first-child { border-radius: 6px 6px 0 0; }
+  .memseg:last-child  { border-radius: 0 0 6px 6px; }
 
   /* An unstacked, ranked read of the same bar: one row per slice, biggest first,
      each with a mini proportion bar (scaled to the largest slice) so the order is
@@ -500,8 +505,8 @@ h3::before { display:none; }
 .sec-note { color:var(--ink-faint); font-size:.8rem; font-family:var(--sans); }
 
 /* ---- memory bar ---- */
-.membar { height:30px; border-radius:10px; background:var(--line-soft); }
-.memseg:first-child { border-radius:10px 0 0 10px; } .memseg:last-child { border-radius:0 10px 10px 0; }
+.membar { width:60px; min-height:240px; border-radius:12px; background:var(--line-soft); }
+.memseg:first-child { border-radius:12px 12px 0 0; } .memseg:last-child { border-radius:0 0 12px 12px; }
 .mem-legend { font-size:.79rem; }
 .mem-legend b { color:var(--ink); }
 .card-meta b, .split-legend b { color:var(--ink-soft); }
@@ -633,7 +638,7 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
   /* On a phone the stacked bar already carries the proportions, so drop the mini
      bars and lay the key out as plain name-left / value-right rows that fit the
      narrow width without wrapping the value. */
-  #mem-section.mem-expanded .mem-legend, #storage-section.mem-expanded .mem-legend { display:grid; grid-template-columns:auto 1fr auto; margin-top:10px; }
+  #mem-section.mem-expanded .mem-legend, #storage-section.mem-expanded .mem-legend { display:grid; grid-template-columns:auto 1fr auto; flex:1; min-width:0; }
   #mem-section .mem-legend .rail, #storage-section .mem-legend .rail { display:none; }
 }
 </style>
@@ -693,8 +698,10 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
       <h3>Memory</h3>
       <span class="sec-note" id="mem-note"></span>
     </div>
-    <div class="membar" id="membar"></div>
-    <div class="mem-legend" id="mem-legend"></div>
+    <div class="mem-row">
+      <div class="mem-legend" id="mem-legend"></div>
+      <div class="membar" id="membar"></div>
+    </div>
   </section>
 
   <section id="storage-section">
@@ -702,8 +709,10 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
       <h3>Storage</h3>
       <span class="sec-note" id="storage-note"></span>
     </div>
-    <div class="membar" id="storagebar"></div>
-    <div class="mem-legend" id="storage-legend"></div>
+    <div class="mem-row">
+      <div class="membar" id="storagebar"></div>
+      <div class="mem-legend" id="storage-legend"></div>
+    </div>
   </section>
 
   <section>
@@ -1120,7 +1129,7 @@ function renderMemBar(d) {
   ].filter(x => x.mb > 0);
 
   setHTML($('membar'), segs.map(x =>
-    `<div class="memseg" style="width:${(100 * x.mb / total).toFixed(2)}%;background:${x.colour}"
+    `<div class="memseg" style="flex:${x.mb} 0 0;background:${x.colour}"
           title="${esc(x.label)} — ${fmtBytesMB(x.mb)} (${(100 * x.mb / total).toFixed(1)}%)"></div>`
   ).join(''));
 
@@ -1173,7 +1182,7 @@ function renderStorageBar(d) {
   ].filter(x => x.bytes > 0);
 
   setHTML($('storagebar'), segs.map(x =>
-    `<div class="memseg" style="width:${(100 * x.bytes / total).toFixed(2)}%;background:${x.colour}"
+    `<div class="memseg" style="flex:${x.bytes} 0 0;background:${x.colour}"
           title="${esc(x.label)} — ${fmtBytes(x.bytes)} (${(100 * x.bytes / total).toFixed(1)}%)"></div>`
   ).join(''));
 
