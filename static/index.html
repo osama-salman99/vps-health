@@ -131,20 +131,39 @@
   .kpi.warn .v { color: var(--amber); }
   .kpi.bad  .v { color: var(--red); }
 
-  /* ---------- memory bar ----------
-     Six service hues, chosen by running a colour-blindness check rather than by
-     eye: worst any-pair deltaE is 13.6 under protan/deutan/tritan, and all six
-     clear 3:1 on the panel. Red and amber are reserved for danger and green for
-     free memory, which leaves the cyan-blue-pink arc — hence a blue family with
-     cyan and pink accents. */
+  /* ---------- service colours ----------
+     One colour per service, used by both the memory bar and the CPU-by-service
+     chart, so a swatch means the same thing wherever it appears on the page.
+
+     Fourteen of them, because there are thirteen services and every one of them
+     is now named rather than swept into a "smaller services" heap. Seven hues
+     spread evenly round the wheel, each at two darknesses; the paler seven come
+     first, so the services big enough to be seen in the memory bar get the
+     livelier end.
+
+     Fourteen is more than colour alone can honestly carry, and this is measured
+     rather than eyeballed: against the white card all fourteen clear 3:1, none
+     of them is so weak it reads as grey, but the closest pair is about half as
+     far apart as the ideal and closer still to someone who is colour-blind.
+     Which is why nothing here depends on colour alone — every band is named in
+     the key beneath the chart and every slice is named beside the bar. The
+     colour ties a mark to its row; the row says which service it is. */
   :root {
-    --svc-1: #79c0ff;
-    --svc-2: #1f6feb;
-    --svc-3: #f778ba;
-    --svc-4: #58a6ff;
-    --svc-5: #39c5cf;
-    --svc-6: #7d8fd6;
-    --svc-rest:  #8b949e;  /* the small services, folded together */
+    --svc-1:  #0095d5;
+    --svc-2:  #d06829;
+    --svc-3:  #00a49d;
+    --svc-4:  #b167c0;
+    --svc-5:  #aa8400;
+    --svc-6:  #747de2;
+    --svc-7:  #d15d7d;
+    --svc-8:  #006498;
+    --svc-9:  #923e00;
+    --svc-10: #7b3e86;
+    --svc-11: #836100;
+    --svc-12: #4a50a2;
+    --svc-13: #008e86;
+    --svc-14: #933451;
+    --svc-rest:  #8b949e;  /* only if there are ever more services than colours */
     --sys:       #656c76;  /* everything else running on the VPS */
 
     /* Free memory and page cache are the same colour one step apart, because
@@ -362,6 +381,9 @@
      actually read. Written as ordinary words rather than in the title's small
      capitals, so it reads as a note and not as part of the name. */
   .panel-head .t small { text-transform: none; letter-spacing: 0; font-weight: 500; opacity: .85; white-space: nowrap; }
+  /* On a phone the name and its qualifier need two lines; break between them
+     rather than through the middle of the name. */
+  .panel-head .t .tname { white-space: nowrap; }
   .panel-head .v { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .panel-head .v small { font-size: 0.75rem; color: var(--ink-faint); font-weight: 600; }
   .chart { position: relative; height: 132px; }
@@ -370,6 +392,26 @@
   .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 9px; font-size: 0.74rem; color: var(--ink-faint); }
   .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
   .legend b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* The key under the CPU-by-service chart. Every service is named there, which
+     is a dozen rows and more — far too many for the wrapping line of text the
+     other charts use, where each entry starts wherever the one before it ended.
+     A grid instead: swatch, name and figure each get a column, so the swatches
+     line up down one edge and the figures down the other, and the rows flow into
+     as many columns as the panel is wide enough to hold. */
+  .svc-key {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 2px 24px; margin-top: 12px; font-size: 0.75rem;
+  }
+  .svc-key .krow {
+    display: grid; grid-template-columns: 9px minmax(0, 1fr) auto;
+    align-items: center; gap: 8px; padding: 1px 0;
+  }
+  .svc-key i { width: 9px; height: 9px; border-radius: 2px; }
+  .svc-key .lbl { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .svc-key b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  /* Idle all minute: still listed, but quietened so the busy ones carry the eye. */
+  .svc-key .quiet { opacity: .45; }
 
   /* per-core strip — one bar per core, so a single pegged core is visible even
      when the overall line looks calm */
@@ -786,11 +828,11 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
 
       <div class="panel">
         <div class="panel-head">
-          <span class="t">CPU by service<small> · 10-second average</small></span>
+          <span class="t"><span class="tname">CPU by service</span><small> · 10-second average</small></span>
           <span class="v num" title="Every service added up, as a share of the whole VPS — all four cores together, the same scale as the CPU figure beside it. Lower than that figure whenever something has just spiked: this is averaged over ten seconds, and a spike a second long barely moves a ten-second average."><span id="svccpu-val">—</span><small>%</small></span>
         </div>
         <div class="chart"><canvas id="svccpu-chart"></canvas></div>
-        <div class="legend" id="svccpu-legend"></div>
+        <div class="svc-key" id="svccpu-legend"></div>
       </div>
 
       <div class="panel">
@@ -1212,13 +1254,15 @@ function svcBadge(s) {
   return ['na', '—'];
 }
 
-/* ── memory colours ──────────────────────────────────────
+/* ── service colours ─────────────────────────────────────
    A colour belongs to a service, not to a position in the list. If it were
    assigned by rank, a service overtaking another would repaint them both and
-   the swatch you learned five seconds ago would now mean something else. So the
-   first six services to appear claim a slot and keep it. */
-const SLOTS = ['var(--svc-1)', 'var(--svc-2)', 'var(--svc-3)',
-               'var(--svc-4)', 'var(--svc-5)', 'var(--svc-6)'];
+   the swatch you learned five seconds ago would now mean something else. So a
+   service claims a slot the first time it is seen and keeps it. */
+const SLOTS = ['var(--svc-1)',  'var(--svc-2)',  'var(--svc-3)',  'var(--svc-4)',
+               'var(--svc-5)',  'var(--svc-6)',  'var(--svc-7)',  'var(--svc-8)',
+               'var(--svc-9)',  'var(--svc-10)', 'var(--svc-11)', 'var(--svc-12)',
+               'var(--svc-13)', 'var(--svc-14)'];
 const REST = 'var(--svc-rest)';
 const svcColour = new Map();   // name -> colour, for the life of the page
 
@@ -1226,29 +1270,41 @@ function colourFor(name) {
   return svcColour.get(name) || REST;
 }
 
-// The six biggest get their own hue; the tail shares one. Past about eight, hues
-// stop being distinguishable under colour blindness — and a 5 MB sliver would be
-// invisible in the bar anyway, so it is a slot spent on nothing.
+// Every service that shows up anywhere gets a colour of its own. There are more
+// colours than services, so in practice nothing is ever left over — but the
+// order slots are handed out in still matters, because it decides who keeps a
+// colour and who falls back to grey if that ever stops being true.
+//
+// Memory used to decide this on its own, which meant a service that worked the
+// processor hard while holding almost no memory had no colour to be drawn in.
+// Both now count: the heaviest few in memory claim first, because they are the
+// ones the memory bar draws as visible blocks, then whatever is busiest, then
+// everybody else.
+const MEM_FIRST = 6;
+
 function assignColours(services) {
   // Let a slot go when its service does. Without this, deleting a service (as
-  // timer-service was today) would leave its colour permanently claimed, and the
-  // next service to grow into the top six would be stuck with the grey tail.
+  // timer-service was once) would leave its colour permanently claimed and the
+  // next service along would be stuck with the grey fallback.
   const live = new Set(services.map(s => s.name));
   for (const name of svcColour.keys()) {
     if (!live.has(name)) svcColour.delete(name);
   }
 
-  const big = services
-    .filter(s => s.mem_mb > 0)
-    .sort((a, b) => b.mem_mb - a.mem_mb)
-    .slice(0, SLOTS.length);
+  const claim = (list) => {
+    for (const s of list) {
+      if (svcColour.has(s.name)) continue;
+      const taken = new Set(svcColour.values());
+      const free = SLOTS.find(c => !taken.has(c));
+      if (free) svcColour.set(s.name, free);
+    }
+  };
 
-  for (const s of big) {
-    if (svcColour.has(s.name)) continue;
-    const taken = new Set(svcColour.values());
-    const free = SLOTS.find(c => !taken.has(c));
-    if (free) svcColour.set(s.name, free);
-  }
+  const byMem = services.filter(s => s.mem_mb > 0).sort((a, b) => b.mem_mb - a.mem_mb);
+  const byCPU = services.filter(s => s.cpu_pct > 0).sort((a, b) => b.cpu_pct - a.cpu_pct);
+  claim(byMem.slice(0, MEM_FIRST));
+  claim(byCPU);
+  claim(byMem);
 }
 
 /* The memory and storage bars are the same drawing over different units — one
@@ -1315,8 +1371,8 @@ function renderMemBar(d) {
   const total = d.mem.total_mb;
   if (!total) return;
 
+  assignColours(d.services || []);
   const services = (d.services || []).filter(s => s.mem_mb > 0);
-  assignColours(services);
   const sorted = [...services].sort((a, b) => b.mem_mb - a.mem_mb);
 
   const named = sorted.filter(s => svcColour.has(s.name));
@@ -1331,7 +1387,11 @@ function renderMemBar(d) {
 
   const segs = [
     ...named.map(s => ({ label: s.name, mb: s.mem_mb, colour: colourFor(s.name) })),
-    { label: `${rest.length} smaller services`, mb: restMB, colour: REST, sys: true },
+    // Only if there were ever more services than there are colours — every one
+    // of them is named in its own right now, so this normally has nothing in it
+    // and drops out below.
+    { label: rest.length === 1 ? rest[0].name : `${rest.length} other services`,
+      mb: restMB, colour: REST, sys: true },
     { label: 'Everything else', title: 'Everything else running on the VPS — the OS, postgres, dockerd, the kernel', mb: other, colour: 'var(--sys)', sys: true },
     { label: 'Cached (reclaimable)', title: 'Cached files — yours back the moment you ask, at the cost of a disk read', mb: cache, colour: 'var(--free)', hatch: true, sys: true },
     { label: 'Free', mb: free, colour: 'var(--free)', sys: true },
@@ -1343,7 +1403,7 @@ function renderMemBar(d) {
 
   // An unstacked, ranked read of the bar: one row per slice with a mini bar scaled
   // to the largest slice, so rank is obvious. Named services first, then a divider,
-  // then the four non-service slices (smaller-services / system / cache / free).
+  // then the slices that are not a service at all (system / cache / free).
   const svcSegs = segs.filter(x => !x.sys), sysSegs = segs.filter(x => x.sys);
   syncLegend($('mem-legend'), svcSegs, sysSegs, fmtBytesMB);
 
@@ -1353,10 +1413,8 @@ function renderMemBar(d) {
 }
 
 /* The bands the CPU-by-service chart draws, rebuilt from the frame that just
-   arrived. A service that has its own colour on the memory bar gets its own
-   band; everything else is added together into one grey band, because a hue
-   spent on a service using 0.03% of the VPS is a hue that cannot be told apart
-   later — and the band would be a pixel high anyway.
+   arrived. One band per service that used any processor time in the minute on
+   screen — each named, none of them added together into an anonymous heap.
 
    The axis climbs through these, so a busy minute is drawn against a round
    number rather than against itself. Every one of them halves into a round
@@ -1395,18 +1453,21 @@ function renderServiceCPU(services) {
 
   const bands = named.map(b => ({
     key: b.name, label: b.name, colour: colourFor(b.name), data: b.data, now: now(b.data),
+    peak: peak(b.data),
   }));
 
+  // There are more colours than services, so this is normally empty. It only
+  // fills if the VPS ever grows past fourteen of them, and then it says how many
+  // and which of them is busiest rather than going quiet about it.
   if (rest.length) {
     const data = new Array(WINDOW).fill(0);
     for (const r of rest) for (let i = 0; i < WINDOW; i++) data[i] += r.data[i] || 0;
-    // Nothing in here has a colour of its own, so the tooltip names the busiest
-    // few — otherwise a grey band that suddenly grows says only "something".
     const busiest = [...rest].sort((a, b) => now(b.data) - now(a.data)).slice(0, 3)
       .map(r => `${r.name} ${fmtPct(now(r.data))}`).join(', ');
     bands.push({
-      key: '__rest', label: `${rest.length} smaller services`, colour: REST,
-      data, now: now(data), title: busiest ? 'Busiest right now: ' + busiest : '',
+      key: '__rest', label: `${rest.length} other services`, colour: REST,
+      data, now: now(data), peak: peak(data),
+      title: busiest ? 'Busiest right now: ' + busiest : '',
     });
   }
   svcCPUBands = bands;
@@ -1423,14 +1484,21 @@ function renderServiceCPU(services) {
   // grey band and the ones too small to have made it into the chart at all.
   setText($('svccpu-val'), fmt1(services.reduce((a, s) => a + (s.cpu_pct || 0), 0)));
 
+  // The key: the same services in the same order as the bands they name, one to
+  // a row, so the figures read down a column instead of being scattered along a
+  // wrapped line.
   syncList($('svccpu-legend'), bands,
-    () => { const s = h('span'); s.append(h('i'), document.createTextNode(''), h('b')); return s; },
+    () => { const el = h('div', 'krow'); el.append(h('i'), h('span', 'lbl'), h('b')); return el; },
     (el, it) => {
-      const [sw, txt, val] = [el.children[0], el.childNodes[1], el.children[1]];
+      const [sw, lbl, val] = el.children;
+      // A service that did nothing all minute still keeps its row — one that came
+      // and went would shove every row beside it sideways every ten seconds — but
+      // it steps back so the eye lands on whatever is actually working.
+      setClass(el, 'krow' + (it.peak < 0.05 ? ' quiet' : ''));
       setStyle(sw, 'background', it.colour);
-      const label = it.label + ' ';
-      if (txt.nodeValue !== label) txt.nodeValue = label;
-      setAttr(el, 'title', it.title || null);
+      setText(lbl, it.label);
+      setAttr(el, 'title', it.title || `${it.label} — ${fmtPct(it.now)} of the VPS,` +
+                                       ` up to ${fmtPct(it.peak)} in the last minute`);
       setText(val, fmtPct(it.now));
     });
 }
