@@ -358,6 +358,10 @@
     gap: 10px; margin-bottom: 10px;
   }
   .panel-head .t { font-size: 0.78rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); }
+  /* A qualifier after a panel's name — how often the numbers underneath are
+     actually read. Written as ordinary words rather than in the title's small
+     capitals, so it reads as a note and not as part of the name. */
+  .panel-head .t small { text-transform: none; letter-spacing: 0; font-weight: 500; opacity: .85; white-space: nowrap; }
   .panel-head .v { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .panel-head .v small { font-size: 0.75rem; color: var(--ink-faint); font-weight: 600; }
   .chart { position: relative; height: 132px; }
@@ -782,6 +786,15 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
 
       <div class="panel">
         <div class="panel-head">
+          <span class="t">CPU by service<small> · 10-second average</small></span>
+          <span class="v num" title="Every service added up, as a share of the whole VPS — all four cores together, the same scale as the CPU figure beside it. Lower than that figure whenever something has just spiked: this is averaged over ten seconds, and a spike a second long barely moves a ten-second average."><span id="svccpu-val">—</span><small>%</small></span>
+        </div>
+        <div class="chart"><canvas id="svccpu-chart"></canvas></div>
+        <div class="legend" id="svccpu-legend"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
           <span class="t">Memory</span>
           <span class="v num"><span id="mem-val">—</span><small id="mem-of"></small></span>
         </div>
@@ -888,10 +901,15 @@ function push(arr, v) { arr.push(v); if (arr.length > WINDOW) arr.shift(); }
 const GRID = '#e9ede9';
 const AXIS = '#9aa79f';
 
-function drawChart(canvas, opts) {
+/* The parts every chart here has in common: a canvas sized for the screen's pixel
+   density, a plot area, and the horizontal grid with its labels. Hands back the
+   two functions that turn a sample into a point, so the chart itself only has to
+   say what shape to draw. Returns null when the canvas has no size yet — a panel
+   on a tab that has not been looked at. */
+function chartFrame(canvas, opts) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (!w || !h) return;
+  if (!w || !h) return null;
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
@@ -902,7 +920,7 @@ function drawChart(canvas, opts) {
 
   const padL = opts.padL ?? 44, padR = 2, padT = 6, padB = 4;
   const plotW = w - padL - padR, plotH = h - padT - padB;
-  if (plotW <= 0 || plotH <= 0) return;
+  if (plotW <= 0 || plotH <= 0) return null;
 
   const max = Math.max(opts.max, 1e-9);
   const x = (i) => padL + (plotW * i) / (WINDOW - 1);
@@ -927,6 +945,14 @@ function drawChart(canvas, opts) {
       ctx.fillText(opts.tick(v), padL - 7, yy);
     }
   }
+
+  return { ctx, x, y, padT, plotH };
+}
+
+function drawChart(canvas, opts) {
+  const f = chartFrame(canvas, opts);
+  if (!f) return;
+  const { ctx, x, y, padT, plotH } = f;
 
   for (const s of opts.series) {
     const data = s.data;
@@ -978,11 +1004,103 @@ function drawChart(canvas, opts) {
   }
 }
 
+/* Bands stacked on top of each other, each one sitting on the running total of
+   the bands below it, so the height of the whole stack is what the VPS is doing
+   and each ribbon is one service's share of it.
+
+   `from` is where the history actually starts. The bands are drawn as solid
+   ribbons rather than lines, so a gap cannot be left blank the way a line chart
+   leaves it — without this the empty part of the minute before the page was
+   opened would be drawn as a confident flat zero. */
+function drawStack(canvas, opts) {
+  const f = chartFrame(canvas, opts);
+  if (!f) return;
+  const { ctx, x, y } = f;
+  const from = opts.from || 0;
+  if (from >= WINDOW - 1) return;
+
+  // Each band's top, as a running total of everything at or below it.
+  const tops = [];
+  const below = new Array(WINDOW).fill(0);
+  for (const b of opts.bands) {
+    for (let i = 0; i < WINDOW; i++) below[i] += Math.max(0, b.data[i] ?? 0);
+    tops.push(below.slice());
+  }
+  const floor = new Array(WINDOW).fill(0);
+  const ribbon = (top, under) => {
+    ctx.beginPath();
+    for (let i = from; i < WINDOW; i++) ctx[i === from ? 'moveTo' : 'lineTo'](x(i), y(top[i]));
+    for (let i = WINDOW - 1; i >= from; i--) ctx.lineTo(x(i), y(under[i]));
+    ctx.closePath();
+  };
+
+  opts.bands.forEach((b, k) => {
+    ribbon(tops[k], k ? tops[k - 1] : floor);
+    ctx.fillStyle = resolveColour(b.colour);
+    ctx.fill();
+  });
+
+  /* A hairline in the panel's own colour between one band and the next, so two
+     of them meeting still read apart — the same 2px gap the memory bar puts
+     between its slices, drawn rather than left empty.
+
+     Only between two bands that are actually thick enough to be seen. Most
+     services idle at a fraction of a percent, which is well under a pixel on
+     this scale: separating those would draw a line across a band that is not
+     there, and erase the one below it. */
+  const thick = tops.map((top, k) => {
+    const under = k ? tops[k - 1] : floor;
+    let most = 0;
+    for (let i = from; i < WINDOW; i++) most = Math.max(most, y(under[i]) - y(top[i]));
+    return most >= 3;
+  });
+  ctx.strokeStyle = resolveColour('var(--panel)');
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
+  for (let k = 1; k < opts.bands.length; k++) {
+    if (!thick[k] || !thick[k - 1]) continue;
+    ctx.beginPath();
+    for (let i = from; i < WINDOW; i++) ctx[i === from ? 'moveTo' : 'lineTo'](x(i), y(tops[k - 1][i]));
+    ctx.stroke();
+  }
+}
+
+/* Canvas cannot read a CSS variable, so the service colours — which live in the
+   stylesheet, where the bar and the legend get them — are looked up once and
+   remembered. None of them moves with the colour scheme today; the listener is
+   there so the cache is not the reason that cannot change. */
+const resolvedColours = new Map();
+function resolveColour(c) {
+  const v = /^var\((--[\w-]+)\)$/.exec(c);
+  if (!v) return c;
+  if (!resolvedColours.has(c)) {
+    resolvedColours.set(c, getComputedStyle(document.documentElement).getPropertyValue(v[1]).trim() || '#8b949e');
+  }
+  return resolvedColours.get(c);
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => resolvedColours.clear());
+
 /* ── data ───────────────────────────────────────────────── */
 const cpuData = series();
 const memUsed = series(), memCached = series(), memBuffers = series();
 const netRx = {}, netTx = {};
 let memTotal = 1, netMax = 0.05;
+
+/* Which service is burning the CPU, over the same minute as the chart beside it.
+   One band per service, in the colour it already has on the memory bar, so a
+   swatch means the same thing everywhere on this page.
+
+   Two things here differ from the CPU chart next door, both on purpose:
+   • Services are read every ten seconds, not every second, so a band is a
+     ten-second average — a one-second spike shows up next door and is smoothed
+     out here.
+   • The scale follows the tallest stack in view instead of standing at 100%.
+     The VPS mostly idles at a few percent, and a fixed axis would draw every
+     service as a flat line along the floor.                                   */
+const svcCPU = new Map();   // service name -> its last 60 readings
+let svcCPUBands = [];       // what the chart draws, bottom band first
+let svcCPUSamples = 0;      // how much of the minute we have actually seen
+let svcCPUMax = 5;
 
 const charts = [];
 function redraw() { charts.forEach(fn => fn()); }
@@ -991,6 +1109,15 @@ charts.push(() => drawChart($('cpu-chart'), {
   max: 100,
   tick: (v) => Math.round(v) + '%',
   series: [{ data: cpuData, color: '#16b364', width: 2, fill: 'rgba(16,179,100,.16)' }],
+}));
+
+charts.push(() => drawStack($('svccpu-chart'), {
+  max: svcCPUMax,
+  // Under a few percent the whole chart lives in the first tick, so the labels
+  // need the decimal to say anything at all.
+  tick: (v) => (svcCPUMax <= 5 ? v.toFixed(1) : Math.round(v)) + '%',
+  bands: svcCPUBands,
+  from: Math.max(0, WINDOW - svcCPUSamples),
 }));
 
 charts.push(() => drawChart($('mem-chart'), {
@@ -1223,6 +1350,89 @@ function renderMemBar(d) {
   // Cache is reclaimable, so it doesn't count as "used" here — used is what the
   // apps and the OS actually hold: total minus free minus cache.
   setText($('mem-note'), `${fmtBytesMB(Math.max(0, total - free - cache))} used of ${fmtBytesMB(total)}`);
+}
+
+/* The bands the CPU-by-service chart draws, rebuilt from the frame that just
+   arrived. A service that has its own colour on the memory bar gets its own
+   band; everything else is added together into one grey band, because a hue
+   spent on a service using 0.03% of the VPS is a hue that cannot be told apart
+   later — and the band would be a pixel high anyway.
+
+   The axis climbs through these, so a busy minute is drawn against a round
+   number rather than against itself. Every one of them halves into a round
+   number too, because the label halfway up the chart is drawn from exactly
+   that — a top of 75% would put "38%" in the middle of the axis. */
+const CPU_STEPS = [2, 5, 10, 20, 40, 60, 80, 100];
+
+function renderServiceCPU(services) {
+  // A service that has gone — renamed, or dropped from the deployer — takes its
+  // history with it, so the chart cannot go on drawing a band for something
+  // that no longer exists.
+  const live = new Set(services.map(s => s.name));
+  for (const name of svcCPU.keys()) if (!live.has(name)) svcCPU.delete(name);
+  for (const s of services) {
+    if (!svcCPU.has(s.name)) svcCPU.set(s.name, series());
+    push(svcCPU.get(s.name), s.cpu_pct || 0);
+  }
+  svcCPUSamples = Math.min(WINDOW, svcCPUSamples + 1);
+
+  const peak = (data) => data.reduce((m, v) => (v != null && v > m ? v : m), 0);
+  const now = (data) => data[data.length - 1] || 0;
+
+  // Stacked bottom-up in order of the highest each one reached in the minute on
+  // screen, not of what it is doing this second. Ordering on the live figure
+  // would let two similar services trade places every few seconds, and every
+  // swap drags every band above it up and down with it — a stack that looks
+  // like it is churning while nothing has actually changed. Rounded first, for
+  // the same reason the service cards round their memory before sorting on it.
+  const named = [], rest = [];
+  for (const [name, data] of svcCPU) {
+    if (peak(data) <= 0) continue;
+    (svcColour.has(name) ? named : rest).push({ name, data });
+  }
+  named.sort((a, b) => Math.round(peak(b.data) * 10) - Math.round(peak(a.data) * 10)
+                    || a.name.localeCompare(b.name));
+
+  const bands = named.map(b => ({
+    key: b.name, label: b.name, colour: colourFor(b.name), data: b.data, now: now(b.data),
+  }));
+
+  if (rest.length) {
+    const data = new Array(WINDOW).fill(0);
+    for (const r of rest) for (let i = 0; i < WINDOW; i++) data[i] += r.data[i] || 0;
+    // Nothing in here has a colour of its own, so the tooltip names the busiest
+    // few — otherwise a grey band that suddenly grows says only "something".
+    const busiest = [...rest].sort((a, b) => now(b.data) - now(a.data)).slice(0, 3)
+      .map(r => `${r.name} ${fmtPct(now(r.data))}`).join(', ');
+    bands.push({
+      key: '__rest', label: `${rest.length} smaller services`, colour: REST,
+      data, now: now(data), title: busiest ? 'Busiest right now: ' + busiest : '',
+    });
+  }
+  svcCPUBands = bands;
+
+  let tallest = 0;
+  for (let i = 0; i < WINDOW; i++) {
+    let stack = 0;
+    for (const b of bands) stack += b.data[i] || 0;
+    if (stack > tallest) tallest = stack;
+  }
+  svcCPUMax = CPU_STEPS.find(n => n >= tallest * 1.15) || 100;
+
+  // The headline is every service added up, including the ones folded into the
+  // grey band and the ones too small to have made it into the chart at all.
+  setText($('svccpu-val'), fmt1(services.reduce((a, s) => a + (s.cpu_pct || 0), 0)));
+
+  syncList($('svccpu-legend'), bands,
+    () => { const s = h('span'); s.append(h('i'), document.createTextNode(''), h('b')); return s; },
+    (el, it) => {
+      const [sw, txt, val] = [el.children[0], el.childNodes[1], el.children[1]];
+      setStyle(sw, 'background', it.colour);
+      const label = it.label + ' ';
+      if (txt.nodeValue !== label) txt.nodeValue = label;
+      setAttr(el, 'title', it.title || null);
+      setText(val, fmtPct(it.now));
+    });
 }
 
 /* ── storage (root filesystem, by category) ─────────────────
@@ -1827,6 +2037,9 @@ function apply(d) {
   renderMemBar(d);
   renderStorageBar(d);
   if (d.services?.length) {
+    // After the memory bar, which is where a service is handed its colour — the
+    // bar and this chart have to agree about which swatch means which service.
+    renderServiceCPU(d.services);
     renderApps(d.services);
     renderInfra(d.services);
     renderVerdict(d);
