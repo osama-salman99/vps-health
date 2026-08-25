@@ -573,6 +573,51 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .kpi.warn { border-color:#f0dcb0; } .kpi.warn .v { color:var(--amber); }
 .kpi.bad  { border-color:#f3cdc7; } .kpi.bad .v { color:var(--red); }
 
+/* ---- the level in the glass ----
+   The four measured tiles fill from the bottom like a glass, to the height of
+   the reading itself, so the row can be taken in at a glance without reading
+   four numbers first. Uptime has no percentage, so it stays plain.
+
+   The tint follows the tile's state — green normally, amber past 75%, red past
+   90% — so a tile that is filling up also changes colour rather than quietly
+   looking the same as a healthy one. */
+.kpi { position:relative; overflow:hidden; }
+.kpi > .l, .kpi > .v, .kpi > .s { position:relative; z-index:1; }
+/* Over the tint the faintest grey falls just under the 4.5:1 contrast line
+   (4.3 on green, 4.0 on red), so on these tiles the label and the small line
+   sit one shade darker — 4.6:1 at the worst point, on red at full tint. The
+   tint strength above was chosen the same way: measured, not guessed. */
+.kpi.filled .l, .kpi.filled .s { color:var(--ink-soft); }
+.kpi .liquid {
+  position:absolute; left:0; right:0; bottom:0; height:0; z-index:0; pointer-events:none;
+  --tint:19,185,112;
+  background:linear-gradient(180deg, rgba(var(--tint),.26), rgba(var(--tint),.12));
+  transition:height 1.2s cubic-bezier(.33,.9,.4,1);
+}
+.kpi.warn .liquid { --tint:245,165,36; }
+.kpi.bad  .liquid { --tint:240,68,56; }
+/* CPU is the one that genuinely moves between two readings a second apart, so
+   its level chases the number quickly; memory, disk and load drift slowly and
+   look better easing into place than twitching every second. */
+#kpi-cpu .liquid { transition-duration:.6s; }
+/* The surface: two bands of wave drifting across each other at different
+   speeds, which is what stops it reading as a flat block of colour. The shape
+   is a mask, so both bands take the tint above and no second copy is needed
+   for the amber and red states. */
+.kpi .liquid::before, .kpi .liquid::after {
+  content:""; position:absolute; left:0; bottom:100%; width:300%; height:9px;
+  background:rgba(var(--tint),.24);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 10' preserveAspectRatio='none'%3E%3Cpath d='M0,5 C 18,10 37,0 55,5 C 73,10 92,0 110,5 L110,10 L0,10 Z' fill='%23000'/%3E%3C/svg%3E") 0 bottom / 110px 10px repeat-x;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 10' preserveAspectRatio='none'%3E%3Cpath d='M0,5 C 18,10 37,0 55,5 C 73,10 92,0 110,5 L110,10 L0,10 Z' fill='%23000'/%3E%3C/svg%3E") 0 bottom / 110px 10px repeat-x;
+  animation:kpi-wave 6.5s linear infinite;
+}
+.kpi .liquid::after { height:13px; background:rgba(var(--tint),.13); animation-duration:10.5s; animation-direction:reverse; }
+@keyframes kpi-wave { from { transform:translateX(0); } to { transform:translateX(-110px); } }
+@media (prefers-reduced-motion: reduce) {
+  .kpi .liquid::before, .kpi .liquid::after { animation:none; }
+  .kpi .liquid { transition-duration:.2s; }
+}
+
 /* ---- section headers ---- */
 .sec-head { margin-bottom:13px; align-items:center; }
 h3 { font-family:var(--display); font-size:1.05rem; font-weight:700; letter-spacing:-.01em;
@@ -734,22 +779,26 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
   </div>
 
   <div class="kpis">
-    <div class="kpi" id="kpi-cpu">
+    <div class="kpi filled" id="kpi-cpu">
+      <div class="liquid" id="fill-cpu"></div>
       <div class="l">CPU</div>
       <div class="v num"><span id="k-cpu">—</span><small>%</small></div>
       <div class="s" id="k-cpu-sub">—</div>
     </div>
-    <div class="kpi" id="kpi-mem">
+    <div class="kpi filled" id="kpi-mem">
+      <div class="liquid" id="fill-mem"></div>
       <div class="l">Memory</div>
       <div class="v num"><span id="k-mem">—</span><small>%</small></div>
       <div class="s" id="k-mem-sub">—</div>
     </div>
-    <div class="kpi" id="kpi-disk">
+    <div class="kpi filled" id="kpi-disk">
+      <div class="liquid" id="fill-disk"></div>
       <div class="l">Disk</div>
       <div class="v num"><span id="k-disk">—</span><small>%</small></div>
       <div class="s" id="k-disk-sub">—</div>
     </div>
-    <div class="kpi" id="kpi-load">
+    <div class="kpi filled" id="kpi-load">
+      <div class="liquid" id="fill-load"></div>
       <div class="l">Load</div>
       <div class="v num" id="k-load">—</div>
       <div class="s" id="k-load-sub">—</div>
@@ -926,6 +975,27 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const level = (pct) => pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '';
+
+// Fill a stat tile to its reading. Load can pass 100% — more work queued than
+// cores to run it — and a glass cannot be more than full, so it stops there;
+// the number above it still tells the true story. Rounded to whole percent so a
+// reading that jitters in its second decimal does not restart the animation
+// every second.
+function setFill(id, pct) {
+  const el = $(id);
+  if (el) setStyle(el, 'height', Math.max(0, Math.min(100, Math.round(pct))) + '%');
+}
+
+// Is the machine getting busier or quieter? The one-minute load against the
+// fifteen-minute one answers that; the deadband and the floor keep an idle VPS
+// from flapping between "climbing" and "easing off" on a rounding difference.
+function loadTrend(load1, load15) {
+  const base = Math.max(load15, 0.25);
+  const change = (load1 - load15) / base;
+  if (change > 0.35) return 'climbing';
+  if (change < -0.35) return 'easing off';
+  return 'steady';
+}
 
 /* ── writing to the DOM ─────────────────────────────────────
    setText, setClass, setHidden, setHTML, setStyle, setAttr, h and syncList all
@@ -1988,16 +2058,22 @@ function renderKPIs(d) {
 
   setText($('k-cpu'), fmt1(d.cpu.overall));
   setText($('k-cpu-sub'), `${cores} core${cores === 1 ? '' : 's'}`);
-  setClass($('kpi-cpu'), 'kpi ' + level(d.cpu.overall));
+  setClass($('kpi-cpu'), 'kpi filled ' + level(d.cpu.overall));
+  setFill('fill-cpu', d.cpu.overall);
 
   setText($('k-mem'), fmt1(memPct));
   setText($('k-mem-sub'), `${fmtBytesMB(d.mem.used_mb)} of ${fmtBytesMB(d.mem.total_mb)}`);
-  setClass($('kpi-mem'), 'kpi ' + level(memPct));
+  setClass($('kpi-mem'), 'kpi filled ' + level(memPct));
+  setFill('fill-mem', memPct);
 
   if (worst) {
     setText($('k-disk'), fmt1(worst.used_pct));
-    setText($('k-disk-sub'), `${fmtGB(worst.free_gb)} free on ${worst.mount}`);
-    setClass($('kpi-disk'), 'kpi ' + level(worst.used_pct));
+    // Naming the mount only earns its place when there is more than one disk to
+    // tell apart; on a single-filesystem host "on /" is noise.
+    setText($('k-disk-sub'),
+      `${fmtGB(worst.free_gb)} free` + (disks.length > 1 ? ` on ${worst.mount}` : ''));
+    setClass($('kpi-disk'), 'kpi filled ' + level(worst.used_pct));
+    setFill('fill-disk', worst.used_pct);
   }
 
   // Load average has no unit: it counts the processes running or waiting for a
@@ -2010,23 +2086,23 @@ function renderKPIs(d) {
   const l1 = fmt1(d.host.load1);
   if (kl._n.nodeValue !== l1) kl._n.nodeValue = l1;
   setText(kl._s, ` of ${cores}`);
-  // The small line used to read "3% of 4 cores · 0.2 · 0.2 (5m · 15m)": three
-  // different things run together, with the labels for the last two parked in a
-  // bracket at the end. Now each figure says what it is where it stands, and the
-  // percentage says what it measures ("busy") rather than repeating the core
-  // count already printed above it.
-  // Non-breaking spaces hold each label to its figure, and one before each
-  // separator keeps the dot on the line it belongs to — without them a narrow
-  // card starts a line with a stray "·" or orphans a bare "0.2".
-  setText($('k-load-sub'),
-    `${Math.round(loadPct)}% busy · 5 min ${fmt1(d.host.load5)} · 15 min ${fmt1(d.host.load15)}`);
+  // The small line has been through two goes at this. It used to read
+  // "3% of 4 cores · 0.2 · 0.2 (5m · 15m)", then "9% busy · 5 min 0.3 · 15 min
+  // 0.2" — but a labelled load average is still a load average, and that means
+  // nothing to anyone who has not met one before. So the two averages are no
+  // longer printed as numbers at all: their only real job is to say whether the
+  // machine is getting busier or quieter, and that is now said in a word. The
+  // figures themselves are one hover away.
+  const trend = loadTrend(d.host.load1, d.host.load15);
+  setText($('k-load-sub'), `${Math.round(loadPct)}% of capacity, ${trend}`);
   setAttr($('kpi-load'), 'title',
-    `Load is how many jobs are running or waiting for a turn — ${fmt1(d.host.load1)} right now, `
-    + `against ${cores} core${cores === 1 ? '' : 's'} to run them on, so the VPS is about `
-    + `${Math.round(loadPct)}% busy. The other two are the same count averaged over the last `
-    + `5 and 15 minutes: higher than the current figure means the load is easing off, lower `
-    + `means it is building.`);
-  setClass($('kpi-load'), 'kpi ' + level(loadPct));
+    `Load counts the jobs running or waiting for their turn — ${fmt1(d.host.load1)} of them right `
+    + `now, against ${cores} core${cores === 1 ? '' : 's'} to run them on, so the VPS is using about `
+    + `${Math.round(loadPct)}% of what it can do. Averaged over the last 5 minutes that was `
+    + `${fmt1(d.host.load5)}, and over the last 15 minutes ${fmt1(d.host.load15)} — which is why `
+    + `it counts as ${trend}.`);
+  setClass($('kpi-load'), 'kpi filled ' + level(loadPct));
+  setFill('fill-load', loadPct);
 
   setText($('k-up'), fmtDuration(d.host.uptime_sec));
   setText($('k-up-sub'), d.host.kernel || '');
