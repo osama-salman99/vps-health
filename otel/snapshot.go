@@ -8,22 +8,31 @@ import (
 // Snapshot is the whole /claude page in one JSON object: the numbers behind
 // "how long does a session's work take", cut a few ways.
 type Snapshot struct {
-	Enabled  bool         `json:"enabled"` // false until the first turn arrives
-	Turns    int          `json:"turns"`
-	Sessions int          `json:"sessions"`
-	TotalCost   float64   `json:"total_cost"`
-	TotalOut    float64   `json:"total_out_tokens"`
-	Buckets  []LoadBucket `json:"buckets"`
-	ByModel  []ModelStat  `json:"by_model"`
-	Tools    []ToolStat   `json:"tools"`
-	Recent   []Turn       `json:"recent"`
-	Windows  []ConsumptionWindow `json:"windows"`
-	Limits   Limits       `json:"limits"` // real remaining quota from the rate-limit headers
-	Updated  int64        `json:"updated"`
+	Enabled   bool                `json:"enabled"` // false until the first turn arrives
+	Turns     int                 `json:"turns"`
+	Sessions  int                 `json:"sessions"`
+	TotalCost float64             `json:"total_cost"`
+	TotalOut  float64             `json:"total_out_tokens"`
+	Buckets   []LoadBucket        `json:"buckets"`
+	ByModel   []ModelStat         `json:"by_model"`
+	Tools     []ToolStat          `json:"tools"`
+	Recent    []RecentReply       `json:"recent"`
+	Windows   []ConsumptionWindow `json:"windows"`
+	Limits    Limits              `json:"limits"` // real remaining quota from the rate-limit headers
+	Updated   int64               `json:"updated"`
 	// SinceTS is when the oldest call we still hold happened. Turns, Sessions,
 	// TotalCost and TotalOut are all sums over that retained window rather than
 	// over all time, so the page has to be able to say how far back it reaches.
 	SinceTS int64 `json:"since_ts"`
+}
+
+// RecentReply is one call as the page lists it: the stored record plus the name
+// its session goes by, which lives in the session controller rather than in the
+// telemetry. Blank when we have no name for it — the page falls back to a short
+// piece of the id.
+type RecentReply struct {
+	Turn
+	SessionName string `json:"session_name,omitempty"`
 }
 
 // ConsumptionWindow sums the usage *our telemetry observed* over a trailing
@@ -216,10 +225,12 @@ func (s *Store) Snapshot() Snapshot {
 	snap.Windows = []ConsumptionWindow{*win5h, *win7d}
 	snap.Limits = s.limits
 
-	// Recent turns, newest first.
+	// Recent replies, newest first, each carrying its session's name if we know it.
 	n := len(s.turns)
 	for i := n - 1; i >= 0 && i > n-25; i-- {
-		snap.Recent = append(snap.Recent, s.turns[i])
+		snap.Recent = append(snap.Recent, RecentReply{
+			Turn: s.turns[i], SessionName: s.names[s.turns[i].Session],
+		})
 	}
 	return snap
 }

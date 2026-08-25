@@ -95,6 +95,10 @@ func main() {
 	}
 	go telemetry.RunLimits(container, 5*time.Minute)
 
+	// Ask the session controller what each session is called, so the Claude page
+	// can list "Health" rather than a piece of a random id.
+	go telemetry.RunSessionNames(time.Minute)
+
 	// Watch the portal APIs' published OpenAPI specs and page on a contract change
 	// (e.g. a newly-required parameter) before it breaks a live application.
 	go canary.Run()

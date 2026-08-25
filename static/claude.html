@@ -38,11 +38,11 @@
   .kpi { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
   .kpi .n { font-size:1.5rem; font-weight:680; font-variant-numeric:tabular-nums; }
   .kpi .l { color:var(--faint); font-size:.76rem; margin-top:2px; }
-  /* Every figure in those four cards is a sum over the replies we still hold,
-     not over all time — so the row says how far back that reaches. One line
-     under the row rather than a repeat inside each card, which would say the
-     same thing four times and make the cards uneven. */
-  .kpi-since { color:var(--faint); font-size:.75rem; margin:8px 2px 0; line-height:1.5; }
+  /* The cost is a sum over the replies we still hold, not an all-time figure, so
+     the card carries its own start date — three short words on the card beat a
+     sentence underneath it, which nobody reads. The full window is in the
+     card's tooltip. */
+  .kpi .since { color:var(--faint); opacity:.75; font-size:.7rem; margin-top:3px; }
 
   /* Recent replies gained two columns (which session, and at what effort), so on
      a phone the table now scrolls sideways. Source is "main" on nearly every row
@@ -298,9 +298,11 @@ const tok = v => v >= 1e6 ? (v/1e6).toFixed(v>=1e7?0:1)+'M'
 // The source is the same string on almost every row; trim it to the part
 // that actually differs so the column stops reading as a wall of repetition.
 const shortSrc = s => (s||'').replace(/^repl_/,'').replace(/_thread$/,'').replace(/^prompt_/,'');
-// Session ids are long random strings. The first block is enough to tell one
-// session from another at a glance, and the full id sits in the row's tooltip.
-const shortSession = s => (s||'').split('-')[0].slice(0, 8);
+// Sessions go by a name ("Health", "Sessions", "VPS"), which reads far better
+// than an id. We only have one for sessions the controller still lists, so fall
+// back to the first block of the id; the full id is in the row's tooltip either
+// way.
+const sessionLabel = t => t.session_name || (t.session||'').split('-')[0].slice(0, 8) || '—';
 // Reasoning effort is only sent when the session has one set.
 const effortOf = t => t.effort || '—';
 const usd = v => v >= 1 ? '$'+v.toFixed(2) : '$'+v.toFixed(v>=0.01?3:4);
@@ -341,13 +343,15 @@ function render(d) {
   setText($('k-cost'), usd(d.total_cost));
 
   // None of those four is an all-time figure: they add up the replies still in
-  // memory (the newest 2,000). Say where that window starts, in words, once.
+  // memory (the newest 2,000). The cost is the one that reads as a lifetime
+  // total, so it carries the start date on the card itself.
   if (d.since_ts) {
-    const from = stamp(d.since_ts), how = spanSince(d.since_ts);
-    setText($('k-since'), `Counted over the ${d.turns.toLocaleString()} replies we still hold — `
-      + `everything since ${from}, about ${how} back. Older replies drop off the page but stay `
-      + `in the archive on this VPS.`);
-    setAttr($('k-cost-card'), 'title', `What those replies cost in total, from ${from} onwards`);
+    const from = stamp(d.since_ts);
+    setText($('k-since'), 'since ' + from.replace(/,.*/, ''));
+    setAttr($('k-cost-card'), 'title',
+      `The ${d.turns.toLocaleString()} replies still held — everything since ${from}, about `
+      + `${spanSince(d.since_ts)} back. Older replies drop off the page but stay in the archive `
+      + `on this VPS.`);
   } else {
     setText($('k-since'), '');
   }
@@ -541,7 +545,7 @@ function render(d) {
     return { key, t };
   });
   syncList($('recent'), recentItems, row(false, 8), (tr, { t }) => {
-    fillCells(tr, 0, [[ago(t.ts), 'mut'], [shortSession(t.session) || '—', 'model'],
+    fillCells(tr, 0, [[ago(t.ts), 'mut'], [sessionLabel(t), t.session_name ? '' : 'model'],
                       [shortModel(t.model), 'model'], [effortOf(t), 'mut'], [shortSrc(t.source), 'mut'],
                       [tok(t.out_tokens)], [secs(t.dur_sec)], [usd(t.cost_usd), 'mut']]);
     // The full session id is too long for a column but worth having on hover.
@@ -556,9 +560,9 @@ const SKELETON = `
     <div class="kpi"><div class="n" id="k-turns"></div><div class="l">replies observed</div></div>
     <div class="kpi"><div class="n" id="k-sessions"></div><div class="l">sessions seen</div></div>
     <div class="kpi"><div class="n" id="k-out"></div><div class="l">output tokens</div></div>
-    <div class="kpi" id="k-cost-card"><div class="n" id="k-cost"></div><div class="l">total cost</div></div>
+    <div class="kpi" id="k-cost-card"><div class="n" id="k-cost"></div><div class="l">total cost</div>
+      <div class="since" id="k-since"></div></div>
   </div>
-  <div class="kpi-since" id="k-since"></div>
 
   <h2>Usage limits</h2>
   <div class="windows" id="windows"></div>
@@ -584,7 +588,7 @@ const SKELETON = `
 
   <h2>Recent replies<span class="hcount" id="recent-count"></span></h2>
   <div class="wrap"><table class="rt">
-    <thead><tr><th>When</th><th title="The Claude Code session this reply belongs to — hover a row for the full id.">Session</th><th>Model</th><th title="The reasoning effort the session was set to — blank for replies recorded before we started reading it.">Effort</th><th>Source</th><th>Out</th><th>Duration</th><th>Cost</th></tr></thead>
+    <thead><tr><th>When</th><th title="The Claude Code session this reply belongs to, by the name it was given — hover a row for the full id.">Session</th><th>Model</th><th title="The reasoning effort the session was set to — blank for replies recorded before we started reading it.">Effort</th><th>Source</th><th>Out</th><th>Duration</th><th>Cost</th></tr></thead>
     <tbody id="recent"></tbody></table></div>`;
 
 async function tick() {

@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -74,6 +76,60 @@ func TestEffortAndSinceReachThePage(t *testing.T) {
 	}
 	if len(snap.Recent) == 0 || snap.Recent[len(snap.Recent)-1].Session != "sess-1" {
 		t.Errorf("recent replies lost the session id: %+v", snap.Recent)
+	}
+}
+
+// The recent list shows the name a session goes by, which comes from the
+// session controller rather than from the telemetry itself. An id we have no
+// name for must come through blank so the page can fall back to the short id.
+func TestRecentCarriesTheSessionName(t *testing.T) {
+	s := ingestSample(t)
+	s.names = map[string]string{"sess-1": "Health"}
+	for _, r := range s.Snapshot().Recent {
+		if r.SessionName != "Health" {
+			t.Fatalf("recent reply for %q named %q, want \"Health\"", r.Session, r.SessionName)
+		}
+	}
+	s.names = nil
+	for _, r := range s.Snapshot().Recent {
+		if r.SessionName != "" {
+			t.Fatalf("unknown session named %q, want blank", r.SessionName)
+		}
+	}
+}
+
+// The controller answers with a list of sessions; we only want id and title,
+// and entries missing either are no use to the page.
+func TestSessionNamesFromController(t *testing.T) {
+	body := `{"ok":true,"sessions":[
+	  {"title":"Health","session_id":"aaa","live":true},
+	  {"title":"","session_id":"bbb"},
+	  {"title":"VPS","session_id":""}]}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, body)
+	}))
+	defer srv.Close()
+	names, err := fetchSessionNames(srv.Client(), srv.URL)
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if len(names) != 1 || names["aaa"] != "Health" {
+		t.Errorf("got %v, want just aaa->Health", names)
+	}
+}
+
+// The controller only lists the last thirty sessions, so a name must survive a
+// later listing that no longer mentions that session — while a rename in a
+// listing that does mention it still takes effect.
+func TestSessionNamesSurviveDroppingOffTheListing(t *testing.T) {
+	s := newStore()
+	s.mergeNames(map[string]string{"old": "Health", "cur": "Sessions"})
+	s.mergeNames(map[string]string{"cur": "Deploy"})
+	if s.names["old"] != "Health" {
+		t.Errorf("dropped session lost its name: %v", s.names)
+	}
+	if s.names["cur"] != "Deploy" {
+		t.Errorf("rename did not take: %v", s.names)
 	}
 }
 

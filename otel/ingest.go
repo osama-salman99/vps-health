@@ -140,7 +140,8 @@ type Store struct {
 	turns  []Turn
 	tools  []ToolCall
 	file   *os.File
-	limits Limits // real rate-limit quota, refreshed by RunLimits
+	limits Limits            // real rate-limit quota, refreshed by RunLimits
+	names  map[string]string // session id -> the name it was given, from the session controller
 }
 
 // newStore is the in-memory store with no persistence — the seam tests use so
