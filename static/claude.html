@@ -38,6 +38,20 @@
   .kpi { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
   .kpi .n { font-size:1.5rem; font-weight:680; font-variant-numeric:tabular-nums; }
   .kpi .l { color:var(--faint); font-size:.76rem; margin-top:2px; }
+  /* Every figure in those four cards is a sum over the replies we still hold,
+     not over all time — so the row says how far back that reaches. One line
+     under the row rather than a repeat inside each card, which would say the
+     same thing four times and make the cards uneven. */
+  .kpi-since { color:var(--faint); font-size:.75rem; margin:8px 2px 0; line-height:1.5; }
+
+  /* Recent replies gained two columns (which session, and at what effort), so on
+     a phone the table now scrolls sideways. Source is "main" on nearly every row
+     — hide that one column at phone width so the figures people actually read
+     stay on screen. */
+  @media (max-width:560px) {
+    table.rt tr > *:nth-child(5) { display:none; }
+    table.rt th, table.rt td { padding-left:8px; padding-right:8px; }
+  }
 
   .buckets { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; }
   .bk { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 15px; }
@@ -231,7 +245,7 @@ h2::before{ display:none !important; }
 /* One colour for all three bars. The bar length already encodes the value and the
    card title carries the identity, so a second encoding would only spend a hue on
    what is already shown — and the old amber "high" read as a warning when a slow
-   turn is simply a bigger task. Amber and red stay reserved for the quota bars,
+   reply is simply a bigger task. Amber and red stay reserved for the quota bars,
    where they actually mean something. */
 .bk .bar i{ background:var(--green-solid); }
 .win .pbar i.g{ background:var(--green-solid); } .win .pbar i.y{ background:var(--amber-solid); } .win .pbar i.r{ background:var(--red-solid); }
@@ -266,7 +280,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   </header>
   <div class="pagehead">
     <h1>Claude Code telemetry</h1>
-    <div class="sub" id="sub">Duration, tokens and cost per turn. Measured and stored on this VPS.</div>
+    <div class="sub" id="sub">Duration, tokens and cost for every reply Claude sends. Measured and stored on this VPS.</div>
   </div>
 
   <div id="body"></div>
@@ -281,12 +295,26 @@ const secs = v => v >= 10 ? v.toFixed(1)+'s' : v >= 1 ? v.toFixed(2)+'s' : Math.
 // the unit up to M so every figure stays at most four characters.
 const tok = v => v >= 1e6 ? (v/1e6).toFixed(v>=1e7?0:1)+'M'
   : v >= 1000 ? (v/1000).toFixed(v>=10000?0:1)+'k' : Math.round(v);
-// The turn source is the same string on almost every row; trim it to the part
+// The source is the same string on almost every row; trim it to the part
 // that actually differs so the column stops reading as a wall of repetition.
 const shortSrc = s => (s||'').replace(/^repl_/,'').replace(/_thread$/,'').replace(/^prompt_/,'');
+// Session ids are long random strings. The first block is enough to tell one
+// session from another at a glance, and the full id sits in the row's tooltip.
+const shortSession = s => (s||'').split('-')[0].slice(0, 8);
+// Reasoning effort is only sent when the session has one set.
+const effortOf = t => t.effort || '—';
 const usd = v => v >= 1 ? '$'+v.toFixed(2) : '$'+v.toFixed(v>=0.01?3:4);
 const ago = ts => { const s=Math.max(0,Date.now()/1000-ts); if(s<90)return Math.round(s)+'s ago';
   if(s<5400)return Math.round(s/60)+'m ago'; return Math.round(s/3600)+'h ago'; };
+// A date and time a person can read — "24 Aug, 09:14". Pinned to day-then-month
+// on a 24-hour clock so it reads the same whatever the device's locale is.
+const stamp = ts => new Date(ts*1000)
+  .toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+// How long ago that was, in the biggest unit that still reads naturally.
+const spanSince = ts => { const s = Math.max(0, Date.now()/1000 - ts);
+  if (s >= 129600) return Math.round(s/86400) + ' days';
+  if (s >= 5400) return Math.round(s/3600) + ' hours';
+  return Math.max(1, Math.round(s/60)) + ' minutes'; };
 const shortModel = m => (m||'').replace(/^claude-/,'').replace(/-\d{8}$/,'');
 
 function render(d) {
@@ -295,7 +323,7 @@ function render(d) {
   $('foot').textContent = 'Updated ' + new Date((d.updated||0)*1000).toLocaleTimeString();
 
   if (!d.enabled) {
-    scaffold($('body'), `<div class="empty">No turns recorded yet.<br>
+    scaffold($('body'), `<div class="empty">No replies recorded yet.<br>
       <b>Open a new Claude Code session</b> — it appears here within a minute.</div>`);
     return;
   }
@@ -311,6 +339,18 @@ function render(d) {
   setText($('k-sessions'), String(d.sessions));
   setText($('k-out'), tok(d.total_out_tokens));
   setText($('k-cost'), usd(d.total_cost));
+
+  // None of those four is an all-time figure: they add up the replies still in
+  // memory (the newest 2,000). Say where that window starts, in words, once.
+  if (d.since_ts) {
+    const from = stamp(d.since_ts), how = spanSince(d.since_ts);
+    setText($('k-since'), `Counted over the ${d.turns.toLocaleString()} replies we still hold — `
+      + `everything since ${from}, about ${how} back. Older replies drop off the page but stay `
+      + `in the archive on this VPS.`);
+    setAttr($('k-cost-card'), 'title', `What those replies cost in total, from ${from} onwards`);
+  } else {
+    setText($('k-since'), '');
+  }
 
   const winLabel = {'5h':'5-hour limit','7d':'weekly limit'};
   const L = d.limits || {};
@@ -384,7 +424,7 @@ function render(d) {
         setText(err, L.err || 'probe pending…');
       }
 
-      const cells = [[w.turns+' turns', null], ['in ', tok(w.in_tokens)], ['out ', tok(w.out_tokens)],
+      const cells = [[w.turns+' replies', null], ['in ', tok(w.in_tokens)], ['out ', tok(w.out_tokens)],
                      ['cache ', tok(w.cache_read)], ['cost ', usd(w.cost)]];
       cells.forEach(([txt, bold], i) => {
         const s = brk.children[i];
@@ -443,7 +483,7 @@ function render(d) {
       });
     });
 
-  // The two small tables and the recent-turns list are all "a bar in the first
+  // The two small tables and the recent-replies list are all "a bar in the first
   // cell, plain figures after it", so one row builder covers all three.
   const row = (bar, n) => () => {
     const tr = h('tr');
@@ -491,18 +531,21 @@ function render(d) {
   // story in a third of the height.
   const RECENT_ROWS = 10;
   const recentAll = d.recent || [];
-  // Keyed by the turn itself, not by row number: a new turn arriving at the top
+  // Keyed by the reply itself, not by row number: a new one arriving at the top
   // then pushes the others down instead of renumbering — and rewriting — all ten.
   const seen = new Set();
   const recentItems = recentAll.slice(0, RECENT_ROWS).map(t => {
-    let key = `${t.ts}|${t.source}|${t.out_tokens}`;
+    let key = `${t.ts}|${t.session}|${t.source}|${t.out_tokens}`;
     while (seen.has(key)) key += '·';
     seen.add(key);
     return { key, t };
   });
-  syncList($('recent'), recentItems, row(false, 6), (tr, { t }) => {
-    fillCells(tr, 0, [[ago(t.ts), 'mut'], [shortModel(t.model), 'model'], [shortSrc(t.source), 'mut'],
+  syncList($('recent'), recentItems, row(false, 8), (tr, { t }) => {
+    fillCells(tr, 0, [[ago(t.ts), 'mut'], [shortSession(t.session) || '—', 'model'],
+                      [shortModel(t.model), 'model'], [effortOf(t), 'mut'], [shortSrc(t.source), 'mut'],
                       [tok(t.out_tokens)], [secs(t.dur_sec)], [usd(t.cost_usd), 'mut']]);
+    // The full session id is too long for a column but worth having on hover.
+    setAttr(tr, 'title', t.session ? 'Session ' + t.session : '');
   });
   setText($('recent-count'), 'last ' + Math.min(RECENT_ROWS, recentAll.length));
 }
@@ -510,24 +553,25 @@ function render(d) {
 
 const SKELETON = `
   <div class="kpis">
-    <div class="kpi"><div class="n" id="k-turns"></div><div class="l">turns observed</div></div>
+    <div class="kpi"><div class="n" id="k-turns"></div><div class="l">replies observed</div></div>
     <div class="kpi"><div class="n" id="k-sessions"></div><div class="l">sessions seen</div></div>
     <div class="kpi"><div class="n" id="k-out"></div><div class="l">output tokens</div></div>
-    <div class="kpi"><div class="n" id="k-cost"></div><div class="l">total cost</div></div>
+    <div class="kpi" id="k-cost-card"><div class="n" id="k-cost"></div><div class="l">total cost</div></div>
   </div>
+  <div class="kpi-since" id="k-since"></div>
 
   <h2>Usage limits</h2>
   <div class="windows" id="windows"></div>
   <div class="note" id="limnote"><span><span class="ltxt"></span><b></b></span></div>
 
-  <h2 title="Turns grouped by how many output tokens they produced \u2014 bigger tasks take longer.">Speed by output size</h2>
+  <h2 title="Replies grouped by how many output tokens they produced \u2014 bigger tasks take longer.">Speed by output size</h2>
   <div class="buckets" id="buckets"></div>
 
   <div class="duo">
     <div>
       <h2>By model</h2>
       <div class="wrap"><table>
-        <thead><tr><th>Model</th><th>Turns</th><th>Avg</th><th>Cost</th></tr></thead>
+        <thead><tr><th>Model</th><th>Replies</th><th>Avg</th><th>Cost</th></tr></thead>
         <tbody id="models"></tbody></table></div>
     </div>
     <div>
@@ -538,9 +582,9 @@ const SKELETON = `
     </div>
   </div>
 
-  <h2>Recent turns<span class="hcount" id="recent-count"></span></h2>
-  <div class="wrap"><table>
-    <thead><tr><th>When</th><th>Model</th><th>Source</th><th>Out</th><th>Duration</th><th>Cost</th></tr></thead>
+  <h2>Recent replies<span class="hcount" id="recent-count"></span></h2>
+  <div class="wrap"><table class="rt">
+    <thead><tr><th>When</th><th title="The Claude Code session this reply belongs to — hover a row for the full id.">Session</th><th>Model</th><th title="The reasoning effort the session was set to — blank for replies recorded before we started reading it.">Effort</th><th>Source</th><th>Out</th><th>Duration</th><th>Cost</th></tr></thead>
     <tbody id="recent"></tbody></table></div>`;
 
 async function tick() {

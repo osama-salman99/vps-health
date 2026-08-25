@@ -111,6 +111,11 @@ type Turn struct {
 	CacheRead float64 `json:"cache_read"`
 	CostUSD   float64 `json:"cost_usd"`
 	Speed     string  `json:"speed"`
+	// Effort is the reasoning effort the session was running at (low/medium/
+	// high/…). Claude Code only sends it when one is set, so it is blank for
+	// anything recorded before we started reading it, and for calls that have
+	// no effort of their own.
+	Effort string `json:"effort"`
 }
 
 // ToolCall is one tool_result event.
@@ -190,6 +195,7 @@ func (s *Store) ingestLogs(p otlpLogs) {
 						CacheRead: a["cache_read_tokens"].f64(),
 						CostUSD:   a["cost_usd"].f64(),
 						Speed:     a["speed"].str(),
+						Effort:    a["effort"].str(),
 					}
 					s.addTurn(t)
 					s.archive(t)

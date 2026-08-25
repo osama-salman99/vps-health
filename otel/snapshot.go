@@ -20,6 +20,10 @@ type Snapshot struct {
 	Windows  []ConsumptionWindow `json:"windows"`
 	Limits   Limits       `json:"limits"` // real remaining quota from the rate-limit headers
 	Updated  int64        `json:"updated"`
+	// SinceTS is when the oldest call we still hold happened. Turns, Sessions,
+	// TotalCost and TotalOut are all sums over that retained window rather than
+	// over all time, so the page has to be able to say how far back it reaches.
+	SinceTS int64 `json:"since_ts"`
 }
 
 // ConsumptionWindow sums the usage *our telemetry observed* over a trailing
@@ -97,6 +101,9 @@ func (s *Store) Snapshot() Snapshot {
 		Turns:   len(s.turns),
 		Updated: time.Now().Unix(),
 		// Sessions is computed from the retained turn window below, not a persistent map.
+	}
+	if len(s.turns) > 0 {
+		snap.SinceTS = s.turns[0].TS
 	}
 
 	// Group durations by load bucket, and tally totals + per-model as we go.

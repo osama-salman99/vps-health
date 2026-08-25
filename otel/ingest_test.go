@@ -20,6 +20,7 @@ const samplePayload = `{"resourceLogs":[{"scopeLogs":[{"logRecords":[
     {"key":"session.id","value":{"stringValue":"sess-1"}},
     {"key":"model","value":{"stringValue":"claude-opus-4-8"}},
     {"key":"query_source","value":{"stringValue":"repl_main_thread"}},
+    {"key":"effort","value":{"stringValue":"high"}},
     {"key":"duration_ms","value":{"intValue":8200}},
     {"key":"input_tokens","value":{"intValue":1200}},
     {"key":"output_tokens","value":{"intValue":1500}},
@@ -51,6 +52,29 @@ func ingestSample(t *testing.T) *Store {
 	s := newStore()
 	s.ingestLogs(p)
 	return s
+}
+
+// The recent-replies table names the session and the reasoning effort behind
+// each call, and the page has to say how far back its totals reach — so the
+// effort attribute must survive ingest and the snapshot must carry the oldest
+// timestamp it still holds.
+func TestEffortAndSinceReachThePage(t *testing.T) {
+	s := ingestSample(t)
+	if got := s.turns[0].Effort; got != "high" {
+		t.Errorf("turn0 Effort = %q, want \"high\"", got)
+	}
+	// Claude Code omits the attribute when no effort is set; that must read as
+	// blank rather than as the previous call's value.
+	if got := s.turns[1].Effort; got != "" {
+		t.Errorf("turn1 Effort = %q, want empty", got)
+	}
+	snap := s.Snapshot()
+	if snap.SinceTS != s.turns[0].TS {
+		t.Errorf("SinceTS = %d, want the oldest retained call at %d", snap.SinceTS, s.turns[0].TS)
+	}
+	if len(snap.Recent) == 0 || snap.Recent[len(snap.Recent)-1].Session != "sess-1" {
+		t.Errorf("recent replies lost the session id: %+v", snap.Recent)
+	}
 }
 
 func TestIngestParsesBothIntEncodings(t *testing.T) {
