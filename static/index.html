@@ -2010,8 +2010,22 @@ function renderKPIs(d) {
   const l1 = fmt1(d.host.load1);
   if (kl._n.nodeValue !== l1) kl._n.nodeValue = l1;
   setText(kl._s, ` of ${cores}`);
+  // The small line used to read "3% of 4 cores · 0.2 · 0.2 (5m · 15m)": three
+  // different things run together, with the labels for the last two parked in a
+  // bracket at the end. Now each figure says what it is where it stands, and the
+  // percentage says what it measures ("busy") rather than repeating the core
+  // count already printed above it.
+  // Non-breaking spaces hold each label to its figure, and one before each
+  // separator keeps the dot on the line it belongs to — without them a narrow
+  // card starts a line with a stray "·" or orphans a bare "0.2".
   setText($('k-load-sub'),
-    `${Math.round(loadPct)}% of ${cores} core${cores === 1 ? '' : 's'} · ${fmt1(d.host.load5)} · ${fmt1(d.host.load15)} (5m · 15m)`);
+    `${Math.round(loadPct)}% busy · 5 min ${fmt1(d.host.load5)} · 15 min ${fmt1(d.host.load15)}`);
+  setAttr($('kpi-load'), 'title',
+    `Load is how many jobs are running or waiting for a turn — ${fmt1(d.host.load1)} right now, `
+    + `against ${cores} core${cores === 1 ? '' : 's'} to run them on, so the VPS is about `
+    + `${Math.round(loadPct)}% busy. The other two are the same count averaged over the last `
+    + `5 and 15 minutes: higher than the current figure means the load is easing off, lower `
+    + `means it is building.`);
   setClass($('kpi-load'), 'kpi ' + level(loadPct));
 
   setText($('k-up'), fmtDuration(d.host.uptime_sec));
