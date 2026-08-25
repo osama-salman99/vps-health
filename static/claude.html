@@ -349,9 +349,8 @@ function render(d) {
     const from = stamp(d.since_ts);
     setText($('k-since'), 'since ' + from.replace(/,.*/, ''));
     setAttr($('k-cost-card'), 'title',
-      `The ${d.turns.toLocaleString()} replies still held — everything since ${from}, about `
-      + `${spanSince(d.since_ts)} back. Older replies drop off the page but stay in the archive `
-      + `on this VPS.`);
+      `The ${d.turns.toLocaleString()} replies still held, back to ${from} — older ones `
+      + `stay in the archive.`);
   } else {
     setText($('k-since'), '');
   }
@@ -439,9 +438,7 @@ function render(d) {
 
 
   // The full explanation lives in the hover title — on screen it earns one line.
-  const limWhy = 'Read straight from the anthropic-ratelimit-unified-* response headers by a '
-    + 'read-only probe every 5 min — the same quota /status shows. The figures under each bar '
-    + 'are what this telemetry observed in that rolling window.';
+  const limWhy = 'Read from Anthropic\'s rate-limit headers every 5 min — the quota /status shows.';
   const noteEl = $('limnote').firstElementChild;
   const [noteTxt, noteBad] = noteEl.children;
   setAttr(noteEl, 'title', limWhy);
@@ -568,7 +565,7 @@ const SKELETON = `
   <div class="windows" id="windows"></div>
   <div class="note" id="limnote"><span><span class="ltxt"></span><b></b></span></div>
 
-  <h2 title="Replies grouped by how many output tokens they produced \u2014 bigger tasks take longer.">Speed by output size</h2>
+  <h2 title="Grouped by output size — bigger tasks take longer.">Speed by output size</h2>
   <div class="buckets" id="buckets"></div>
 
   <div class="duo">
@@ -588,7 +585,7 @@ const SKELETON = `
 
   <h2>Recent replies<span class="hcount" id="recent-count"></span></h2>
   <div class="wrap"><table class="rt">
-    <thead><tr><th>When</th><th title="The Claude Code session this reply belongs to, by the name it was given — hover a row for the full id.">Session</th><th>Model</th><th title="The reasoning effort the session was set to — blank for replies recorded before we started reading it.">Effort</th><th>Source</th><th>Out</th><th>Duration</th><th>Cost</th></tr></thead>
+    <thead><tr><th>When</th><th title="The session's name — hover a row for its full id.">Session</th><th>Model</th><th title="Reasoning effort — blank for older replies.">Effort</th><th>Source</th><th>Out</th><th>Duration</th><th>Cost</th></tr></thead>
     <tbody id="recent"></tbody></table></div>`;
 
 async function tick() {

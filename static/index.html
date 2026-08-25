@@ -878,7 +878,7 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
       <div class="panel">
         <div class="panel-head">
           <span class="t"><span class="tname">CPU by service</span><small> · 10-second average</small></span>
-          <span class="v num" title="Every service added up, as a share of the whole VPS — all four cores together, the same scale as the CPU figure beside it. Lower than that figure whenever something has just spiked: this is averaged over ten seconds, and a spike a second long barely moves a ten-second average."><span id="svccpu-val">—</span><small>%</small></span>
+          <span class="v num" title="All services added up, same scale as CPU — a 10-second average, so it lags a spike."><span id="svccpu-val">—</span><small>%</small></span>
         </div>
         <div class="chart"><canvas id="svccpu-chart"></canvas></div>
         <div class="svc-key" id="svccpu-legend"></div>
@@ -1697,8 +1697,7 @@ function metaItems(s) {
     // painting that red would cry wolf on the normal state of this machine. The
     // alarm belongs to the overall figure at the top of the page.
     items.push({ key: 'cpu', kind: 'cpu', val: fmtPct(s.cpu_pct),
-      title: `${(s.cpu_pct || 0).toFixed(1)}% of the whole VPS — all cores together, ` +
-        'the same scale as the CPU figure at the top, so the services add up to it' });
+      title: `${(s.cpu_pct || 0).toFixed(1)}% of the whole VPS, all cores together` });
   }
   if (s.oom_kills)  items.push({ key: 'oom', html: `<b class="bad">${s.oom_kills}</b> OOM ${s.oom_kills === 1 ? 'kill' : 'kills'}` });
   if (s.restarts)   items.push({ key: 'restarts', html: `<b>${s.restarts}</b> restarts` });
@@ -2096,11 +2095,8 @@ function renderKPIs(d) {
   const trend = loadTrend(d.host.load1, d.host.load15);
   setText($('k-load-sub'), `${Math.round(loadPct)}% of capacity, ${trend}`);
   setAttr($('kpi-load'), 'title',
-    `Load counts the jobs running or waiting for their turn — ${fmt1(d.host.load1)} of them right `
-    + `now, against ${cores} core${cores === 1 ? '' : 's'} to run them on, so the VPS is using about `
-    + `${Math.round(loadPct)}% of what it can do. Averaged over the last 5 minutes that was `
-    + `${fmt1(d.host.load5)}, and over the last 15 minutes ${fmt1(d.host.load15)} — which is why `
-    + `it counts as ${trend}.`);
+    `Jobs waiting on a core, over ${cores}: now ${fmt1(d.host.load1)}, `
+    + `5 min ${fmt1(d.host.load5)}, 15 min ${fmt1(d.host.load15)}.`);
   setClass($('kpi-load'), 'kpi filled ' + level(loadPct));
   setFill('fill-load', loadPct);
 
