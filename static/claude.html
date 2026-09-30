@@ -438,7 +438,7 @@ function render(d) {
 
 
   // The full explanation lives in the hover title — on screen it earns one line.
-  const limWhy = 'Read from Anthropic\'s rate-limit headers every 5 min — the quota /status shows.';
+  const limWhy = 'Checked every minute — the same figures Claude Code\'s /usage shows.';
   const noteEl = $('limnote').firstElementChild;
   const [noteTxt, noteBad] = noteEl.children;
   setAttr(noteEl, 'title', limWhy);

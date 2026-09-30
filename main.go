@@ -84,16 +84,18 @@ func main() {
 	telemetry := otel.NewStore()
 	go startOTLP(telemetry)
 
-	// Probe the account's real rate-limit quota (utilization + reset per window)
-	// by reading the current OAuth token out of the Coder container read-only and
-	// making a 1-token request just to harvest the anthropic-ratelimit-unified-*
-	// headers. Read-only on purpose: refreshing would rotate the token and log the
-	// running Claude Code out.
+	// Track the account's real rate-limit quota (utilization + reset per window)
+	// with the current OAuth token, read out of the Coder container read-only:
+	// once a minute from the free usage address /usage reads, and every 5 minutes
+	// from a 1-token request that harvests the anthropic-ratelimit-unified-*
+	// headers (the warning labels, and the fallback when the usage read fails).
+	// Read-only on purpose: refreshing would rotate the token and log the running
+	// Claude Code out.
 	container := os.Getenv("CODER_CONTAINER")
 	if container == "" {
 		container = "workspace-container"
 	}
-	go telemetry.RunLimits(container, 5*time.Minute)
+	go telemetry.RunLimits(container, time.Minute, 5*time.Minute)
 
 	// Ask the session controller what each session is called, so the Claude page
 	// can list "Health" rather than a piece of a random id.

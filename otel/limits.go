@@ -38,36 +38,71 @@ type LimitWindow struct {
 
 const anthropicMessages = "https://api.anthropic.com/v1/messages"
 
-// RunLimits probes the account's real rate-limit headers on a ticker. The token
-// is read from the Coder container **read-only** — we never refresh it, because
-// refreshing rotates the OAuth token and would log the running Claude Code out;
-// we piggyback on Claude Code's own refresh instead. A failed probe keeps the
-// last good numbers and just flags them stale.
-func (s *Store) RunLimits(container string, interval time.Duration) {
+// RunLimits keeps the account's real quota fresh from two sources. Every
+// usageEvery it reads the free usage address (see usage.go); every probeEvery
+// it also sends the 1-token header probe, which alone knows the warning and
+// binding-window labels and takes over the numbers whenever the usage read
+// fails. One loop drives both so they never race on the store.
+//
+// The token is read from the Coder container **read-only** — we never refresh
+// it, because refreshing rotates the OAuth token and would log the running
+// Claude Code out; we piggyback on Claude Code's own refresh instead. When both
+// sources fail the last good numbers stay up, flagged stale.
+func (s *Store) RunLimits(container string, usageEvery, probeEvery time.Duration) {
 	if container == "" {
 		log.Println("claude limits: no container set, probe disabled")
 		return
 	}
-	probe := func() {
-		lim, err := probeLimits(container)
+	var lastProbe, usagePausedUntil time.Time
+	tick := func() {
+		now := time.Now()
+		probed, probeOK := false, false
+		if now.Sub(lastProbe) >= probeEvery {
+			lastProbe, probed = now, true
+			lim, err := probeLimits(container)
+			s.mu.Lock()
+			if err == nil {
+				s.hdr, probeOK = lim, true
+			}
+			s.mu.Unlock()
+			if err != nil {
+				log.Printf("claude limits probe failed: %v", err)
+			} else {
+				log.Printf("claude limits: 5h %.0f%% used, 7d %.0f%% used (%s)",
+					lim.FiveH.Utilization*100, lim.SevenD.Utilization*100, lim.Status)
+			}
+		}
+
+		var u usageReading
+		uerr := errors.New("usage read paused after being throttled")
+		if now.After(usagePausedUntil) {
+			u, uerr = readUsage(container)
+			if errors.Is(uerr, errUsageThrottled) {
+				usagePausedUntil = now.Add(probeEvery)
+			}
+			if uerr != nil {
+				log.Printf("claude usage read failed: %v", uerr)
+			}
+		}
+
 		s.mu.Lock()
-		if err != nil {
+		defer s.mu.Unlock()
+		switch {
+		case uerr == nil:
+			s.limits = withUsage(s.hdr, u)
+		case probeOK:
+			s.limits = s.hdr
+		case probed:
+			// Both sources failed this round: keep the numbers, flag them stale.
 			s.limits.OK = false
-			s.limits.Err = err.Error()
-		} else {
-			s.limits = lim
+			s.limits.Err = "quota checks failing: " + uerr.Error()
 		}
-		s.mu.Unlock()
-		if err != nil {
-			log.Printf("claude limits probe failed: %v", err)
-		} else {
-			log.Printf("claude limits: 5h %.0f%% used, 7d %.0f%% used (%s)",
-				lim.FiveH.Utilization*100, lim.SevenD.Utilization*100, lim.Status)
-		}
+		// Otherwise only the usage read failed between probes; the numbers on
+		// screen are still the newest there are and say how old they are.
 	}
-	probe()
-	for range time.Tick(interval) {
-		probe()
+	tick()
+	for range time.Tick(usageEvery) {
+		tick()
 	}
 }
 

@@ -141,6 +141,7 @@ type Store struct {
 	tools  []ToolCall
 	file   *os.File
 	limits Limits            // real rate-limit quota, refreshed by RunLimits
+	hdr    Limits            // the last header probe on its own, which RunLimits merges usage reads onto
 	names  map[string]string // session id -> the name it was given, from the session controller
 }
 
