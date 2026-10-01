@@ -669,6 +669,13 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 @media (prefers-reduced-motion: reduce) {
   .kpi .liquid { transition-duration:.2s; }
 }
+/* While the page scrolls, every bar jumps straight to its new size instead of
+   easing there. A bar easing its width or height makes the browser redo the
+   page layout on every frame — with the cores, meters, memory bars and tile
+   levels all updating each second that was ~50 layouts a second, and it made
+   scrolling stutter. Easing comes back a moment after scrolling stops. */
+body.scrolling .memseg, body.scrolling .split-bar i, body.scrolling .core-bar i,
+body.scrolling .meter i, body.scrolling .kpi .liquid { transition:none; }
 
 /* ---- section headers ---- */
 .sec-head { margin-bottom:13px; align-items:center; }
@@ -2265,6 +2272,25 @@ function setConn(live, text) {
   setClass(pill.querySelector('.lamp'), 'lamp');
   setText($('conn-text'), text);
 }
+
+// Marks the page as scrolling until it has been still for 200ms (see the
+// "While the page scrolls" styles). One timer per pause rather than one per
+// scroll event: spa.js keeps every timer a page starts until the page is left.
+(() => {
+  let last = 0, waiting = false;
+  const check = () => {
+    if (performance.now() - last < 200) { setTimeout(check, 100); return; }
+    waiting = false;
+    document.body.classList.remove('scrolling');
+  };
+  window.addEventListener('scroll', () => {
+    last = performance.now();
+    if (waiting) return;
+    waiting = true;
+    document.body.classList.add('scrolling');
+    setTimeout(check, 200);
+  }, { passive: true });
+})();
 
 function connect() {
   const src = new EventSource('/events');
