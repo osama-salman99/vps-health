@@ -106,11 +106,17 @@
       }
     };
 
-    // Swap synchronously (no View-Transition crossfade). Every page shares the
-    // same shell, so a cross-fade just double-exposes two near-identical pages —
-    // a visible flicker. An instant swap of the shell is imperceptible, and the
-    // content simply changes in one paint.
+    // No whole-page cross-fade: every page shares the same shell, so fading one
+    // into the next just double-exposes two near-identical pages, a visible
+    // flicker. The page swaps in one paint. The swap does run inside a view
+    // transition, but the pages leave their root out of it (see "Tab pill" in
+    // their CSS), so the only things that move are the tab pill sliding to the
+    // new tab and the tab labels changing colour.
     if (push) history.pushState({ spa: true }, '', url);
+    if (document.startViewTransition && document.querySelector('.navpill') &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      try { document.startViewTransition(swap); return; } catch (_) {}
+    }
     swap();
   }
 
