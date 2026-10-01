@@ -3,7 +3,9 @@
 // It sits under the current tab, and it can be dragged: put a finger (or the
 // mouse) on the tabs and slide, and the pill follows along, lighting up the tab
 // it is over; let go on another tab and that tab opens, the pill carrying on
-// from wherever it was left. A plain tap still works exactly as before.
+// from wherever it was left. A plain tap still works exactly as before. With a
+// mouse, the pill also slides to whichever tab is hovered, and back to the
+// current tab once the mouse leaves the tabs.
 //
 // Loaded once from <head>, like dom.js. spa.js swaps the whole body on every
 // tab switch and re-runs each page's inline scripts, and each page's inline
@@ -23,7 +25,9 @@ function navPill() {
     pill.style.height = a.offsetHeight + 'px';
   };
   let drag = null;
-  let steering = false; // a drag is in progress or still settling
+  let steering = false; // a drag or hover is in progress or still settling
+  let hovering = null;   // the tab under the mouse, while it is over one
+  let rest = 0;
   const place = () => { if (!steering) put(cur); };
   place();
   nav.classList.add('pilled');
@@ -48,6 +52,38 @@ function navPill() {
   const light = (a) => {
     tabs.forEach(t => t.classList.toggle('over', t === a));
   };
+  // Slides the pill to a tab other than the current one, lit up.
+  const visit = (a) => {
+    clearTimeout(rest);
+    steering = true;
+    nav.classList.add('steer');
+    light(a); put(a);
+  };
+  // Slides the pill back under the current tab, then drops the steering look
+  // once it has landed.
+  const home = () => {
+    light(cur); put(cur);
+    clearTimeout(rest);
+    rest = setTimeout(() => {
+      if (drag || hovering) return;
+      steering = false;
+      nav.classList.remove('steer');
+      tabs.forEach(t => t.classList.remove('over'));
+    }, 350);
+  };
+
+  nav.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse' || drag) return;
+    const a = e.target.closest('.navlink');
+    if (!a) return; // the gap between tabs: stay where it is
+    if (!tabs.includes(a)) { hovering = null; home(); return; } // sign out
+    if (a !== hovering) { hovering = a; visit(a); }
+  });
+  nav.addEventListener('pointerleave', (e) => {
+    if (e.pointerType !== 'mouse' || !hovering) return;
+    hovering = null;
+    if (!drag) home();
+  });
 
   nav.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !e.isPrimary) return;
@@ -87,21 +123,12 @@ function navPill() {
     if (!d.moved) return; // a plain tap: the click does the rest
     nav.classList.remove('dragging');
     const target = commit ? d.over : cur;
-    light(target);
-    put(target); // settles onto the tab, through the .steer transition
+    // Settles onto the tab, through the .steer transition.
+    if (target === cur) home(); else visit(target);
     swallow = true;
     setTimeout(() => {
       swallow = false;
-      if (target !== cur) {
-        target.click(); // spa.js takes it from here, pill and all
-      } else {
-        setTimeout(() => {
-          if (drag) return;
-          steering = false;
-          nav.classList.remove('steer');
-          tabs.forEach(t => t.classList.remove('over'));
-        }, 350);
-      }
+      if (target !== cur) target.click(); // spa.js takes it from here, pill and all
     }, 0);
   };
   nav.addEventListener('pointerup', (e) => end(e, true));
