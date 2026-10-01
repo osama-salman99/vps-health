@@ -71,8 +71,11 @@
     }
   }
 
+  // Switching tabs replaces the current history entry rather than adding one,
+  // so Back leaves the dashboard instead of stepping through every tab visited.
+  // The fallbacks below replace too, for the same reason.
   let navToken = 0;
-  async function navigate(url, push) {
+  async function navigate(url, fromClick) {
     const token = ++navToken;
     let doc;
     try {
@@ -83,7 +86,7 @@
       if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) throw 0;
       doc = new DOMParser().parseFromString(await res.text(), 'text/html');
     } catch (_) {
-      location.href = url;
+      location.replace(url);
       return;
     }
     if (token !== navToken) return; // superseded by a newer click
@@ -102,7 +105,7 @@
         window.scrollTo(0, 0);
       } catch (e) {
         console.error('spa: swap failed', e);
-        location.href = url;
+        location.replace(url);
       }
     };
 
@@ -112,7 +115,7 @@
     // transition, but the pages leave their root out of it (see "Tab pill" in
     // their CSS), so the only things that move are the tab pill sliding to the
     // new tab and the tab labels changing colour.
-    if (push) history.pushState({ spa: true }, '', url);
+    if (fromClick) history.replaceState({ spa: true }, '', url);
     if (document.startViewTransition && document.querySelector('.navpill') &&
         !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       try { document.startViewTransition(swap); return; } catch (_) {}
