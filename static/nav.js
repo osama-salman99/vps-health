@@ -1,0 +1,109 @@
+// The tab pill: the green pill behind the current tab.
+//
+// It sits under the current tab, and it can be dragged: put a finger (or the
+// mouse) on the tabs and slide, and the pill follows along, lighting up the tab
+// it is over; let go on another tab and that tab opens, the pill carrying on
+// from wherever it was left. A plain tap still works exactly as before.
+//
+// Loaded once from <head>, like dom.js. spa.js swaps the whole body on every
+// tab switch and re-runs each page's inline scripts, and each page's inline
+// call to navPill() wires up its fresh header. Everything here hangs off the
+// nav element itself, so it all goes away with the old body.
+function navPill() {
+  const nav = document.querySelector('header.console .nav');
+  const pill = nav && nav.querySelector('.navpill');
+  const cur = nav && nav.querySelector('.navlink.current');
+  if (!pill || !cur) return;
+  const tabs = [...nav.querySelectorAll('.navlink')].filter(a => !a.classList.contains('signout'));
+
+  const put = (a) => {
+    pill.style.left = a.offsetLeft + 'px';
+    pill.style.top = a.offsetTop + 'px';
+    pill.style.width = a.offsetWidth + 'px';
+    pill.style.height = a.offsetHeight + 'px';
+  };
+  let drag = null;
+  let steering = false; // a drag is in progress or still settling
+  const place = () => { if (!steering) put(cur); };
+  place();
+  nav.classList.add('pilled');
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(place);
+    ro.observe(nav); tabs.forEach(a => ro.observe(a));
+  }
+
+  // A link dragged with the mouse would otherwise start the browser's own
+  // drag-and-drop and steal the gesture.
+  tabs.forEach(a => { a.draggable = false; });
+
+  const nearest = (x) => {
+    let best = cur, bestD = Infinity;
+    for (const a of tabs) {
+      const r = a.getBoundingClientRect();
+      const d = Math.abs(x - (r.left + r.width / 2));
+      if (d < bestD) { bestD = d; best = a; }
+    }
+    return best;
+  };
+  const light = (a) => {
+    tabs.forEach(t => t.classList.toggle('over', t === a));
+  };
+
+  nav.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    drag = { id: e.pointerId, x0: e.clientX, moved: false, over: cur };
+  });
+
+  nav.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved) {
+      // A small wobble is still a tap.
+      if (Math.abs(e.clientX - drag.x0) < 8) return;
+      drag.moved = steering = true;
+      nav.classList.add('steer', 'dragging');
+      try { nav.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    const over = nearest(e.clientX);
+    const w = over.offsetWidth;
+    const first = tabs[0], last = tabs[tabs.length - 1];
+    const min = first.offsetLeft, max = last.offsetLeft + last.offsetWidth - w;
+    const x = e.clientX - nav.getBoundingClientRect().left - w / 2;
+    pill.style.left = Math.max(min, Math.min(max, x)) + 'px';
+    pill.style.width = w + 'px';
+    if (over !== drag.over) { drag.over = over; light(over); }
+  });
+
+  // Swallows the click the browser sends after a drag, so a drag that ends on
+  // a link does not open it a second time on top of the navigation below.
+  let swallow = false;
+  nav.addEventListener('click', (e) => {
+    if (swallow) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
+  const end = (e, commit) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.moved) return; // a plain tap: the click does the rest
+    nav.classList.remove('dragging');
+    const target = commit ? d.over : cur;
+    light(target);
+    put(target); // settles onto the tab, through the .steer transition
+    swallow = true;
+    setTimeout(() => {
+      swallow = false;
+      if (target !== cur) {
+        target.click(); // spa.js takes it from here, pill and all
+      } else {
+        setTimeout(() => {
+          if (drag) return;
+          steering = false;
+          nav.classList.remove('steer');
+          tabs.forEach(t => t.classList.remove('over'));
+        }, 350);
+      }
+    }, 0);
+  };
+  nav.addEventListener('pointerup', (e) => end(e, true));
+  nav.addEventListener('pointercancel', (e) => end(e, false));
+}

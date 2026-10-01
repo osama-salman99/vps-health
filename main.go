@@ -25,7 +25,7 @@ var staticFS embed.FS
 // Scripts every page loads from <head>: client-side navigation, and the guarded
 // DOM writers each page uses to update itself in place. Both get a route and a
 // per-deploy cache-busting query.
-var sharedScripts = []string{"spa.js", "dom.js"}
+var sharedScripts = []string{"spa.js", "dom.js", "nav.js"}
 
 // Build version, set at link time via -ldflags "-X main.version=v<run>".
 // Served uncached at /version and baked into every HTML page's bottom-left
@@ -121,8 +121,8 @@ func main() {
 	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
 	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
 	mux.HandleFunc("/icons/", serveIcon)
-	// Client-side navigation, and the DOM helpers every page patches itself with.
-	// Both are shared by every page, hold no data (so no auth) and are served
+	// Client-side navigation, the DOM helpers every page patches itself with, and
+	// the draggable tab pill. All are shared by every page, hold no data (so no auth) and are served
 	// no-cache so a deploy's version is picked up on the next load.
 	for _, name := range sharedScripts {
 		path := "static/" + name

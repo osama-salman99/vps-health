@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <script src="/spa.js"></script>
 <script src="/dom.js"></script>
+<script src="/nav.js"></script>
 <style>
   :root {
     --bg: #0d1117;
@@ -346,6 +347,15 @@ header.console .nav { position:relative; }
 .navlink[href="/claude"] { view-transition-name:nav-claude; }
 .navlink[href="/config"] { view-transition-name:nav-deploy; }
 .nav.pilled .navlink.current, .nav.pilled .navlink.current:hover { color:#fff; background:transparent; box-shadow:none; }
+/* Dragging the pill (nav.js): while a finger steers it, the labels go plain
+   except the one under the pill, the pill swells a touch and follows the finger
+   directly, then springs onto the tab it is let go over. pan-y keeps vertical
+   swipes scrolling the page; only sideways ones move the pill. */
+header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.nav.pilled.steer .navlink, .nav.pilled.steer .navlink:hover { color:var(--ink-soft); background:transparent; box-shadow:none; }
+.nav.pilled.steer .navlink.over { color:#fff; }
+.nav.steer .navpill { transition:left .34s cubic-bezier(.3,1.3,.5,1), width .22s ease, scale .2s ease; }
+.nav.dragging .navpill { transition:width .22s ease, scale .2s ease; scale:1.07; }
 ::view-transition-group(navpill) { animation-duration:.55s;
   animation-timing-function:linear(0, 0.062, 0.204, 0.377, 0.548, 0.7, 0.822, 0.913, 0.976, 1.016, 1.037, 1.045, 1.045, 1.04, 1.032, 1.024, 1.017, 1.01, 1.006, 1.002, 1); }
 /* While it moves, the pill is drawn fresh rather than as a stretched picture of
@@ -439,23 +449,7 @@ button.link.danger{ color:var(--red); } button.link.danger:hover{ color:var(--re
       <a class="navlink" href="/">Overview</a>
       <a class="navlink" href="/claude">Claude</a>
       <a class="navlink current" href="/config">Deploy</a>
-    <script>
-      // Sit the shared tab pill under the current tab; the CSS above explains why.
-      // Looked up by selector: spa.js re-runs this script from the end of <body>.
-      (() => {
-        const nav = document.querySelector('header.console .nav'),
-              pill = nav && nav.querySelector('.navpill'), cur = nav && nav.querySelector('.navlink.current');
-        if (!pill || !cur) return;
-        const place = () => { pill.style.cssText = `left:${cur.offsetLeft}px;top:${cur.offsetTop}px;` +
-          `width:${cur.offsetWidth}px;height:${cur.offsetHeight}px`; };
-        place();
-        nav.classList.add('pilled');
-        if (window.ResizeObserver) {
-          const ro = new ResizeObserver(place);
-          ro.observe(nav); nav.querySelectorAll('.navlink').forEach(a => ro.observe(a));
-        }
-      })();
-    </script>
+    <script>navPill(); // the tab pill — see nav.js</script>
     </div>
   </header>
   <div class="pagehead">
