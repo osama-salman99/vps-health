@@ -76,6 +76,7 @@ func main() {
 	go collector.Run()
 	go watchdog.Run()
 	go deployer.Poll()
+	go deployer.PollBuilds()
 
 	// Ingest Claude Code's own OpenTelemetry: the sessions run inside the Coder
 	// container and export to the host across the docker bridge, so this listener
@@ -163,6 +164,7 @@ func main() {
 	mux.HandleFunc("/config", deployer.RequireAuth(serveStaticFile("static/config.html", "text/html; charset=utf-8")))
 	mux.HandleFunc("/api/config", deployer.RequireAuth(deployer.HandleConfig))
 	mux.HandleFunc("/api/status", deployer.RequireAuth(deployer.HandleStatus))
+	mux.HandleFunc("/api/pipelines", deployer.RequireAuth(deployer.HandlePipelines))
 	mux.HandleFunc("/api/redeploy/", deployer.RequireAuth(deployer.HandleRedeploy))
 	mux.HandleFunc("/api/decommission/", deployer.RequireAuth(deployer.HandleDecommission))
 

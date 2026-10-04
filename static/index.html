@@ -640,6 +640,37 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .quota .qbar i.y { background:var(--amber-solid); }
 .quota .qbar i.r { background:var(--red-solid); }
 
+/* ---- Releases strip ----
+   One line per push on its way to being live: the build and release on GitHub,
+   then the deploy here. The bar has a part for each leg, sized by how long that
+   leg usually takes for this service, so it reads as real progress. Shown only
+   while something is moving, and for a few minutes after it lands. */
+.pipes { margin:-14px 0 26px; padding:6px 16px; background:var(--panel); border:1px solid var(--line);
+  border-radius:16px; box-shadow:var(--shadow); font-size:.78rem; color:var(--ink-faint); }
+.pipes[hidden] { display:none; }
+.pipe { display:grid; grid-template-columns:9px minmax(0,1.3fr) minmax(0,1fr) minmax(90px,1.1fr) 9.4em;
+  grid-template-areas:"lamp name stage bar time"; align-items:center; gap:6px 12px; padding:8px 0;
+  color:inherit; text-decoration:none; }
+.pipe + .pipe { border-top:1px solid var(--line-soft); }
+.pipe .lamp { grid-area:lamp; }
+.pipe .pn { grid-area:name; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pipe .pn b { color:var(--ink); font-weight:650; margin-right:8px; }
+.pipe .ps { grid-area:stage; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pipe .pe { grid-area:time; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pipe .pe b { color:var(--ink); font-weight:650; }
+.pipe .pbar { grid-area:bar; display:flex; gap:2px; }
+.pipe .pbar > span { height:6px; border-radius:3px; background:var(--line-soft); overflow:hidden; min-width:12px; }
+.pipe .pbar i { display:block; height:100%; width:0; border-radius:3px; background:var(--blue);
+  transition:width 1s linear; }
+.pipe.live .pbar i { background:var(--green-solid); }
+.pipe.fail .pbar i { background:var(--red-solid); }
+.pipe.fail .ps { color:var(--red); }
+@media (prefers-reduced-motion: reduce) { .pipe .pbar i { transition:none; } }
+@media (max-width:560px) {
+  .pipe { grid-template-columns:9px minmax(0,1fr) auto;
+    grid-template-areas:"lamp name time" ". stage stage" ". bar bar"; }
+}
+
 /* ---- the level in the glass ----
    The four measured tiles fill from the bottom like a glass, to the height of
    the reading itself, so the row can be taken in at a glance without reading
@@ -899,6 +930,8 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
     <span class="qw" id="q-5h">5-hour <b></b><span class="qbar"><i></i></span><span></span></span>
     <span class="qw" id="q-7d">Weekly <b></b><span class="qbar"><i></i></span><span></span></span>
   </a>
+
+  <section class="pipes" id="pipes" hidden aria-label="Releases in progress"></section>
 
   <div class="mem-grid">
   <section id="mem-section">
@@ -2351,6 +2384,83 @@ function setConn(live, text) {
   };
   load();
   setInterval(load, 60000);
+})();
+
+// Releases strip — every push from the build on GitHub to live here. The server
+// asks GitHub every 10 s, so asking it every 5 s keeps the stage fresh; the bars
+// and clocks tick locally in between.
+(() => {
+  const dur = s => { s = Math.max(0, Math.round(s));
+    return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`
+      : `${Math.floor(s/3600)}h ${String(Math.floor(s%3600/60)).padStart(2,'0')}m`; };
+  const approx = s => s < 60 ? `${Math.round(s)}s` : `${Math.round(s/60)}m`;
+  const running = p => ['queued','building','releasing','waiting','deploying'].includes(p.stage);
+  const stageText = p => ({
+    queued: 'Queued on GitHub',
+    building: 'Building' + (p.step ? ' · ' + p.step : ''),
+    releasing: 'Publishing release',
+    waiting: 'Released · waiting to deploy',
+    deploying: 'Deploying ' + (p.tag || ''),
+    live: 'Live · ' + (p.tag || ''),
+    build_failed: p.step === 'cancelled' ? 'Build cancelled' : 'Build failed',
+    deploy_failed: p.retrying ? 'Deploy failed · retrying' : 'Deploy failed',
+  })[p.stage] || p.stage;
+  let list = [];
+  const paint = () => {
+    const box = $('pipes');
+    if (!box) return;
+    setHidden(box, !list.length);
+    const now = Date.now() / 1000;
+    syncList(box, list.map(p => ({ key: p.name + '|' + p.sha, p })), () => {
+      const a = h('a', 'pipe'); a.target = '_blank'; a.rel = 'noopener';
+      const bar = h('span', 'pbar');
+      bar.append(h('span'), h('span'));
+      bar.children[0].append(h('i')); bar.children[1].append(h('i'));
+      a.append(h('span', 'lamp'), h('span', 'pn'), h('span', 'ps'), bar, h('span', 'pe'));
+      a.children[1].append(h('b'), h('span'));
+      return a;
+    }, (a, { p }) => {
+      const B = p.typical_build_sec || 60, D = p.typical_deploy_sec || 60;
+      const fail = p.stage.endsWith('_failed');
+      setClass(a, 'pipe' + (p.stage === 'live' ? ' live' : fail ? ' fail' : ''));
+      setAttr(a, 'href', p.url || '/config');
+      setAttr(a, 'title', `${p.name} ${p.sha} — open the build on GitHub`);
+      setClass(a.children[0], 'lamp ' + (running(p) ? 'busy' : fail ? 'down' : 'up'));
+      setText(a.children[1].children[0], p.name);
+      setText(a.children[1].children[1], p.title || p.sha);
+      setText(a.children[2], stageText(p));
+      // How far along each leg is. A leg in progress creeps toward its usual
+      // length and stops just short, so a slow one never claims to be done.
+      const near = f => Math.min(0.97, Math.max(0, f));
+      let b = 1, d = 0;
+      if (['queued','building','releasing'].includes(p.stage)) b = near((now - p.started) / B);
+      else if (p.stage === 'deploying') d = near((now - (p.built_at || p.deploy_since)) / D);
+      else if (p.stage === 'live') d = 1;
+      else if (p.stage === 'build_failed') b = 1;
+      const bar = a.children[3];
+      setStyle(bar.children[0], 'flex', `${B} 1 0`);
+      setStyle(bar.children[1], 'flex', `${D} 1 0`);
+      setStyle(bar.children[0].firstChild, 'width', (100*b).toFixed(1) + '%');
+      setStyle(bar.children[1].firstChild, 'width', (100*d).toFixed(1) + '%');
+      const t = a.children[4];
+      if (running(p)) setHTML(t, `<b>${dur(now - p.started)}</b> of ~${approx(B + D)}`);
+      else if (p.stage === 'live') setHTML(t, `took <b>${dur((p.live_at || now) - p.started)}</b>`);
+      else setHTML(t, `${dur(now - (p.built_at || p.started))} ago`);
+    });
+  };
+  const load = async () => {
+    if (document.hidden) return;
+    try {
+      const r = await fetch('/api/pipelines', { cache:'no-store' });
+      if (!r.ok) return;
+      list = await r.json();
+      paint();
+    } catch (_) {}
+  };
+  load();
+  setInterval(load, 5000);
+  setInterval(() => { if (!document.hidden && list.some(running)) paint(); }, 1000);
+  document.addEventListener('visibilitychange', load);
 })();
 
 function connect() {
