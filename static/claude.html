@@ -609,7 +609,10 @@ function render(d) {
 
   // Time per request: the whole wait for one message, tools and all.
   const R = d.requests || { count: 0, recent: [] };
-  const has = R.count > 0;
+  // A median of two or three requests is one long task talking, so the cards
+  // wait for a fair sample; the table below lists each request as it lands.
+  const MIN_REQUESTS = 10;
+  const has = R.count >= MIN_REQUESTS;
   setText($('rq-p50'), has ? span(R.p50_sec) : '—');
   setText($('rq-p95'), has ? span(R.p95_sec) : '—');
   setText($('rq-n'), String(R.count));
@@ -618,8 +621,12 @@ function render(d) {
   setText($('rq-write'), has ? Math.round(100*R.writing_share)+'%' : '—');
   setStyle($('rq-wbar'), 'width', (has ? 100*R.writing_share : 0).toFixed(1)+'%');
   setText($('rq-rest'), has ? Math.round(100*(1-R.writing_share))+'%' : '—');
+  setStyle($('rq-cards'), 'display', has ? '' : 'none');
   setStyle($('rq-empty'), 'display', has ? 'none' : '');
-  setStyle($('rq-table'), 'display', has ? '' : 'none');
+  setText($('rq-empty'), R.count
+    ? `Collecting — ${R.count} of ${MIN_REQUESTS} requests so far; the summary appears at ${MIN_REQUESTS}.`
+    : 'Counting since 4 Oct — a request shows up here five minutes after it finishes.');
+  setStyle($('rq-table'), 'display', R.count ? '' : 'none');
   syncList($('requests'),
     (R.recent || []).map(q => ({ key: q.ts + '|' + q.session, q })), row(false, 6),
     (tr, { q }) => {
@@ -647,7 +654,7 @@ const SKELETON = `
   <div class="buckets" id="buckets"></div>
 
   <h2 title="From the start of a request's first reply to the end of its last, tools included.">Time per request</h2>
-  <div class="buckets">
+  <div class="buckets" id="rq-cards">
     <div class="bk rq"><div class="h"><span class="name">Typical request</span><span class="rng">median</span></div>
       <div class="big" id="rq-p50"></div>
       <div class="pp" style="margin-top:11px"><span>p95 <b id="rq-p95"></b></span><span>n <b id="rq-n"></b></span></div></div>
