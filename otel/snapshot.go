@@ -14,6 +14,7 @@ type Snapshot struct {
 	TotalCost float64             `json:"total_cost"`
 	TotalOut  float64             `json:"total_out_tokens"`
 	Buckets   []LoadBucket        `json:"buckets"`
+	Requests  RequestStats        `json:"requests"`
 	ByModel   []ModelStat         `json:"by_model"`
 	Tools     []ToolStat          `json:"tools"`
 	Recent    []RecentReply       `json:"recent"`
@@ -221,6 +222,8 @@ func (s *Store) Snapshot() Snapshot {
 	if len(snap.Tools) > 12 {
 		snap.Tools = snap.Tools[:12]
 	}
+
+	snap.Requests = requestStats(s.turns, s.names, now)
 
 	snap.Windows = []ConsumptionWindow{*win5h, *win7d}
 	snap.Limits = s.limits

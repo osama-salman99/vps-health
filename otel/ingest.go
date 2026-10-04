@@ -116,6 +116,11 @@ type Turn struct {
 	// anything recorded before we started reading it, and for calls that have
 	// no effort of their own.
 	Effort string `json:"effort"`
+	// Prompt is the id of the request this call answered — every call, tool run
+	// and subagent reply that one message from you sets off shares it. Grouping
+	// on it gives the time a whole request takes, not just one reply. Blank for
+	// anything recorded before we read it (2026-10-04).
+	Prompt string `json:"prompt,omitempty"`
 }
 
 // ToolCall is one tool_result event.
@@ -198,6 +203,7 @@ func (s *Store) ingestLogs(p otlpLogs) {
 						CostUSD:   a["cost_usd"].f64(),
 						Speed:     a["speed"].str(),
 						Effort:    a["effort"].str(),
+						Prompt:    a["prompt.id"].str(),
 					}
 					s.addTurn(t)
 					s.archive(t)
