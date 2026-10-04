@@ -2,6 +2,7 @@ package otel
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -54,6 +55,30 @@ func TestRequestTimeAddsUpPerSession(t *testing.T) {
 	}
 	if st.BySession[1].Session != "s2" || st.BySession[1].TotalSec != 30 {
 		t.Fatalf("second = %+v, want s2 with 30 s", st.BySession[1])
+	}
+}
+
+func TestSlowSessionGetsFixes(t *testing.T) {
+	now := int64(100000)
+	turns := []Turn{{TS: 1000, Prompt: "old", Session: "s1", Source: "repl_main_thread", DurSec: 5}}
+	// s1: one 20-minute request, 40 replies of 6 s each (writing 4 min), max
+	// effort, 165k of history on the last reply.
+	for i := 0; i < 40; i++ {
+		turns = append(turns, Turn{TS: int64(2006 + i*30), Prompt: "a", Session: "s1", Source: "repl_main_thread",
+			DurSec: 6, Effort: "max", InTokens: 5000, CacheRead: 160000})
+	}
+	turns = append(turns, Turn{TS: 3200, Prompt: "a", Session: "s1", Source: "repl_main_thread", DurSec: 0, Effort: "max",
+		InTokens: 5000, CacheRead: 160000})
+	// s2: a quick one, which needs no advice.
+	turns = append(turns, Turn{TS: 5030, Prompt: "b", Session: "s2", Source: "repl_main_thread", DurSec: 30})
+	st := requestStats(turns, nil, now)
+	f := st.BySession[0].Fixes
+	if len(f) != 4 || !strings.Contains(f[0], "tools 80%") || !strings.Contains(f[1], "41 replies") ||
+		!strings.Contains(f[2], "max effort") || !strings.Contains(f[3], "165k") {
+		t.Fatalf("fixes = %q, want tools 80%%, 41 replies, max effort, 165k", f)
+	}
+	if st.BySession[1].Fixes != nil {
+		t.Fatalf("quick session got fixes %q", st.BySession[1].Fixes)
 	}
 }
 
