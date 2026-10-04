@@ -1,9 +1,6 @@
 package otel
 
-import (
-	"fmt"
-	"sort"
-)
+import "sort"
 
 // RequestStats is time per request: one message you send, from the start of its
 // first reply to the end of its last. The tools it ran and the waiting between
@@ -34,43 +31,6 @@ type SessionTime struct {
 	TotalSec    float64 `json:"total_sec"`
 	WritingSec  float64 `json:"writing_sec"`
 	LongestSec  float64 `json:"longest_sec"`
-	Calls       int     `json:"calls"`
-	// Effort and ContextTokens are from the session's latest request: the
-	// reasoning effort it runs at, and how much history each reply re-reads.
-	Effort        string  `json:"effort,omitempty"`
-	ContextTokens float64 `json:"context_tokens"`
-	// Fixes are short suggestions for a session slow enough to be worth one.
-	Fixes []string `json:"fixes,omitempty"`
-	lastEnd float64
-}
-
-// A session only gets suggestions once it has really kept you waiting: one
-// request this long, or this much in all.
-const (
-	slowRequestSec = 5 * 60
-	slowTotalSec   = 15 * 60
-)
-
-// sessionFixes says what would make a slow session faster, most useful first.
-// Each is one short line; the page lists them under the table.
-func sessionFixes(ps SessionTime) []string {
-	if ps.LongestSec < slowRequestSec && ps.TotalSec < slowTotalSec {
-		return nil
-	}
-	var out []string
-	if wait := 1 - ps.WritingSec/ps.TotalSec; wait >= 0.5 {
-		out = append(out, fmt.Sprintf("waits on its tools %.0f%% of the time — ask for one change per message, so deploy waits don't stack up", 100*wait))
-	}
-	if per := float64(ps.Calls) / float64(ps.Requests); per >= 30 {
-		out = append(out, fmt.Sprintf("about %.0f replies per request — split big asks into smaller ones", per))
-	}
-	if ps.Effort == "max" {
-		out = append(out, "runs at max effort — high is faster")
-	}
-	if ps.ContextTokens >= 150_000 {
-		out = append(out, fmt.Sprintf("re-reads %.0fk tokens of history every reply — compact it", ps.ContextTokens/1000))
-	}
-	return out
 }
 
 // bySessionRows is how many sessions the page lists.
@@ -113,7 +73,6 @@ func requestStats(turns []Turn, names map[string]string, now int64) RequestStats
 		writing    float64
 		session    string
 		effort     string
-		context    float64
 	}
 	byPrompt := map[string]*acc{}
 	var order []string
@@ -140,9 +99,6 @@ func requestStats(turns []Turn, names map[string]string, now int64) RequestStats
 		a.calls++
 		if mainSource(t.Source) {
 			a.writing += t.DurSec
-			if end >= a.end {
-				a.context = t.InTokens + t.CacheRead
-			}
 			if t.Effort != "" {
 				a.effort = t.Effort
 			}
@@ -178,10 +134,6 @@ func requestStats(turns []Turn, names map[string]string, now int64) RequestStats
 		ps.TotalSec += d
 		ps.WritingSec += w
 		ps.LongestSec = max(ps.LongestSec, d)
-		ps.Calls += a.calls
-		if a.end >= ps.lastEnd {
-			ps.lastEnd, ps.Effort, ps.ContextTokens = a.end, a.effort, a.context
-		}
 	}
 	st.Count = len(durs)
 	sort.Float64s(durs)
@@ -197,7 +149,6 @@ func requestStats(turns []Turn, names map[string]string, now int64) RequestStats
 	}
 	st.Recent = done
 	for _, ps := range perSession {
-		ps.Fixes = sessionFixes(*ps)
 		st.BySession = append(st.BySession, *ps)
 	}
 	sort.Slice(st.BySession, func(i, j int) bool {
