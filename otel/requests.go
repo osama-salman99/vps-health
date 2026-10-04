@@ -17,7 +17,24 @@ type RequestStats struct {
 	// tools, subagents and the gaps between them.
 	WritingShare float64   `json:"writing_share"`
 	Recent       []Request `json:"recent"`
+	// BySession adds each session's finished requests up, most time first, so a
+	// session that keeps you waiting stands out — and shows whether that time
+	// went on Claude writing or on its tools.
+	BySession []SessionTime `json:"by_session"`
 }
+
+// SessionTime is one session's requests, added up.
+type SessionTime struct {
+	Session     string  `json:"session"`
+	SessionName string  `json:"session_name,omitempty"`
+	Requests    int     `json:"requests"`
+	TotalSec    float64 `json:"total_sec"`
+	WritingSec  float64 `json:"writing_sec"`
+	LongestSec  float64 `json:"longest_sec"`
+}
+
+// bySessionRows is how many sessions the page lists.
+const bySessionRows = 6
 
 // Request is one finished request as the page lists it.
 type Request struct {
@@ -92,6 +109,7 @@ func requestStats(turns []Turn, names map[string]string, now int64) RequestStats
 	var durs, calls []float64
 	var sumDur, sumWriting float64
 	var done []Request
+	perSession := map[string]*SessionTime{}
 	for _, id := range order {
 		a := byPrompt[id]
 		if now-int64(a.end) < requestIdle {
@@ -107,6 +125,15 @@ func requestStats(turns []Turn, names map[string]string, now int64) RequestStats
 			TS: int64(a.end), Session: a.session, SessionName: names[a.session],
 			DurSec: d, Calls: a.calls, WritingSec: w, Effort: a.effort,
 		})
+		ps := perSession[a.session]
+		if ps == nil {
+			ps = &SessionTime{Session: a.session, SessionName: names[a.session]}
+			perSession[a.session] = ps
+		}
+		ps.Requests++
+		ps.TotalSec += d
+		ps.WritingSec += w
+		ps.LongestSec = max(ps.LongestSec, d)
 	}
 	st.Count = len(durs)
 	sort.Float64s(durs)
@@ -121,5 +148,18 @@ func requestStats(turns []Turn, names map[string]string, now int64) RequestStats
 		done = done[:8]
 	}
 	st.Recent = done
+	for _, ps := range perSession {
+		st.BySession = append(st.BySession, *ps)
+	}
+	sort.Slice(st.BySession, func(i, j int) bool {
+		a, b := st.BySession[i], st.BySession[j]
+		if a.TotalSec != b.TotalSec {
+			return a.TotalSec > b.TotalSec
+		}
+		return a.Session < b.Session
+	})
+	if len(st.BySession) > bySessionRows {
+		st.BySession = st.BySession[:bySessionRows]
+	}
 	return st
 }

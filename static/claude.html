@@ -60,6 +60,8 @@
   @media (max-width:560px) {
     table.rq tr > *:nth-child(3), table.rq tr > *:nth-child(5) { display:none; }
     table.rq th, table.rq td { padding-left:8px; padding-right:8px; }
+    table.rs tr > *:nth-child(2), table.rs tr > *:nth-child(3) { display:none; }
+    table.rs th, table.rs td { padding-left:8px; padding-right:8px; }
   }
 
   .buckets { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; }
@@ -634,6 +636,18 @@ function render(d) {
                         [effortOf(q), 'mut'], [String(q.calls)], [span(q.writing_sec), 'mut'], [span(q.dur_sec)]]);
       setAttr(tr, 'title', q.session ? 'Session ' + q.session : '');
     });
+  // Each session's requests added up: the bar is its share of the slowest
+  // session's total, so where the waiting goes is visible at a glance.
+  const BS = R.by_session || [];
+  const maxTotal = Math.max(1, ...BS.map(x => x.total_sec));
+  setStyle($('rq-sessions'), 'display', BS.length ? '' : 'none');
+  syncList($('rq-by-session'), BS.map(x => ({ key: x.session, x })), row(true, 6),
+    (tr, { x }) => {
+      fillBar(tr, x.session_name ? '' : 'model', 100*x.total_sec/maxTotal, sessionLabel(x));
+      fillCells(tr, 1, [[String(x.requests)], [span(x.longest_sec), 'mut'], [span(x.writing_sec), 'mut'],
+                        [span(x.total_sec - x.writing_sec)], [span(x.total_sec)]]);
+      setAttr(tr, 'title', x.session ? 'Session ' + x.session : '');
+    });
 }
 
 
@@ -670,6 +684,12 @@ const SKELETON = `
   <div class="wrap" id="rq-table" style="margin-top:10px"><table class="rq">
     <thead><tr><th>Finished</th><th>Session</th><th>Effort</th><th>Replies</th><th title="Time Claude spent writing replies in the main conversation.">Writing</th><th>Total</th></tr></thead>
     <tbody id="requests"></tbody></table></div>
+  <div id="rq-sessions">
+  <h2 title="Each session's finished requests added up — writing versus waiting on tools.">Time by session</h2>
+  <div class="wrap"><table class="rs">
+    <thead><tr><th>Session</th><th>Requests</th><th title="The single longest request.">Longest</th><th title="Time Claude spent writing replies in the main conversation.">Writing</th><th title="Running tools, subagents, and the gaps between replies.">Waiting</th><th>Total</th></tr></thead>
+    <tbody id="rq-by-session"></tbody></table></div>
+  </div>
 
   <div class="duo">
     <div>

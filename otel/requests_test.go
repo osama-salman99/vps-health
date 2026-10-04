@@ -33,6 +33,30 @@ func TestRequestTimeSpansRepliesAndTools(t *testing.T) {
 	}
 }
 
+func TestRequestTimeAddsUpPerSession(t *testing.T) {
+	now := int64(100000)
+	turns := []Turn{
+		{TS: 1000, Prompt: "old", Session: "s1", Source: "repl_main_thread", DurSec: 5},
+		// s1: two requests, 100 s (40 s writing) and 50 s (50 s writing).
+		{TS: 2040, Prompt: "a", Session: "s1", Source: "repl_main_thread", DurSec: 40},
+		{TS: 2100, Prompt: "a", Session: "s1", Source: "repl_main_thread", DurSec: 0},
+		{TS: 3050, Prompt: "b", Session: "s1", Source: "repl_main_thread", DurSec: 50},
+		// s2: one request, 30 s.
+		{TS: 4030, Prompt: "c", Session: "s2", Source: "repl_main_thread", DurSec: 30},
+	}
+	st := requestStats(turns, map[string]string{"s1": "Garden"}, now)
+	if len(st.BySession) != 2 {
+		t.Fatalf("by session = %+v, want 2 sessions", st.BySession)
+	}
+	g := st.BySession[0]
+	if g.SessionName != "Garden" || g.Requests != 2 || g.TotalSec != 150 || g.WritingSec != 90 || g.LongestSec != 100 {
+		t.Fatalf("first = %+v, want Gmail: 2 requests, 150 s, 90 s writing, longest 100 s", g)
+	}
+	if st.BySession[1].Session != "s2" || st.BySession[1].TotalSec != 30 {
+		t.Fatalf("second = %+v, want s2 with 30 s", st.BySession[1])
+	}
+}
+
 func TestPromptIDReachesTheTurn(t *testing.T) {
 	s := newStore()
 	s.ingestLogs(otlpLogs{ResourceLogs: []struct {
