@@ -152,6 +152,13 @@ func main() {
 		json.NewEncoder(w).Encode(telemetry.Snapshot())
 	}))
 
+	// Just the account quota, for the strip on the Overview page — the whole
+	// /api/claude snapshot is far more than a two-bar strip needs once a minute.
+	mux.HandleFunc("/api/limits", deployer.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(telemetry.Quota())
+	}))
+
 	// Config tab and its API — require a signed-in session.
 	mux.HandleFunc("/config", deployer.RequireAuth(serveStaticFile("static/config.html", "text/html; charset=utf-8")))
 	mux.HandleFunc("/api/config", deployer.RequireAuth(deployer.HandleConfig))

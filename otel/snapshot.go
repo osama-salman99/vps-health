@@ -101,6 +101,13 @@ var bucketRange = map[string]string{
 	"high":   ">1024 tok",
 }
 
+// Quota is the account's remaining quota on its own.
+func (s *Store) Quota() Limits {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.limits
+}
+
 // Snapshot builds the page view from the current windows.
 func (s *Store) Snapshot() Snapshot {
 	s.mu.Lock()

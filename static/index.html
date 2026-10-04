@@ -617,6 +617,29 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .kpi.warn { border-color:#f0dcb0; } .kpi.warn .v { color:var(--amber); }
 .kpi.bad  { border-color:#f3cdc7; } .kpi.bad .v { color:var(--red); }
 
+/* ---- Claude usage strip ----
+   The two quota bars from the Claude tab, shrunk to one slim line under the
+   tiles: a glance at how much is left, not a second copy of that page. The
+   dot is the account's status (green, amber when warned, red when over). */
+.quota { display:flex; flex-wrap:wrap; align-items:center; gap:8px 36px; margin:-14px 0 26px;
+  padding:10px 16px; background:var(--panel); border:1px solid var(--line); border-radius:16px;
+  box-shadow:var(--shadow); color:var(--ink-faint); text-decoration:none; font-size:.78rem; }
+.quota[hidden] { display:none; }
+.quota .ql { font-weight:650; display:flex; align-items:center; gap:7px; white-space:nowrap; }
+.quota .ql::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--green-solid); }
+.quota.warn .ql::before { background:var(--amber-solid); }
+.quota.bad  .ql::before { background:var(--red-solid); }
+/* Fixed columns, so the two bars line up even when one reset reads "2h 50m"
+   and the other "5d 8h". */
+.quota .qw { display:grid; grid-template-columns:3.6em 5.2em minmax(36px,1fr) 7.4em; align-items:center;
+  gap:8px; flex:1 1 280px; min-width:0; white-space:nowrap; }
+.quota .qw > span:last-child { text-align:right; }
+.quota .qw b { font-family:var(--display); font-weight:750; color:var(--ink); font-variant-numeric:tabular-nums; }
+.quota .qbar { flex:1; min-width:36px; height:6px; border-radius:3px; background:var(--line-soft); overflow:hidden; }
+.quota .qbar i { display:block; height:100%; width:0; border-radius:3px; background:var(--green-solid); }
+.quota .qbar i.y { background:var(--amber-solid); }
+.quota .qbar i.r { background:var(--red-solid); }
+
 /* ---- the level in the glass ----
    The four measured tiles fill from the bottom like a glass, to the height of
    the reading itself, so the row can be taken in at a glance without reading
@@ -870,6 +893,12 @@ a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border
       <div class="s" id="k-up-sub">—</div>
     </div>
   </div>
+
+  <a class="quota" id="quota" href="/claude" hidden>
+    <span class="ql">Claude usage</span>
+    <span class="qw" id="q-5h">5-hour <b></b><span class="qbar"><i></i></span><span></span></span>
+    <span class="qw" id="q-7d">Weekly <b></b><span class="qbar"><i></i></span><span></span></span>
+  </a>
 
   <div class="mem-grid">
   <section id="mem-section">
@@ -2290,6 +2319,38 @@ function setConn(live, text) {
     document.body.classList.add('scrolling');
     setTimeout(check, 200);
   }, { passive: true });
+})();
+
+// Claude usage strip — the quota is re-read every minute on the server, so
+// asking more often than that would only fetch the same numbers again.
+(() => {
+  const until = ts => { let s = (ts||0) - Date.now()/1000; if (s <= 0) return 'now';
+    const d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60);
+    return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
+  const fill = (el, w) => {
+    const [pct, bar, reset] = [el.children[0], el.children[1].firstChild, el.children[2]];
+    const used = 100 * (w.utilization || 0);
+    setText(pct, Math.round(100 - used) + '% left');
+    setStyle(bar, 'width', used.toFixed(1) + '%');
+    setClass(bar, used >= 85 ? 'r' : used >= 60 ? 'y' : '');
+    setText(reset, 'resets in ' + until(w.reset));
+  };
+  const load = async () => {
+    try {
+      const r = await fetch('/api/limits', { cache:'no-store' });
+      if (!r.ok) return;
+      const L = await r.json();
+      const box = $('quota');
+      if (!box || !(L.fetched > 0)) return;
+      fill($('q-5h'), L.five_h || {});
+      fill($('q-7d'), L.seven_d || {});
+      setClass(box, 'quota' + (L.status === 'rejected' ? ' bad' : L.status === 'allowed_warning' ? ' warn' : ''));
+      setAttr(box, 'title', L.ok ? 'Live quota, the same figures as /usage' : 'Last check failed, showing the previous reading');
+      box.hidden = false;
+    } catch (_) {}
+  };
+  load();
+  setInterval(load, 60000);
 })();
 
 function connect() {
