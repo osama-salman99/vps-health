@@ -39,10 +39,15 @@ type Pipeline struct {
 	Retrying         bool    `json:"retrying,omitempty"` // a failed deploy that will be tried again
 }
 
-// pipelineInterval is how often each repo's builds are asked for. The requests
-// carry an ETag, and GitHub does not count an unchanged (304) answer against the
-// rate limit, so a short interval costs next to nothing between pushes.
-const pipelineInterval = 10 * time.Second
+// GitHub tells us about pushes and builds through the webhook (NudgeBuilds), so
+// polling is only the fallback: every minute when nothing is building, and every
+// 10 s while something is, because the step a build is on only comes from asking.
+// The requests carry an ETag, and GitHub does not count an unchanged (304) answer
+// against the rate limit, so either costs next to nothing.
+const (
+	pipelineInterval = 10 * time.Second
+	idleInterval     = time.Minute
+)
 
 // How long a finished push stays on the page: long enough to see it land, short
 // enough that the strip is empty on an ordinary day.
@@ -78,16 +83,51 @@ var (
 	builds   = map[string]*repoBuilds{} // repo -> what GitHub last said
 )
 
+var nudges = make(chan string, 32)
+
+// NudgeBuilds asks for a repo's builds right away, because GitHub just said
+// something about them changed. It never blocks the webhook.
+func NudgeBuilds(repo string) {
+	select {
+	case nudges <- repo:
+	default:
+	}
+}
+
 // PollBuilds keeps the build cache fresh for every enabled service.
 func PollBuilds() {
-	for {
+	refreshAll := func() {
 		for _, s := range Get().Services {
 			if s.Enabled {
 				refreshBuilds(s.Repo)
 			}
 		}
-		time.Sleep(pipelineInterval)
 	}
+	refreshAll()
+	last := time.Now()
+	tick := time.NewTicker(pipelineInterval)
+	for {
+		select {
+		case repo := <-nudges:
+			refreshBuilds(repo)
+		case <-tick.C:
+			if anyBuilding() || time.Since(last) >= idleInterval {
+				refreshAll()
+				last = time.Now()
+			}
+		}
+	}
+}
+
+func anyBuilding() bool {
+	buildsMu.Lock()
+	defer buildsMu.Unlock()
+	for _, rb := range builds {
+		if len(rb.runs) > 0 && rb.runs[0].Status != "completed" {
+			return true
+		}
+	}
+	return false
 }
 
 func refreshBuilds(repo string) {

@@ -212,7 +212,8 @@ type releasePayload struct {
 	} `json:"repository"`
 }
 
-// HandleWebhook receives GitHub `release` events and deploys the new tag.
+// HandleWebhook receives GitHub `release` events and deploys the new tag. Push and
+// build events only wake the build poller, so the Overview shows a push at once.
 func HandleWebhook(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -243,6 +244,22 @@ func HandleWebhook(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("X-GitHub-Event") == "ping" {
 		w.WriteHeader(http.StatusOK)
 		fmt.Fprint(w, "pong")
+		return
+	}
+	switch r.Header.Get("X-GitHub-Event") {
+	case "push", "workflow_run", "workflow_job":
+		var p struct {
+			Ref        string `json:"ref"`
+			Repository struct {
+				FullName string `json:"full_name"`
+			} `json:"repository"`
+		}
+		if json.Unmarshal(body, &p) == nil && (p.Ref == "" || p.Ref == "refs/heads/master") {
+			if svc, ok := findByRepo(p.Repository.FullName); ok && svc.Enabled {
+				NudgeBuilds(svc.Repo)
+			}
+		}
+		w.WriteHeader(http.StatusOK)
 		return
 	}
 	if r.Header.Get("X-GitHub-Event") != "release" {
