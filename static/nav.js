@@ -1,3 +1,6 @@
+
+// iOS Safari only applies :active (the pressed look) once some touch listener exists.
+document.addEventListener('touchstart', function () {}, { passive: true });
 // The tab pill: the green pill behind the current tab.
 //
 // It sits under the current tab, and it can be dragged: put a finger (or the

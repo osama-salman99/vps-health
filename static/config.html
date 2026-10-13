@@ -45,9 +45,12 @@
   .tagline { color: var(--ink-faint); font-size: 0.9rem; margin: 0; }
   .hlinks { display: flex; gap: 14px; font-size: 0.88rem; }
   .hlinks a { color: var(--blue); text-decoration: none; }
-  .hlinks a:hover { text-decoration: underline; }
+  @media (hover: hover) and (pointer: fine) {
+      .hlinks a:hover { text-decoration: underline; }
+  }
 
   /* ---------- summary strip ---------- */
+  .hlinks a:active { text-decoration: underline; transition-duration: 60ms; }
   .summary {
     display: flex; gap: 10px; flex-wrap: wrap;
     margin: 22px 0 26px;
@@ -96,9 +99,12 @@
      exactly as they did when each badge was a direct child. */
   .svc-name .badges { display: contents; }
   .svc-name a { color: inherit; text-decoration: none; }
-  .svc-name a:hover { color: var(--blue); }
+  @media (hover: hover) and (pointer: fine) {
+      .svc-name a:hover { color: var(--blue); }
+  }
   /* Version / freshness / uptime as fixed columns, so where "up to date" and the
      age sit no longer depends on the version's length. */
+  .svc-name a:active { color: var(--blue); transition-duration: 60ms; }
   .svc-sub { font-size: 0.83rem; color: var(--ink-faint); margin-top: 3px; display: flex; gap: 14px; align-items: baseline; }
   .ver-wrap { flex: none; min-width: 104px; }
   .fresh-wrap { flex: none; min-width: 88px; }
@@ -150,22 +156,36 @@
     border-radius: 6px; padding: 6px 12px; font-size: 0.83rem; font-weight: 600;
     cursor: pointer; white-space: nowrap;
   }
-  button:hover:not(:disabled) { background: #262c36; border-color: #8b949e; }
+  @media (hover: hover) and (pointer: fine) {
+      button:hover:not(:disabled) { background: #262c36; border-color: #8b949e; }
+  }
+  button:active:not(:disabled) { background: #262c36; border-color: #8b949e; transition-duration: 60ms; }
   button:disabled { opacity: .5; cursor: default; }
   button.primary { background: #238636; border-color: #2ea043; color: #fff; }
-  button.primary:hover:not(:disabled) { background: #2ea043; }
+  @media (hover: hover) and (pointer: fine) {
+      button.primary:hover:not(:disabled) { background: #2ea043; }
+  }
+  button.primary:active:not(:disabled) { background: #2ea043; transition-duration: 60ms; }
   button.link {
     background: none; border: none; color: var(--ink-faint); padding: 4px 6px;
     font-size: 0.8rem; font-weight: 500;
   }
-  button.link:hover { color: var(--blue); background: none; }
+  @media (hover: hover) and (pointer: fine) {
+      button.link:hover { color: var(--blue); background: none; }
+  }
   /* Destructive action: readable but never the loudest thing in the row — it sits
      next to Redeploy, and the two must not look interchangeable. Declared after
      .link so it wins the colour on a button that carries both classes. */
+  button.link:active { color: var(--blue); background: none; transition-duration: 60ms; }
   button.danger, button.link.danger { color: var(--red); }
-  button.danger:hover:not(:disabled), button.link.danger:hover { color: var(--red); background: var(--red-bg); }
+  @media (hover: hover) and (pointer: fine) {
+      button.danger:hover:not(:disabled),
+      button.link.danger:hover { color: var(--red); background: var(--red-bg); }
+  }
 
   /* advanced drawer */
+  button.danger:active:not(:disabled),
+  button.link.danger:active { color: var(--red); background: var(--red-bg); transition-duration: 60ms; }
   .adv { border-top: 1px solid var(--line-soft); padding: 14px 17px 16px; background: var(--panel-2); }
   .adv[hidden] { display: none; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -270,16 +290,24 @@ header.console::after {
 .wordmark span:first-of-type { color:var(--ink); font-weight:600; }
 .wordmark span:last-of-type { color:var(--ink-soft); font-weight:500; }
 .wordmark i { color:var(--signal); font-style:normal; margin:0 1px; text-shadow:none; }
-.wordmark:hover span:last-of-type { color:var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+    .wordmark:hover span:last-of-type { color:var(--ink); }
+}
 header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; }
 .navlink { text-decoration:none; color:var(--ink-soft); font-size:.82rem; font-weight:550;
   padding:6px 11px; border-radius:8px; border:1px solid transparent; white-space:nowrap;
   transition:color .15s, background-color .15s, border-color .15s; }
-.navlink:hover { color:var(--ink); background:var(--panel); }
+@media (hover: hover) and (pointer: fine) {
+    .navlink:hover { color:var(--ink); background:var(--panel); }
+}
+.navlink:active { color:var(--ink); background:var(--panel); transition-duration: 60ms; }
 .navlink.current { color:var(--signal); border-color:var(--line); background:var(--panel);
   box-shadow:inset 0 -2px 0 var(--signal); }
 .navlink.signout { color:var(--ink-faint); margin-left:4px; }
-.navlink.signout:hover { color:var(--red); }
+@media (hover: hover) and (pointer: fine) {
+    .navlink.signout:hover { color:var(--red); }
+}
+.navlink.signout:active { color:var(--red); transition-duration: 60ms; }
 .navlink:focus-visible { outline:2px solid var(--signal); outline-offset:2px; }
 
 .pagehead { margin:24px 0 4px; display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
@@ -290,9 +318,12 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .signout { flex:none; text-decoration:none; color:var(--ink-faint); font-size:.85rem; font-weight:600;
   padding:7px 13px; border-radius:999px; border:1px solid var(--line); background:var(--panel);
   transition:color .15s, border-color .15s, background-color .15s; }
-.signout:hover { color:var(--red); border-color:#f3cdc7; background:var(--red-bg); }
+@media (hover: hover) and (pointer: fine) {
+    .signout:hover { color:var(--red); border-color:#f3cdc7; background:var(--red-bg); }
+}
 
 /* section eyebrow */
+.signout:active { color:var(--red); border-color:#f3cdc7; background:var(--red-bg); transition-duration: 60ms; }
 h2 { font-family:var(--mono); letter-spacing:.12em; color:var(--ink-faint);
   display:flex; align-items:center; gap:8px; }
 h2::before { content:""; width:11px; height:2px; background:var(--signal); border-radius:2px;
@@ -306,11 +337,20 @@ h2::before { content:""; width:11px; height:2px; background:var(--signal); borde
 
 /* controls */
 button { background:var(--panel-2); border-color:var(--line); color:var(--ink); }
-button:hover:not(:disabled) { background:#e6ece8; border-color:#c8d2cb; }
+@media (hover: hover) and (pointer: fine) {
+    button:hover:not(:disabled) { background:#e6ece8; border-color:#c8d2cb; }
+}
+button:active:not(:disabled) { background:#e6ece8; border-color:#c8d2cb; transition-duration: 60ms; }
 button.primary { background:var(--green); border-color:var(--green); color:#ffffff; }
-button.primary:hover:not(:disabled) { background:#0c8a4c; border-color:#0c8a4c; }
+@media (hover: hover) and (pointer: fine) {
+    button.primary:hover:not(:disabled) { background:#0c8a4c; border-color:#0c8a4c; }
+}
+button.primary:active:not(:disabled) { background:#0c8a4c; border-color:#0c8a4c; transition-duration: 60ms; }
 button.link { color:var(--ink-faint); }
-button.link:hover { color:var(--signal); background:none; }
+@media (hover: hover) and (pointer: fine) {
+    button.link:hover { color:var(--signal); background:none; }
+}
+button.link:active { color:var(--signal); background:none; transition-duration: 60ms; }
 .sw span { background:#d3dbd5; }
 .sw span::before { background:#ffffff; }
 .sw input:checked + span { background:rgba(16,179,100,.35); }
@@ -346,14 +386,22 @@ header.console .nav { position:relative; }
 .navlink[href="/"] { view-transition-name:nav-overview; }
 .navlink[href="/claude"] { view-transition-name:nav-claude; }
 .navlink[href="/config"] { view-transition-name:nav-deploy; }
-.nav.pilled .navlink.current, .nav.pilled .navlink.current:hover { color:#fff; background:transparent; box-shadow:none; }
+.nav.pilled .navlink.current { color:#fff; background:transparent; box-shadow:none; }
+@media (hover: hover) and (pointer: fine) {
+    .nav.pilled .navlink.current:hover { color:#fff; background:transparent; box-shadow:none; }
+}
 /* Dragging the pill (nav.js): while a finger steers it, the labels go plain
    except the one under the pill, the pill swells a touch and follows the finger
    directly, then springs onto the tab it is let go over. A hovering mouse
    steers it the same way, minus the swell. pan-y keeps vertical
    swipes scrolling the page; only sideways ones move the pill. */
+.nav.pilled .navlink.current:active { color:#fff; background:transparent; box-shadow:none; transition-duration: 60ms; }
 header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
-.nav.pilled.steer .navlink, .nav.pilled.steer .navlink:hover { color:var(--ink-soft); background:transparent; box-shadow:none; }
+.nav.pilled.steer .navlink { color:var(--ink-soft); background:transparent; box-shadow:none; }
+@media (hover: hover) and (pointer: fine) {
+    .nav.pilled.steer .navlink:hover { color:var(--ink-soft); background:transparent; box-shadow:none; }
+}
+.nav.pilled.steer .navlink:active { color:var(--ink-soft); background:transparent; box-shadow:none; transition-duration: 60ms; }
 .nav.pilled.steer .navlink.over { color:#fff; }
 .nav.steer .navpill { transition:left .34s cubic-bezier(.3,1.3,.5,1), width .22s ease, scale .2s ease; }
 .nav.dragging .navpill { transition:width .22s ease, scale .2s ease; scale:1.07; }
@@ -400,7 +448,10 @@ header.console::after{ display:none; }
 .wordmark .mk::after{ content:""; position:absolute; inset:0; margin:auto; width:9px; height:9px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.4); }
 .wordmark span.dim{ color:var(--ink-faint); font-weight:650; }
 .navlink{ color:var(--ink-soft); font-weight:600; font-size:.85rem; padding:7px 14px; border-radius:999px; border:none; box-shadow:none; transition:color .15s,background-color .15s; }
-.navlink:hover{ color:var(--ink); background:var(--panel-2); }
+@media (hover: hover) and (pointer: fine) {
+    .navlink:hover{ color:var(--ink); background:var(--panel-2); }
+}
+.navlink:active { color:var(--ink); background:var(--panel-2); transition-duration: 60ms; }
 .navlink.current{ color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(19,185,112,.55); }
 /* Sign out sits to the LEFT of the tab group so the four tabs stay pinned to the
    same right-aligned spot as every other page (a right-anchored flex row is sized
@@ -408,7 +459,10 @@ header.console::after{ display:none; }
    as a separate action rather than a fifth tab. */
 .navlink.signout{ color:var(--ink-faint); background:none; box-shadow:none;
   margin-right:10px; padding-right:16px; border-right:1px solid var(--line); border-radius:0; }
-.navlink.signout:hover{ color:var(--red); background:none; }
+@media (hover: hover) and (pointer: fine) {
+    .navlink.signout:hover{ color:var(--red); background:none; }
+}
+.navlink.signout:active { color:var(--red); background:none; transition-duration: 60ms; }
 .navlink:focus-visible{ outline:2px solid var(--green-solid); outline-offset:2px; }
 .pagehead h1{ font-family:var(--display); font-weight:770; letter-spacing:-.02em; }
 .tagline{ color:var(--ink-faint); }
@@ -417,7 +471,10 @@ h2::before{ display:none !important; }
 .stat,.svc,details.settings,.toast{ border-radius:var(--r); box-shadow:var(--shadow); border-color:var(--line); }
 .stat .n{ font-family:var(--display); } .stat .l{ font-family:var(--sans); text-transform:none; letter-spacing:0; color:var(--ink-faint); }
 .stat.good .n{ color:var(--green); } .stat.bad .n{ color:var(--red); } .stat.warn .n{ color:var(--amber); } .stat.off .n{ color:var(--ink-faint); }
-.svc-name{ font-family:var(--display); } .svc-name a:hover{ color:var(--green); }
+.svc-name{ font-family:var(--display); } @media (hover: hover) and (pointer: fine) {
+    .svc-name a:hover{ color:var(--green); }
+}
+.svc-name a:active { color:var(--green); transition-duration: 60ms; }
 .lamp.up{ background:var(--green-solid); box-shadow:0 0 0 3px rgba(19,185,112,.18); }
 .lamp.down{ background:var(--red-solid); box-shadow:0 0 0 3px rgba(240,68,56,.18); }
 .lamp.busy{ background:var(--blue-solid); box-shadow:0 0 0 3px rgba(59,130,246,.2); }
@@ -427,13 +484,28 @@ h2::before{ display:none !important; }
 .badge.retrying{ color:var(--amber); background:var(--amber-bg); }
 .ver{ color:var(--ink-soft); } .fresh-txt{ color:var(--green); }
 button{ border-radius:10px; }
-button:hover:not(:disabled){ background:var(--panel-2); border-color:#cdd8d0; }
+@media (hover: hover) and (pointer: fine) {
+    button:hover:not(:disabled){ background:var(--panel-2); border-color:#cdd8d0; }
+}
+button:active:not(:disabled) { background:var(--panel-2); border-color:#cdd8d0; transition-duration: 60ms; }
 button.primary{ background:var(--green-solid); border-color:var(--green-solid); color:#fff; }
-button.primary:hover:not(:disabled){ background:#0fa862; border-color:#0fa862; }
+@media (hover: hover) and (pointer: fine) {
+    button.primary:hover:not(:disabled){ background:#0fa862; border-color:#0fa862; }
+}
+button.primary:active:not(:disabled) { background:#0fa862; border-color:#0fa862; transition-duration: 60ms; }
 button.retry{ background:var(--red-solid); border-color:var(--red-solid); color:#fff; }
-button.retry:hover:not(:disabled){ background:#e0362b; border-color:#e0362b; }
-button.link{ color:var(--ink-faint); } button.link:hover{ color:var(--green); background:none; }
-button.link.danger{ color:var(--red); } button.link.danger:hover{ color:var(--red); background:var(--red-bg); }
+@media (hover: hover) and (pointer: fine) {
+    button.retry:hover:not(:disabled){ background:#e0362b; border-color:#e0362b; }
+}
+button.retry:active:not(:disabled) { background:#e0362b; border-color:#e0362b; transition-duration: 60ms; }
+button.link{ color:var(--ink-faint); } @media (hover: hover) and (pointer: fine) {
+    button.link:hover{ color:var(--green); background:none; }
+}
+button.link:active { color:var(--green); background:none; transition-duration: 60ms; }
+button.link.danger{ color:var(--red); } @media (hover: hover) and (pointer: fine) {
+    button.link.danger:hover{ color:var(--red); background:var(--red-bg); }
+}
+button.link.danger:active { color:var(--red); background:var(--red-bg); transition-duration: 60ms; }
 .sw span{ background:#d3dbd5; } .sw span::before{ background:#fff; }
 .sw input:checked + span{ background:rgba(19,185,112,.4); } .sw input:checked + span::before{ background:var(--green-solid); }
 .f input{ background:#fff; border-radius:9px; } .f input:focus{ outline:2px solid var(--green-solid); border-color:var(--green-solid); }
