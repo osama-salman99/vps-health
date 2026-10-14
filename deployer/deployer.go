@@ -473,22 +473,24 @@ var retryDelays = []time.Duration{
 // an attempt does not come up. It is the single entry point used by the webhook,
 // the poller and the redeploy button.
 func Deploy(s Service, tag string) error {
-	// Fleet-wide gate first: only one deploy runs at a time across all services, so a
-	// burst of webhooks (e.g. a crawler-core bump releasing several crawlers at once)
-	// can't start several JVMs together and OOM the VPS. Skipped, not queued — the
-	// poller re-picks it up on the next tick (see lockFleetDeploy).
-	if !lockFleetDeploy() {
-		return fmt.Errorf("%s: another service is deploying", s.Name)
-	}
-	defer unlockFleetDeploy()
-
 	// One deploy per service at a time. Two overlapping runs are what turned a
 	// bad release into an outage: the second backed the *broken* jar up over the
 	// first one's backup, so when both rolled back there was nothing good left.
+	// Taken first, so a second request for the same service is refused at once
+	// instead of queueing behind the first.
 	if !lockService(s.Name) {
 		return fmt.Errorf("%s: a deploy is already running", s.Name)
 	}
 	defer unlockService(s.Name)
+
+	// Then the fleet-wide gate: only one deploy runs at a time across all services,
+	// so a burst of webhooks (e.g. a crawler-core bump releasing several crawlers at
+	// once) can't start several JVMs together and OOM the VPS. A deploy that finds
+	// it taken waits its turn (bounded, see fleetWait) rather than being dropped.
+	if !waitFleetDeploy(fleetWait) {
+		return fmt.Errorf("%s: another service is deploying", s.Name)
+	}
+	defer unlockFleetDeploy()
 
 	// An empty tag means "whatever is newest" (a manual redeploy). Resolve it up
 	// front so the version we record is the version we actually installed.

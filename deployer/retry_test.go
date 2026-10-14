@@ -150,28 +150,59 @@ func TestDeployRefusesToOverlapItself(t *testing.T) {
 	}
 }
 
-func TestDeployRefusesWhileAnotherServiceDeploys(t *testing.T) {
+func TestDeployWaitsForAnotherServiceThenRuns(t *testing.T) {
 	stubNotify(t)
 	s := tempJarService(t)
 
-	// Simulate a different service mid-deploy by holding the fleet-wide gate, then
-	// confirm a deploy of *this* service is skipped rather than starting a second JVM
-	// alongside it — the concurrent-webhook OOM the gate exists to prevent.
+	// Another service is mid-deploy (the fleet gate is held). A deploy of *this*
+	// service must neither start a second JVM alongside it nor be dropped: it waits,
+	// and goes ahead the moment the other one finishes.
+	calls := stubDeployOnce(t, func(int) error { return nil })
+	if !lockFleetDeploy() {
+		t.Fatal("could not take the fleet deploy lock")
+	}
+	done := make(chan error, 1)
+	go func() { done <- Deploy(s, "v1-xxxxxxx") }()
+
+	select {
+	case err := <-done:
+		unlockFleetDeploy()
+		t.Fatalf("deploy returned while another service was deploying: %v", err)
+	case <-time.After(600 * time.Millisecond):
+	}
+	if *calls != 0 {
+		t.Fatal("the deploy started while another service was deploying")
+	}
+
+	unlockFleetDeploy()
+	select {
+	case err := <-done:
+		if err != nil || *calls != 1 || deployedTag(s) != "v1-xxxxxxx" {
+			t.Fatalf("deploy should have run once the gate freed: err=%v calls=%d tag=%q", err, *calls, deployedTag(s))
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("deploy never started after the other one finished")
+	}
+}
+
+func TestDeployGivesUpWaitingAfterFleetWait(t *testing.T) {
+	stubNotify(t)
+	s := tempJarService(t)
+	prev := fleetWait
+	fleetWait = 300 * time.Millisecond
+	t.Cleanup(func() { fleetWait = prev })
+
+	// A stalled deploy elsewhere must not hold this one forever.
+	calls := stubDeployOnce(t, func(int) error { return nil })
 	if !lockFleetDeploy() {
 		t.Fatal("could not take the fleet deploy lock")
 	}
 	defer unlockFleetDeploy()
-
-	var ran sync.WaitGroup
-	ran.Add(1)
-	var err error
-	go func() { defer ran.Done(); err = Deploy(s, "v1-xxxxxxx") }()
-	ran.Wait()
-
-	if err == nil {
-		t.Fatal("a deploy must be refused while another service is deploying")
+	err := Deploy(s, "v1-xxxxxxx")
+	if err == nil || !strings.Contains(err.Error(), "another service is deploying") {
+		t.Fatalf("want a give-up after fleetWait, got %v", err)
 	}
-	if got := deployedTag(s); got != "" {
-		t.Fatalf("the refused deploy must not have installed anything, got %q", got)
+	if *calls != 0 {
+		t.Fatal("the skipped deploy must not have run")
 	}
 }

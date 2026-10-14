@@ -54,14 +54,32 @@ func serviceLock(name string) *sync.Mutex {
 // seconds, each arriving as its own webhook and starting its own deploy goroutine.
 // The sequential poller is already safe; this closes the concurrent-webhook path.
 //
-// Like lockService it does NOT queue: a deploy that can't get in is skipped, not
-// stacked behind a possibly-stalled download, and reconverges on the next 10-minute
-// poll (which deploys out-of-date services one at a time). So a six-release burst
-// becomes one deploy now and the rest staggered across the following polls, instead
-// of six JVMs racing to start together.
+// A deploy that finds the gate taken WAITS for it, up to fleetWait. Before
+// 2026-10-14 it was skipped instead and left for the 10-minute poll, so any release
+// that landed while another service was deploying sat "waiting to deploy" for up to
+// 10 minutes (home-app 8 min, transport-service 7.5 min that week). The wait is
+// bounded because a download has no timeout: a stalled one must not hold every
+// other release forever — past fleetWait the deploy is skipped as before and the
+// poller converges. A burst still deploys one JVM at a time, just back to back.
 var fleetDeployMu sync.Mutex
 
+// fleetWait is how long a deploy waits for another service's deploy to finish.
+// A normal deploy takes 2-20 s; even with every retry one is under 3 minutes.
+var fleetWait = 10 * time.Minute
+
 func lockFleetDeploy() bool { return fleetDeployMu.TryLock() }
+
+// waitFleetDeploy takes the fleet gate, waiting up to max for it to come free.
+func waitFleetDeploy(max time.Duration) bool {
+	deadline := time.Now().Add(max)
+	for !fleetDeployMu.TryLock() {
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return true
+}
 
 func unlockFleetDeploy() { fleetDeployMu.Unlock() }
 
