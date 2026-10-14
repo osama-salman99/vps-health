@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Health</title>
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f7f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
@@ -900,6 +902,39 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
   #mem-section .mem-legend, #storage-section .mem-legend { display:grid; grid-template-columns:auto 1fr auto; flex:1; min-width:0; }
   #mem-section .mem-legend .rail, #storage-section .mem-legend .rail { display:none; }
 }
+/* When the phone is set to dark: the same dashboard at night. Near-black green panels, light
+   ink, and the status colours lifted a shade so they read on dark. The service hues and the
+   charts' series colours are mid-tones that work on both, so they stay. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme:dark;
+    --bg:#0e1411; --bg-2:#131b17; --panel:#161e1a; --panel-2:#1c2621; --panel2:#1c2621;
+    --line:#26312b; --line-soft:#1f2924;
+    --ink:#e4ede7; --ink-soft:#a2b1a8; --soft:#a2b1a8; --ink-faint:#85948b; --faint:#85948b;
+    --green:#3fd08a; --green-bg:rgba(19,185,112,.15);
+    --amber:#f2b04f; --amber-bg:rgba(245,165,36,.15);
+    --red:#ff7a6e; --red-bg:rgba(240,68,56,.15);
+    --blue:#7aa7ff; --blue-bg:rgba(59,130,246,.16);
+    --pink:#e67fc0; --cyan:#3cc4b6; --signal:#3fd08a;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
+    --shadow-lift:0 2px 6px rgba(0,0,0,.35), 0 16px 32px -14px rgba(0,0,0,.7);
+  }
+  body { background:
+      radial-gradient(900px 380px at 88% -120px, rgba(19,185,112,.10), transparent 70%),
+      radial-gradient(760px 320px at 6% -80px, rgba(59,130,246,.08), transparent 70%),
+      var(--bg); }
+  header.console { background:rgba(14,20,17,.82); }
+  .verdict.ok   { background:linear-gradient(115deg, rgba(19,185,112,.16), var(--panel) 62%); border-color:#1f4a34; }
+  .verdict.warn { background:linear-gradient(115deg, rgba(245,165,36,.16), var(--panel) 62%); border-color:#4d3c1c; }
+  .verdict.bad  { background:linear-gradient(115deg, rgba(240,68,56,.16), var(--panel) 62%); border-color:#55291f; }
+  .verdict.busy { background:linear-gradient(115deg, rgba(59,130,246,.16), var(--panel) 62%); border-color:#22365a; }
+  .kpi.warn { border-color:#4d3c1c; }
+  .kpi.bad  { border-color:#55291f; }
+  a.card:hover, a.card:active, .offbar:hover, .offbar:active { border-color:#1f4a34; }
+  .card.down { border-color:#55291f; background:linear-gradient(120deg, rgba(240,68,56,.14), var(--panel) 72%); }
+  .card.busy { border-color:#22365a; background:linear-gradient(120deg, rgba(59,130,246,.14), var(--panel) 72%); }
+  .apps .card:not(.expanded) .card-ver:not([hidden]) { color:#8fb0dc; }
+}
 </style>
 </head>
 <body>
@@ -1165,8 +1200,10 @@ function loadTrend(load1, load15) {
 const series = () => new Array(WINDOW).fill(null);
 function push(arr, v) { arr.push(v); if (arr.length > WINDOW) arr.shift(); }
 
-const GRID = '#e9ede9';
-const AXIS = '#9aa79f';
+// The chart grid and axis labels follow the phone's light or dark setting.
+const DARK = matchMedia('(prefers-color-scheme: dark)');
+const gridColour = () => DARK.matches ? '#26312b' : '#e9ede9';
+const axisColour = () => DARK.matches ? '#6f7e75' : '#9aa79f';
 
 /* The parts every chart here has in common: a canvas sized for the screen's pixel
    density, a plot area, and the horizontal grid with its labels. Hands back the
@@ -1201,14 +1238,14 @@ function chartFrame(canvas, opts) {
   for (let t = 0; t <= ticks; t++) {
     const v = (max * t) / ticks;
     const yy = Math.round(y(v)) + 0.5;
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = gridColour();
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(padL, yy);
     ctx.lineTo(w - padR, yy);
     ctx.stroke();
     if (t % 2 === 0) {
-      ctx.fillStyle = AXIS;
+      ctx.fillStyle = axisColour();
       ctx.fillText(opts.tick(v), padL - 7, yy);
     }
   }
