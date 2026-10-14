@@ -121,6 +121,12 @@ func main() {
 	mux.HandleFunc("/favicon.svg", serveFavicon)
 	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
 	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
+	// The home-screen app: its manifest and icons are fetched without the login cookie when the
+	// page is added to a phone's home screen, so they are public like the favicons.
+	mux.HandleFunc("/manifest.json", serveStaticFile("static/manifest.json", "application/manifest+json"))
+	for _, name := range []string{"icon-192.png", "icon-512.png", "icon-maskable-512.png"} {
+		mux.HandleFunc("/"+name, serveStaticFile("static/"+name, "image/png"))
+	}
 	mux.HandleFunc("/icons/", serveIcon)
 	// Client-side navigation, the DOM helpers every page patches itself with, and
 	// the draggable tab pill. All are shared by every page, hold no data (so no auth) and are served
