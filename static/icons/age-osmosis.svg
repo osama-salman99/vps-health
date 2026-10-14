@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#B57BFF">
-<circle cx="32" cy="11" r="3.2"/>
-<rect x="30.5" y="14" width="3" height="9"/>
-<path d="M15 25 h34 a4 4 0 0 1 4 4 v6 a6 6 0 0 1 -6 -3 a6 6 0 0 1 -10 0 a6 6 0 0 1 -10 0 a6 6 0 0 1 -10 0 a6 6 0 0 1 -6 3 v-6 a4 4 0 0 1 4 -4 Z"/>
-<path d="M11 37 a6 6 0 0 0 6 -3 a6 6 0 0 0 10 0 a6 6 0 0 0 10 0 a6 6 0 0 0 10 0 a6 6 0 0 0 6 3 v11 a4 4 0 0 1 -4 4 H15 a4 4 0 0 1 -4 -4 Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs><linearGradient id="t" x1=".15" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="#30172f"/><stop offset="1" stop-color="#11071f"/></linearGradient><linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="0" y1="23" x2="0" y2="77"><stop offset="0" stop-color="#FF8CC4"/><stop offset="1" stop-color="#B58BFF"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="url(#t)"/>
+  <g transform="translate(32 32) scale(.74) translate(-50 -50)" fill="url(#ink)" color="url(#ink)"><circle cx="50" cy="50" r="27" fill="none" stroke="url(#ink)" stroke-width="8"/><path d="M50 50V34M50 50H62" fill="none" stroke="url(#ink)" stroke-width="7.5" stroke-linecap="round"/></g>
 </svg>
