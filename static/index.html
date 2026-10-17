@@ -2484,6 +2484,22 @@ function setConn(live, text) {
     build_failed: p.step === 'cancelled' ? 'Build cancelled' : 'Build failed',
     deploy_failed: p.retrying ? 'Deploy failed · retrying' : 'Deploy failed',
   })[p.stage] || p.stage;
+  const clock = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const legsHint = (p, now, B, D) => {
+    const built = p.built_at ? dur(p.built_at - p.started) : null;
+    switch (p.stage) {
+      case 'queued': case 'building': case 'releasing':
+        return `Building for ${dur(now - p.started)} · usually ~${approx(B)}`;
+      case 'waiting': return `Built in ${built || '?'} · waiting for the deployer`;
+      case 'deploying': return `Built in ${built || '?'} · deploying for ${dur(now - (p.built_at || p.deploy_since))} · usually ~${approx(D)}`;
+      case 'live': return p.built_at && p.live_at
+        ? `Build ${built} · deploy ${dur(Math.max(0, p.live_at - p.built_at))} · live at ${clock(p.live_at)}`
+        : `Live${p.live_at ? ' at ' + clock(p.live_at) : ''}`;
+      case 'build_failed': return `Build failed after ${dur((p.built_at || now) - p.started)}`;
+      case 'deploy_failed': return `Built in ${built || '?'} · deploy failed`;
+    }
+    return null;
+  };
   let list = [];
   const paint = () => {
     const box = $('pipes');
@@ -2527,6 +2543,10 @@ function setConn(live, text) {
       if (running(p)) setHTML(t, `<b>${dur(now - p.started)}</b> of ~${approx(B + D)}`);
       else if (p.stage === 'live') setHTML(t, `took <b>${dur((p.live_at || now) - p.started)}</b>`);
       else setHTML(t, `${dur(now - (p.built_at || p.started))} ago`);
+      // Hovering the bar or the time spells out the two legs in one line.
+      const hint = legsHint(p, now, B, D);
+      setAttr(bar, 'title', hint);
+      setAttr(t, 'title', hint);
     });
   };
   const load = async () => {
