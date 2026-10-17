@@ -98,8 +98,16 @@ function serviceLabel(name) { return SERVICE_LABELS[name] || name; }
 
 // An app's logo, from /icons/<name>.svg. Hidden until it loads, and stays hidden
 // for a service that has no icon, so a missing file never shows a broken image.
+// Icons are cached for a day, by the browser and by Cloudflare, so a new or
+// redrawn icon would not show until that ran out. The server tags this script's
+// own address with the build (?v=…); the same tag on every icon address makes each
+// deploy fetch them fresh.
+const ICON_V = (() => {
+  try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; }
+})();
+
 function setIcon(img, name) {
-  const src = `/icons/${name}.svg`;
+  const src = `/icons/${name}.svg` + (ICON_V ? `?v=${ICON_V}` : '');
   if (img.getAttribute('src') === src) return;   // already right; don't re-fetch
   img.hidden = true;
   img.onload = () => { img.hidden = false; };
