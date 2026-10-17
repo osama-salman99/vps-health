@@ -149,6 +149,7 @@ header.console .nav { position:relative; }
 .navlink { position:relative; }
 .navlink[href="/"] { view-transition-name:nav-overview; }
 .navlink[href="/claude"] { view-transition-name:nav-claude; }
+.navlink[href="/hetzner"] { view-transition-name:nav-hetzner; }
 .navlink[href="/config"] { view-transition-name:nav-deploy; }
 .nav.pilled .navlink.current { color:#fff; background:transparent; box-shadow:none; }
 @media (hover: hover) and (pointer: fine) {
@@ -368,6 +369,9 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   header.console { background:#0e1411; }
   .note [title] { border-bottom-color:#4a5850; }
 }
+/* Four tabs fit on one line on a phone only with tighter spacing. */
+@media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:0; justify-content:space-between; }
+  .navlink{ padding:7px 11px; } }
 </style>
 </head>
 <body>
@@ -377,6 +381,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
       <span class="navpill" aria-hidden="true"></span>
       <a class="navlink" href="/">Overview</a>
       <a class="navlink current" href="/claude">Claude</a>
+      <a class="navlink" href="/hetzner">Hetzner</a>
       <a class="navlink" href="/config">Deploy</a>
     <script>navPill(); // the tab pill — see nav.js</script>
     </div>

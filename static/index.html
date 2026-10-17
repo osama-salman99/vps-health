@@ -493,6 +493,7 @@ header.console .nav { position:relative; }
 .navlink { position:relative; }
 .navlink[href="/"] { view-transition-name:nav-overview; }
 .navlink[href="/claude"] { view-transition-name:nav-claude; }
+.navlink[href="/hetzner"] { view-transition-name:nav-hetzner; }
 .navlink[href="/config"] { view-transition-name:nav-deploy; }
 .nav.pilled .navlink.current { color:#fff; background:transparent; box-shadow:none; }
 @media (hover: hover) and (pointer: fine) {
@@ -935,6 +936,9 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
   .card.busy { border-color:#22365a; background:linear-gradient(120deg, rgba(59,130,246,.14), var(--panel) 72%); }
   .apps .card:not(.expanded) .card-ver:not([hidden]) { color:#8fb0dc; }
 }
+/* Four tabs fit on one line on a phone only with tighter spacing. */
+@media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:0; justify-content:space-between; }
+  .navlink{ padding:7px 11px; } }
 </style>
 </head>
 <body>
@@ -946,6 +950,7 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
       <span class="navpill" aria-hidden="true"></span>
       <a class="navlink current" href="/">Overview</a>
       <a class="navlink" href="/claude">Claude</a>
+      <a class="navlink" href="/hetzner">Hetzner</a>
       <a class="navlink" href="/config">Deploy</a>
     <script>navPill(); // the tab pill — see nav.js</script>
     </div>

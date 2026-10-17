@@ -167,6 +167,11 @@ func main() {
 	}))
 
 	// Config tab and its API — require a signed-in session.
+	// Hetzner tab: every offer the deal watcher saw on its last hourly check, as a
+	// 3D chart. The watcher (outside this repo) writes the file; this only serves it.
+	mux.HandleFunc("/hetzner", deployer.RequireAuth(serveStaticFile("static/hetzner.html", "text/html; charset=utf-8")))
+	mux.HandleFunc("/api/hetzner", deployer.RequireAuth(serveHetznerOffers))
+
 	mux.HandleFunc("/config", deployer.RequireAuth(serveStaticFile("static/config.html", "text/html; charset=utf-8")))
 	mux.HandleFunc("/api/config", deployer.RequireAuth(deployer.HandleConfig))
 	mux.HandleFunc("/api/status", deployer.RequireAuth(deployer.HandleStatus))
@@ -339,4 +344,17 @@ func serveSSE(w http.ResponseWriter, r *http.Request) {
 			send()
 		}
 	}
+}
+
+// hetznerOffersFile is written by hetzner-watch (/opt/deals/check.py).
+const hetznerOffersFile = "/var/lib/deals/offers.json"
+
+func serveHetznerOffers(w http.ResponseWriter, r *http.Request) {
+	data, err := os.ReadFile(hetznerOffersFile)
+	if err != nil {
+		data = []byte(`{"offers":[]}`)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(data)
 }

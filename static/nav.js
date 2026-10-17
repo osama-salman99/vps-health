@@ -141,7 +141,8 @@ function navPill() {
   // flicking between pages in an app. Only a clear sideways flick counts: it must
   // travel 60px, mostly sideways, within 600ms. Left alone: swipes that start on
   // the tabs themselves (the pill drag above), in a form field, in anything that
-  // scrolls sideways (the Claude tab's wide table), or within 24px of the screen
+  // scrolls sideways (the Claude tab's wide table), anything marked data-noswipe
+  // (the Hetzner chart, which a sideways drag turns), or within 24px of the screen
   // edge, where the browser's own back/forward swipe lives. Registered through
   // document.addEventListener, so spa.js removes it with the page it belongs to.
   const scrollsSideways = (el) => {
@@ -157,7 +158,7 @@ function navPill() {
     if (e.touches.length !== 1) return;
     const t = e.touches[0];
     if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
-    if (e.target.closest('header.console .nav, input, textarea, select, [contenteditable]')) return;
+    if (e.target.closest('header.console .nav, input, textarea, select, [contenteditable], [data-noswipe]')) return;
     if (scrollsSideways(e.target)) return;
     swipe = { x: t.clientX, y: t.clientY, at: Date.now() };
   }, { passive: true });
