@@ -197,10 +197,10 @@ func defaultConfig() Config {
 				HealthURL: "http://localhost:8140/", PublicURL: "https://transport.example.test", Enabled: true},
 			{Name: "vps-health", Repo: "owner/vps-health", Unit: "vps-health.service",
 				Kind: KindBinary, Target: "/opt/vps-health/vps-health", AssetPattern: selfAssetPattern(),
-				HealthURL: "", PublicURL: "https://health.example.test", Enabled: true},
+				HealthURL: "http://127.0.0.1:8200/version", PublicURL: "https://health.example.test", Enabled: true},
 			{Name: "osmosis-index", Repo: "owner/osmosis-index", Unit: "",
 				Kind: KindTarball, Target: "/var/www/osmosis", AssetPattern: `\.tar\.gz$`,
-				HealthURL: "", PublicURL: "https://example.test", Enabled: true},
+				HealthURL: "https://example.test/version.json", PublicURL: "https://example.test", Enabled: true},
 		},
 	}
 }
@@ -611,12 +611,15 @@ var deployOnce = func(s Service, tag string) error {
 		return fmt.Errorf("install: %w", err)
 	}
 
+	if isSelf(s) {
+		startSelfCheck(s, tag, backup) // we cannot watch our own restart; see selfcheck.go
+	}
 	if err := restart(s); err != nil {
 		rollbackAttempt(s, tag, backup, "restart failed")
 		return fmt.Errorf("restart: %w", err)
 	}
 
-	if err := verify(s); err != nil {
+	if err := verify(s, tag); err != nil {
 		rollbackAttempt(s, tag, backup, "unhealthy")
 		return fmt.Errorf("verify: %w", err)
 	}
@@ -898,9 +901,13 @@ func restart(s Service) error {
 }
 
 // verify waits for the unit to be active and (optionally) for HTTP to answer.
-func verify(s Service) error {
-	if s.Unit == "" || s.Unit == "vps-health.service" {
-		return nil // nothing to check, or we are the thing restarting
+// A static site has no unit, so it is checked by the version it serves instead.
+func verify(s Service, tag string) error {
+	if s.Kind == KindTarball && s.HealthURL != "" {
+		return verifyStatic(s, tag)
+	}
+	if s.Unit == "" || isSelf(s) {
+		return nil // nothing to check, or we are the thing restarting (startSelfCheck watches that)
 	}
 
 	wait := healthWaitFor(s)

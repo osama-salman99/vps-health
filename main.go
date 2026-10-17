@@ -67,6 +67,8 @@ func main() {
 	// Load first: the collector reads the deployer's service list, so an empty
 	// config here would mean a dashboard with no services on it.
 	deployer.Load()
+	// If the self-check had to restore this binary after a bad release, record it.
+	deployer.CheckSelfRollback()
 
 	// The build-failure watchdog is a systemd unit, so the config toggle only
 	// means anything if something reconciles it — at boot, and on every save.
