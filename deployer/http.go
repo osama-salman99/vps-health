@@ -250,9 +250,16 @@ func HandleWebhook(w http.ResponseWriter, r *http.Request) {
 	case "push", "workflow_run", "workflow_job":
 		var p struct {
 			Ref        string `json:"ref"`
+			Action     string `json:"action"`
 			Repository struct {
 				FullName string `json:"full_name"`
 			} `json:"repository"`
+			WorkflowJob struct {
+				Labels []string `json:"labels"`
+			} `json:"workflow_job"`
+		}
+		if json.Unmarshal(body, &p) == nil && r.Header.Get("X-GitHub-Event") == "workflow_job" {
+			wakeBuildRunner(p.Action, p.Repository.FullName, p.WorkflowJob.Labels)
 		}
 		if json.Unmarshal(body, &p) == nil && (p.Ref == "" || p.Ref == "refs/heads/master") {
 			if svc, ok := findByRepo(p.Repository.FullName); ok && svc.Enabled {
