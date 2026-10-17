@@ -392,13 +392,14 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     <script>navPill(); // the tab pill — see nav.js</script>
     </div>
   </header>
-  <div class="h3d" id="h3d" data-noswipe><canvas id="h3dc" aria-label="Hetzner offers: price, distance from home and specs"></canvas></div>
+  <div class="h3d" id="h3d" data-noswipe><canvas id="h3dc" aria-label="Hetzner offers: price, distance from home and specs, with the zone of better deals shaded"></canvas></div>
 
 <script>
 // Every server Hetzner sells (same processor kind as ours), as dots in a cube:
 // x = monthly price, y = specs (ours = 1), z = distance from home. All three
 // on log scales, since prices and distances span two orders of magnitude.
-// Ours is the large green dot; a better deal would show in amber. Drag to turn.
+// Ours is the large green dot; a better deal would show in amber, inside the
+// shaded box of cheaper, nearer and bigger-than-ours. Drag to turn.
 (() => {
   const box = document.getElementById('h3d'), cv = document.getElementById('h3dc');
   const ctx = cv.getContext('2d');
@@ -409,10 +410,11 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     const lv = vals.map(Math.log), lo = Math.min(...lv), hi = Math.max(...lv), span = (hi - lo) || 1;
     return (v) => (Math.log(v) - lo) / span * 2 - 1;
   };
-  let pts = [];
+  let pts = [], ours = null;
   function build() {
     const nx = norm(offers.map(o => o.price)), ny = norm(offers.map(o => o.spec)), nz = norm(offers.map(o => o.km));
     pts = offers.map(o => ({ x: nx(o.price), y: ny(o.spec), z: nz(o.km), ours: o.ours, deal: o.deal }));
+    ours = pts.find(p => p.ours) || null;
   }
 
   function project(p, w, h) {
@@ -442,11 +444,38 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
       if ((a.x !== b.x) + (a.y !== b.y) + (a.z !== b.z) !== 1) continue;
       ctx.beginPath(); ctx.moveTo(P[i].x, P[i].y); ctx.lineTo(P[j].x, P[j].y); ctx.stroke();
     }
-    const o = project({ x: -1, y: -1, z: -1 }, w, h);
-    [[{ x: 1, y: -1, z: -1 }, '--blue'], [{ x: -1, y: 1, z: -1 }, '--green'], [{ x: -1, y: -1, z: 1 }, '--amber']].forEach(([q, col]) => {
+    // The switch zone: cheaper than ours, no farther away, and at least our specs.
+    // A dot that lands inside it is a server we would move to.
+    if (ours) {
+      const X = [-1, ours.x], Y = [ours.y, 1], Z = [-1, ours.z];
+      const v = (i, j, k) => project({ x: X[i], y: Y[j], z: Z[k] }, w, h);
+      const faces = [
+        [v(0,0,0), v(1,0,0), v(1,1,0), v(0,1,0)], [v(0,0,1), v(1,0,1), v(1,1,1), v(0,1,1)],
+        [v(0,0,0), v(0,0,1), v(0,1,1), v(0,1,0)], [v(1,0,0), v(1,0,1), v(1,1,1), v(1,1,0)],
+        [v(0,0,0), v(1,0,0), v(1,0,1), v(0,0,1)], [v(0,1,0), v(1,1,0), v(1,1,1), v(0,1,1)],
+      ];
+      ctx.fillStyle = css('--amber'); ctx.strokeStyle = css('--amber'); ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      for (const f of faces) {
+        ctx.beginPath(); f.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
+        ctx.globalAlpha = 0.06; ctx.fill();
+        ctx.globalAlpha = 0.5; ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+    // The three axes from the cheap / small / near corner, each named at its far
+    // end, the label pushed outward from the cube's centre so it clears the line.
+    const o = project({ x: -1, y: -1, z: -1 }, w, h), mid = project({ x: 0, y: 0, z: 0 }, w, h);
+    ctx.font = '600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    [[{ x: 1, y: -1, z: -1 }, '--blue', 'Price'], [{ x: -1, y: 1, z: -1 }, '--green', 'Specs'],
+     [{ x: -1, y: -1, z: 1 }, '--amber', 'Distance']].forEach(([q, col, label]) => {
       const e = project(q, w, h);
       ctx.strokeStyle = css(col); ctx.globalAlpha = 0.55; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(e.x, e.y); ctx.stroke();
+      const dx = e.x - mid.x, dy = e.y - mid.y, n = Math.hypot(dx, dy) || 1;
+      ctx.globalAlpha = 1; ctx.fillStyle = css(col);
+      ctx.fillText(label, e.x + dx / n * 22, e.y + dy / n * 16);
     });
     ctx.globalAlpha = 1;
     // Far dots first, so nearer ones sit on top; ours last of all.
@@ -481,7 +510,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   box.addEventListener('pointermove', (e) => {
     if (!drag) return;
     yaw = drag.yaw + (e.clientX - drag.x) * 0.008;
-    pitch = Math.max(-1.4, Math.min(1.4, drag.pitch + (e.clientY - drag.y) * 0.008));
+    pitch = Math.max(-1.4, Math.min(1.4, drag.pitch - (e.clientY - drag.y) * 0.008));
   });
   const release = () => { drag = null; idleSince = performance.now(); box.classList.remove('grabbing'); };
   box.addEventListener('pointerup', release);
