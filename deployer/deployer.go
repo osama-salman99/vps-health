@@ -90,8 +90,8 @@ func Load() {
 	}
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		// Do NOT silently overwrite an existing config with defaults — that loses the
-		// GitHub token + webhook secret and flips every wound-down crawler back to
-		// Enabled (an OOM cascade waiting to happen). Preserve the bad file for recovery
+		// GitHub token + webhook secret and forgets every service added since. Preserve
+		// the bad file for recovery
 		// and page loudly; run with defaults in memory so the deployer (the recovery
 		// mechanism itself) still comes up. With the atomic saveLocked below, this branch
 		// should now only be reachable from non-crash corruption (disk, manual edit).
@@ -101,7 +101,7 @@ func Load() {
 		}
 		notify("Deploy config corrupt",
 			fmt.Sprintf("%s failed to parse (%v); preserved as .corrupt and running with DEFAULTS "+
-				"(token/secret blank, crawlers re-enabled) — restore it by hand", configPath, err),
+				"(token/secret blank) — restore it by hand", configPath, err),
 			"config", "urgent")
 		cfg = defaultConfig()
 		saveLocked()
@@ -192,19 +192,6 @@ func defaultConfig() Config {
 	return Config{
 		WatchdogEnabled: true,
 		Services: []Service{
-			{Name: "feed-a-crawler", Repo: "owner/feed-a-crawler", Unit: "feed-a-crawler.service",
-				Kind: KindJar, Target: "/opt/feed-a-crawler/app.jar", AssetPattern: `feed-a-crawler-.*\.jar$`,
-				HealthURL: "http://localhost:8080/", PublicURL: "https://feed-a.example.test",
-				HealthWaitSec: 180, Enabled: true},
-			{Name: "feed-b-crawler", Repo: "owner/feed-b-crawler", Unit: "feed-b-crawler.service",
-				Kind: KindJar, Target: "/opt/feed-b-crawler/app.jar", AssetPattern: `feed-b-crawler-.*\.jar$`,
-				HealthURL: "http://localhost:8100/", PublicURL: "https://feed-b.example.test", Enabled: true},
-			{Name: "feed-c-crawler", Repo: "owner/feed-c-crawler", Unit: "feed-c-crawler.service",
-				Kind: KindJar, Target: "/opt/feed-c-crawler/app.jar", AssetPattern: `feed-c-crawler-.*\.jar$`,
-				HealthURL: "http://localhost:8120/", PublicURL: "https://feed-c.example.test", Enabled: true},
-			{Name: "feed-d-crawler", Repo: "owner/feed-d-crawler", Unit: "feed-d-crawler.service",
-				Kind: KindJar, Target: "/opt/feed-d-crawler/app.jar", AssetPattern: `feed-d-crawler-.*\.jar$`,
-				HealthURL: "http://localhost:8130/", PublicURL: "https://feed-d.example.test", Enabled: true},
 			{Name: "transport-service", Repo: "owner/transport-service", Unit: "transport-service.service",
 				Kind: KindJar, Target: "/opt/transport-service/app.jar", AssetPattern: `transport-service-.*\.jar$`,
 				HealthURL: "http://localhost:8140/", PublicURL: "https://transport.example.test", Enabled: true},

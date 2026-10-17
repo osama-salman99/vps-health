@@ -9,7 +9,7 @@ import (
 
 // saveLocked must write atomically (temp + rename) and round-trip the secrets, and
 // leave no temp file behind — a truncated config is what makes Load() reseed defaults
-// and lose the token / re-enable the wound-down crawlers.
+// and lose the token and webhook secret.
 func TestSaveLockedAtomicRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	prev := configPath
@@ -41,7 +41,7 @@ func TestSaveLockedAtomicRoundTrip(t *testing.T) {
 }
 
 // A corrupt existing config must be preserved (not silently overwritten with defaults)
-// and must alert — losing the token/secret or re-enabling crawlers unnoticed is the harm.
+// and must alert — losing the token/secret unnoticed is the harm.
 func TestLoadCorruptPreservesAndAlerts(t *testing.T) {
 	dir := t.TempDir()
 	prev := configPath

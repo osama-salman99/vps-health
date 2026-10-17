@@ -1474,7 +1474,7 @@ const isSick      = (s) => !isDeploying(s) && s.state === 'active' && s.has_heal
 // too (no unit, no health ⇒ up). Two flavours: a served static site (has a public
 // URL, e.g. osmosis-index) and an externally-managed agent (no URL, e.g. qa-reports,
 // driven by its own control script). Neither should render in the grey "off" state
-// and read as disabled next to the switched-off crawlers.
+// and read as disabled next to a switched-off service.
 const isUnitless  = (s) => !s.unit;
 const isStaticSite = (s) => isUnitless(s) && !!s.url;
 const isUp        = (s) => isUnitless(s) || (s.active && (!s.has_health || s.http_ok));
