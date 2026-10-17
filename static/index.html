@@ -684,6 +684,8 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .pipe .lamp { grid-area:lamp; }
 .pipe .pn { grid-area:name; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pipe .pn b { color:var(--ink); font-weight:650; margin-right:8px; }
+.pipe .pn .ico { display:inline-block; width:16px; height:16px; vertical-align:-3px; margin-right:7px; }
+.pipe .pn .ico[hidden] { display:none; }
 .pipe .ps { grid-area:stage; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pipe .pe { grid-area:time; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .pipe .pe b { color:var(--ink); font-weight:650; }
@@ -859,7 +861,8 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
   .apps .card:not(.expanded) { display:flex; flex-direction:column;
     gap:6px; padding:12px 13px; }
   .card-top { gap:6px; min-width:0; }
-  .card .ico { display:none; }
+  /* The logo sits beside the status dot on the top row; the name has its own line. */
+  .card .ico { width:22px; height:22px; }
   /* Put the lamp + status badge + chevron on a compact top row, and give the
      name its own full-width line below so it reads in full (only the longest
      names wrap, and then at the hyphen). */
@@ -1849,14 +1852,6 @@ function renderSplit(el, s) {
 // Point the icon at this service and let it appear only if it actually loads.
 // Starting hidden and revealing on load means a missing icon leaves no broken
 // image and no gap where one used to be.
-function setIcon(img, name) {
-  const src = `/icons/${name}.svg`;
-  if (img.getAttribute('src') === src) return;   // already right; don't re-fetch
-  img.hidden = true;
-  img.onload = () => { img.hidden = false; };
-  img.onerror = () => { img.hidden = true; };
-  img.setAttribute('src', src);
-}
 
 // The memory-load pill, shown on every card that has a cgroup to read so the
 // current level is always visible — calm included, just styled quiet. Absent only
@@ -2492,7 +2487,8 @@ function setConn(live, text) {
       bar.append(h('span'), h('span'));
       bar.children[0].append(h('i')); bar.children[1].append(h('i'));
       a.append(h('span', 'lamp'), h('span', 'pn'), h('span', 'ps'), bar, h('span', 'pe'));
-      a.children[1].append(h('b'), h('span'));
+      const ico = h('img', 'ico'); ico.alt = ''; ico.hidden = true;
+      a.children[1].append(ico, h('b'), h('span'));
       return a;
     }, (a, { p }) => {
       const B = p.typical_build_sec || 60, D = p.typical_deploy_sec || 60;
@@ -2501,8 +2497,9 @@ function setConn(live, text) {
       setAttr(a, 'href', p.url || '/config');
       setAttr(a, 'title', `${serviceLabel(p.name)} ${p.sha} — open the build on GitHub`);
       setClass(a.children[0], 'lamp ' + (running(p) ? 'busy' : fail ? 'down' : 'up'));
-      setText(a.children[1].children[0], serviceLabel(p.name));
-      setText(a.children[1].children[1], p.title || p.sha);
+      setIcon(a.children[1].children[0], p.name);
+      setText(a.children[1].children[1], serviceLabel(p.name));
+      setText(a.children[1].children[2], p.title || p.sha);
       setText(a.children[2], stageText(p));
       // How far along each leg is. A leg in progress creeps toward its usual
       // length and stops just short, so a slow one never claims to be done.

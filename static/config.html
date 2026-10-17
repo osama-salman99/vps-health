@@ -97,6 +97,8 @@
   .svc-name { font-weight: 650; font-size: 1rem; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
   /* Fixed-width name column so the status badge lands at the same x on every row;
      a rare longer name ellipsizes (full name in the title) rather than push it. */
+  .svc-name .ico { width: 20px; height: 20px; flex: none; margin-right: -2px; }
+  .svc-name .ico[hidden] { display: none; }
   .svc-nm { flex: 0 0 206px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* The badges share one wrapper so they can be patched as a unit; display:contents
      hands them straight back to the name row's flex layout, so they space and wrap
@@ -711,7 +713,7 @@ button.link.danger:active { color:var(--red); background:var(--red-bg); transiti
     <div class="svc-main">
       <span class="lamp"></span>
       <div class="svc-id">
-        <div class="svc-name"><span class="svc-nm"></span><span class="badges"></span></div>
+        <div class="svc-name"><img class="ico" alt="" hidden><span class="svc-nm"></span><span class="badges"></span></div>
         <div class="svc-sub">
           <span class="ver-wrap"></span>
           <span class="fresh-wrap"></span>
@@ -836,6 +838,7 @@ button.link.danger:active { color:var(--red); background:var(--red-bg); transiti
     setClass(card.querySelector('.lamp'), 'lamp ' + lamp);
 
     const url = st.has_health ? svc.health_url : null;
+    setIcon(card.querySelector('.svc-name .ico'), svc.name);
     const nm = card.querySelector('.svc-nm');
     setAttr(nm, 'title', svc.name);
     setHTML(nm, url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(serviceLabel(svc.name))}</a>` : esc(serviceLabel(svc.name)));

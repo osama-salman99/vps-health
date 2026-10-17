@@ -95,3 +95,14 @@ const SERVICE_LABELS = {
   'hetzner-deals': 'Hetzner deals',
 };
 function serviceLabel(name) { return SERVICE_LABELS[name] || name; }
+
+// An app's logo, from /icons/<name>.svg. Hidden until it loads, and stays hidden
+// for a service that has no icon, so a missing file never shows a broken image.
+function setIcon(img, name) {
+  const src = `/icons/${name}.svg`;
+  if (img.getAttribute('src') === src) return;   // already right; don't re-fetch
+  img.hidden = true;
+  img.onload = () => { img.hidden = false; };
+  img.onerror = () => { img.hidden = true; };
+  img.setAttribute('src', src);
+}
