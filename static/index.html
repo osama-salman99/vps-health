@@ -1497,7 +1497,7 @@ const byEnabledThenMemory = (a, b) =>
   offRank(a) - offRank(b) ||
   trouble(a) - trouble(b) ||
   heft(b) - heft(a) ||
-  a.name.localeCompare(b.name);
+  serviceLabel(a.name).localeCompare(serviceLabel(b.name));
 
 function svcLamp(s) {
   if (isDeploying(s)) return 'busy';
@@ -1653,7 +1653,7 @@ function renderMemBar(d) {
   const other = Math.max(0, total - free - cache - sorted.reduce((a, s) => a + s.mem_mb, 0));
 
   const segs = [
-    ...named.map(s => ({ label: s.name, mb: s.mem_mb, colour: colourFor(s.name) })),
+    ...named.map(s => ({ label: serviceLabel(s.name), mb: s.mem_mb, colour: colourFor(s.name) })),
     // Only if there were ever more services than there are colours — every one
     // of them is named in its own right now, so this normally has nothing in it
     // and drops out below.
@@ -1716,10 +1716,10 @@ function renderServiceCPU(services) {
     (svcColour.has(name) ? named : rest).push({ name, data });
   }
   named.sort((a, b) => Math.round(peak(b.data) * 10) - Math.round(peak(a.data) * 10)
-                    || a.name.localeCompare(b.name));
+                    || serviceLabel(a.name).localeCompare(serviceLabel(b.name)));
 
   const bands = named.map(b => ({
-    key: b.name, label: b.name, colour: colourFor(b.name), data: b.data, now: now(b.data),
+    key: b.name, label: serviceLabel(b.name), colour: colourFor(b.name), data: b.data, now: now(b.data),
     peak: peak(b.data),
   }));
 
@@ -2060,7 +2060,7 @@ function fillCard(s, store) {
   setClass(card, 'card' + (isDeploying(s) ? ' busy' : isDown(s) ? ' down' : '') + openCls);
   setClass(p.lamp, 'lamp ' + svcLamp(s));
   setIcon(p.ico, s.name);
-  setText(p.name, s.name);
+  setText(p.name, serviceLabel(s.name));
   p.name.title = s.name;   // the card is narrow; the name may be cut short
   setClass(p.badge, 'badge ' + badgeCls);
   setText(p.badge, badgeText);
@@ -2153,7 +2153,7 @@ function renderInfra(services) {
     const p = row._parts;
     setClass(p.lamp, 'lamp ' + svcLamp(s));
     setIcon(p.ico, s.name);
-    setText(p.name, s.name);
+    setText(p.name, serviceLabel(s.name));
     // Show the memory these are now ordered by, carrying the same swatch as its
     // slice of the bar. An order whose key is invisible just reads as arbitrary;
     // uptime only fills in when there is no reading to show.
@@ -2210,7 +2210,7 @@ function renderVerdict(d) {
   } else if (unknown.length) {
     cls = 'warn'; glyph = '?';
     title = `Cannot read ${unknown.length} service${unknown.length > 1 ? 's' : ''}`;
-    sub = `systemd did not answer for ${unknown.map(s => s.name).join(', ')}`;
+    sub = `systemd did not answer for ${unknown.map(s => serviceLabel(s.name)).join(', ')}`;
   } else if (fullDisk.length || memPct >= 95) {
     cls = 'warn'; glyph = '!';
     title = 'Running low on room';
@@ -2222,7 +2222,7 @@ function renderVerdict(d) {
   } else if (busy.length) {
     cls = 'busy'; glyph = '↻';
     title = busy.length === 1 ? `Deploying ${busy[0].name}` : `Deploying ${busy.length} services`;
-    sub = busy.map(s => s.deploy_tag ? `${s.name} → ${s.deploy_tag}` : s.name).join(' · ');
+    sub = busy.map(s => s.deploy_tag ? `${serviceLabel(s.name)} → ${s.deploy_tag}` : serviceLabel(s.name)).join(' · ');
   } else {
     cls = 'ok'; glyph = '✓';
     title = 'All systems operational';
@@ -2499,9 +2499,9 @@ function setConn(live, text) {
       const fail = p.stage.endsWith('_failed');
       setClass(a, 'pipe' + (p.stage === 'live' ? ' live' : fail ? ' fail' : ''));
       setAttr(a, 'href', p.url || '/config');
-      setAttr(a, 'title', `${p.name} ${p.sha} — open the build on GitHub`);
+      setAttr(a, 'title', `${serviceLabel(p.name)} ${p.sha} — open the build on GitHub`);
       setClass(a.children[0], 'lamp ' + (running(p) ? 'busy' : fail ? 'down' : 'up'));
-      setText(a.children[1].children[0], p.name);
+      setText(a.children[1].children[0], serviceLabel(p.name));
       setText(a.children[1].children[1], p.title || p.sha);
       setText(a.children[2], stageText(p));
       // How far along each leg is. A leg in progress creeps toward its usual

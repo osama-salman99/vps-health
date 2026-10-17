@@ -77,3 +77,21 @@ function scaffold(host, html) {
   host.innerHTML = html;
   return true;
 }
+
+// What each service is called on screen. The internal names (unit, repo, deploy
+// config) stay as they are — they are what systemd, GitHub and the deployer key
+// on — but people read "Orders", not "orders-app". Anything not listed here is
+// shown as-is, so a new service still appears, just under its raw name until it
+// is added.
+const SERVICE_LABELS = {
+  'vps-health': 'Health', 'orders-app': 'Orders', 'home-app': 'Home', 'media-app': 'Media',
+  'transport-service': 'Transport', 'session-controller': 'Sessions', 'mail': 'Mail',
+  'milestones': 'Milestones', 'cart': 'Cart', 'osmosis-auth': 'Login', 'osmosis-index': 'Launcher',
+  'feed-a-crawler': 'Feed A', 'feed-b-crawler': 'Feed B', 'feed-c-crawler': 'Feed C',
+  'feed-d-crawler': 'Feed D', 'feed-e-crawler': 'Feed E', 'feed-f-crawler': 'vb&t',
+  'feed-g-crawler': 'Feed G',
+  'caddy': 'Caddy', 'coder': 'Coder', 'coder-workspace': 'Coder workspace',
+  'coder-favicon-proxy': 'Coder icon proxy', 'build-watchdog': 'Build watchdog',
+  'hetzner-deals': 'Hetzner deals',
+};
+function serviceLabel(name) { return SERVICE_LABELS[name] || name; }

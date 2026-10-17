@@ -838,7 +838,7 @@ button.link.danger:active { color:var(--red); background:var(--red-bg); transiti
     const url = st.has_health ? svc.health_url : null;
     const nm = card.querySelector('.svc-nm');
     setAttr(nm, 'title', svc.name);
-    setHTML(nm, url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(svc.name)}</a>` : esc(svc.name));
+    setHTML(nm, url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(serviceLabel(svc.name))}</a>` : esc(serviceLabel(svc.name)));
 
     // Paused and decommissioned are both "switched off", but only one still has
     // a build sitting on disk — worth telling apart, since it is the difference
