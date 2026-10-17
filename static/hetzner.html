@@ -415,9 +415,15 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     const lv = vals.map(Math.log), lo = Math.min(...lv), hi = Math.max(...lv), span = (hi - lo) || 1;
     return (v) => (Math.log(v) - lo) / span * 2 - 1;
   };
+  // Distance starts at 0 km on the floor, so the closest offer isn't pinned to the bottom.
+  // Square root keeps the European sites apart from the far ones.
+  const fromZero = (vals) => {
+    const hi = Math.sqrt(Math.max(...vals)) || 1;
+    return (v) => Math.sqrt(v) / hi * 2 - 1;
+  };
   let pts = [], ours = null, shown = [], tip = null; // tip: the dot whose details show
   function build() {
-    const nx = norm(offers.map(o => o.price)), ny = norm(offers.map(o => o.spec)), nz = norm(offers.map(o => o.km));
+    const nx = norm(offers.map(o => o.price)), ny = norm(offers.map(o => o.spec)), nz = fromZero(offers.map(o => o.km));
     pts = offers.map(o => ({ x: nx(o.price), y: nz(o.km), z: ny(o.spec), ours: o.ours, deal: o.deal, o }));
     ours = pts.find(p => p.ours) || null;
   }
