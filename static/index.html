@@ -704,6 +704,15 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .pipe.live .pbar i { background:var(--green-solid); }
 .pipe.fail .pbar i { background:var(--red-solid); }
 .pipe.fail .ps { color:var(--red); }
+/* Instant hover line on the bar and the time — the browser's own tooltip waits ~1 s. */
+.pipe .pbar, .pipe .pe { position:relative; }
+.pipe [data-tip]::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 6px); right:0;
+  padding:4px 8px; border-radius:6px; background:var(--panel-2); border:1px solid var(--line);
+  color:var(--ink); font-size:0.75rem; font-weight:550; white-space:nowrap; pointer-events:none;
+  box-shadow:0 4px 12px rgb(0 0 0 / .18); opacity:0; visibility:hidden; z-index:5; }
+@media (hover: hover) and (pointer: fine) {
+  .pipe [data-tip]:hover::after { opacity:1; visibility:visible; }
+}
 @media (prefers-reduced-motion: reduce) { .pipe .pbar i { transition:none; } }
 @media (max-width:560px) {
   .pipe { grid-template-columns:9px minmax(0,1fr) auto;
@@ -2484,19 +2493,17 @@ function setConn(live, text) {
     build_failed: p.step === 'cancelled' ? 'Build cancelled' : 'Build failed',
     deploy_failed: p.retrying ? 'Deploy failed · retrying' : 'Deploy failed',
   })[p.stage] || p.stage;
-  const clock = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const legsHint = (p, now, B, D) => {
-    const built = p.built_at ? dur(p.built_at - p.started) : null;
+  // One line per leg: what it is and how long it took, or has taken so far.
+  const legsHint = (p, now) => {
+    const build = p.built_at ? dur(p.built_at - p.started) : null;
     switch (p.stage) {
-      case 'queued': case 'building': case 'releasing':
-        return `Building for ${dur(now - p.started)} · usually ~${approx(B)}`;
-      case 'waiting': return `Built in ${built || '?'} · waiting for the deployer`;
-      case 'deploying': return `Built in ${built || '?'} · deploying for ${dur(now - (p.built_at || p.deploy_since))} · usually ~${approx(D)}`;
+      case 'queued': case 'building': case 'releasing': return `Building: ${dur(now - p.started)}`;
+      case 'waiting': return `Build: ${build || '?'} · Waiting: ${dur(now - (p.built_at || now))}`;
+      case 'deploying': return `Build: ${build || '?'} · Deploying: ${dur(now - (p.built_at || p.deploy_since))}`;
       case 'live': return p.built_at && p.live_at
-        ? `Build ${built} · deploy ${dur(Math.max(0, p.live_at - p.built_at))} · live at ${clock(p.live_at)}`
-        : `Live${p.live_at ? ' at ' + clock(p.live_at) : ''}`;
-      case 'build_failed': return `Build failed after ${dur((p.built_at || now) - p.started)}`;
-      case 'deploy_failed': return `Built in ${built || '?'} · deploy failed`;
+        ? `Build: ${build} · Deploy: ${dur(Math.max(0, p.live_at - p.built_at))}` : null;
+      case 'build_failed': return `Build failed: ${dur((p.built_at || now) - p.started)}`;
+      case 'deploy_failed': return `Build: ${build || '?'} · Deploy failed`;
     }
     return null;
   };
@@ -2543,10 +2550,10 @@ function setConn(live, text) {
       if (running(p)) setHTML(t, `<b>${dur(now - p.started)}</b> of ~${approx(B + D)}`);
       else if (p.stage === 'live') setHTML(t, `took <b>${dur((p.live_at || now) - p.started)}</b>`);
       else setHTML(t, `${dur(now - (p.built_at || p.started))} ago`);
-      // Hovering the bar or the time spells out the two legs in one line.
-      const hint = legsHint(p, now, B, D);
-      setAttr(bar, 'title', hint);
-      setAttr(t, 'title', hint);
+      // Hovering the bar or the time shows each leg's duration; the empty
+      // title keeps the link's own slower tooltip from popping up on top.
+      const hint = legsHint(p, now);
+      for (const el of [bar, t]) { setAttr(el, 'data-tip', hint); setAttr(el, 'title', hint ? '' : null); }
     });
   };
   const load = async () => {
