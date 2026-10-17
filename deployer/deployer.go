@@ -557,11 +557,6 @@ var deployOnce = func(s Service, tag string) error {
 	// restart-looping right now. Put the last good artifact back before anything else.
 	selfHeal(s)
 
-	asset, rel, err := findAsset(s, tag)
-	if err != nil {
-		return fmt.Errorf("locate asset: %w", err)
-	}
-
 	// Stream onto the target's own (disk-backed) filesystem, not tmpfs /tmp: a ~60MB jar
 	// sitting in RAM through install+restart adds memory pressure exactly when the new JVM
 	// is warming up, and it makes the install a same-filesystem rename. The static-site
@@ -571,12 +566,9 @@ var deployOnce = func(s Service, tag string) error {
 	if s.Kind != KindTarball {
 		dlDir = stateDir(s)
 	}
-	repo := s.Repo[strings.LastIndexByte(s.Repo, '/')+1:]
-	tmp := localArtifact(repo, asset.Name, expectedSHA(rel, asset), dlDir)
-	if tmp != "" {
-		log.Printf("deployer: %s %s using the copy built on this VPS", s.Name, tag)
-	} else if tmp, err = download(asset, dlDir); err != nil {
-		return fmt.Errorf("download: %w", err)
+	asset, rel, tmp, err := fetchArtifact(s, tag, dlDir)
+	if err != nil {
+		return err
 	}
 	defer os.Remove(tmp)
 
@@ -718,7 +710,8 @@ var downloadClient = &http.Client{
 	},
 }
 
-func fetchRelease(repo, tag string) (ghRelease, error) {
+// fetchRelease is a var so a test can serve a release without GitHub.
+var fetchRelease = func(repo, tag string) (ghRelease, error) {
 	var rel ghRelease
 	url := fmt.Sprintf("https://api.github.com/repos/%s/releases/tags/%s", repo, tag)
 	if tag == "" {

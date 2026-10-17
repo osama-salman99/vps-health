@@ -5,8 +5,10 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -91,4 +93,54 @@ func copyIfMatches(src, want, dir string) (string, error) {
 		return "", err
 	}
 	return f.Name(), nil
+}
+
+// errJarNotUploaded means the release is published but its jar is not attached
+// yet and no matching copy was built here. Deploy's retry picks it up seconds later.
+var errJarNotUploaded = fmt.Errorf("the release's jar is not uploaded yet and no matching copy was built here")
+
+// fetchArtifact puts the release's artifact in a temp file in dir: the copy built on
+// this VPS when it hashes to the release's published SHA-256, else a GitHub download.
+//
+// The release workflows publish "<jar>.sha256" first and upload the jar after it, so
+// the deploy can start while the (tens of MB) upload is still running. For those few
+// seconds the release names its jar only through that checksum file, and only the
+// local copy can be used.
+func fetchArtifact(s Service, tag, dir string) (ghAsset, ghRelease, string, error) {
+	asset, rel, err := findAsset(s, tag)
+	uploaded := err == nil
+	if !uploaded {
+		var ok bool
+		if asset, ok = announcedArtifact(s, rel); !ok {
+			return ghAsset{}, rel, "", fmt.Errorf("locate asset: %w", err)
+		}
+	}
+	repo := s.Repo[strings.LastIndexByte(s.Repo, '/')+1:]
+	if tmp := localArtifact(repo, asset.Name, expectedSHA(rel, asset), dir); tmp != "" {
+		log.Printf("deployer: %s %s using the copy built on this VPS", s.Name, tag)
+		return asset, rel, tmp, nil
+	}
+	if !uploaded {
+		return ghAsset{}, rel, "", errJarNotUploaded
+	}
+	tmp, err := download(asset, dir)
+	if err != nil {
+		return ghAsset{}, rel, "", fmt.Errorf("download: %w", err)
+	}
+	return asset, rel, tmp, nil
+}
+
+// announcedArtifact finds the artifact a release names only through its checksum
+// file: "<name>.sha256" whose <name> matches the service's asset pattern.
+func announcedArtifact(s Service, rel ghRelease) (ghAsset, bool) {
+	re, err := regexp.Compile(s.AssetPattern)
+	if err != nil {
+		return ghAsset{}, false
+	}
+	for _, a := range rel.Assets {
+		if name, ok := strings.CutSuffix(a.Name, ".sha256"); ok && re.MatchString(name) {
+			return ghAsset{Name: name}, true
+		}
+	}
+	return ghAsset{}, false
 }
