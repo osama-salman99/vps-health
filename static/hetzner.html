@@ -401,7 +401,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
 
 <script>
 // Every server Hetzner sells (same processor kind as ours), as dots in a cube:
-// x = monthly price, y = specs (ours = 1), z = distance from home. All three
+// x = monthly price, y = distance from home, z = specs (ours = 1). All three
 // on log scales, since prices and distances span two orders of magnitude.
 // Ours is the large green dot; a better deal would show in amber, inside the
 // shaded box of cheaper, nearer and bigger-than-ours. Drag to turn.
@@ -418,7 +418,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   let pts = [], ours = null, shown = [], tip = null; // tip: the dot whose details show
   function build() {
     const nx = norm(offers.map(o => o.price)), ny = norm(offers.map(o => o.spec)), nz = norm(offers.map(o => o.km));
-    pts = offers.map(o => ({ x: nx(o.price), y: ny(o.spec), z: nz(o.km), ours: o.ours, deal: o.deal, o }));
+    pts = offers.map(o => ({ x: nx(o.price), y: nz(o.km), z: ny(o.spec), ours: o.ours, deal: o.deal, o }));
     ours = pts.find(p => p.ours) || null;
   }
 
@@ -452,7 +452,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     // The switch zone: cheaper than ours, no farther away, and at least our specs.
     // A dot that lands inside it is a server we would move to.
     if (ours) {
-      const X = [-1, ours.x], Y = [ours.y, 1], Z = [-1, ours.z];
+      const X = [-1, ours.x], Y = [-1, ours.y], Z = [ours.z, 1];
       const v = (i, j, k) => project({ x: X[i], y: Y[j], z: Z[k] }, w, h);
       const faces = [
         [v(0,0,0), v(1,0,0), v(1,1,0), v(0,1,0)], [v(0,0,1), v(1,0,1), v(1,1,1), v(0,1,1)],
@@ -473,8 +473,8 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     const o = project({ x: -1, y: -1, z: -1 }, w, h), mid = project({ x: 0, y: 0, z: 0 }, w, h);
     ctx.font = '600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    [[{ x: 1, y: -1, z: -1 }, '--blue', 'Price'], [{ x: -1, y: 1, z: -1 }, '--green', 'Specs'],
-     [{ x: -1, y: -1, z: 1 }, '--amber', 'Distance']].forEach(([q, col, label]) => {
+    [[{ x: 1, y: -1, z: -1 }, '--blue', 'Price'], [{ x: -1, y: 1, z: -1 }, '--amber', 'Distance'],
+     [{ x: -1, y: -1, z: 1 }, '--green', 'Specs']].forEach(([q, col, label]) => {
       const e = project(q, w, h);
       ctx.strokeStyle = css(col); ctx.globalAlpha = 0.55; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(e.x, e.y); ctx.stroke();
