@@ -903,6 +903,16 @@ func restart(s Service) error {
 	return nil
 }
 
+// healthPollEvery is how often verify looks at a restarting service. The health URL
+// answers the moment the app is up, so a short gap means the deploy finishes within
+// half a second of that instead of up to 3 s later. unitSettle is the least a service
+// with no health URL must stay "active" before it counts as started.
+var (
+	healthPollEvery = 500 * time.Millisecond
+	unitSettle      = 3 * time.Second
+	unitActive      = isActive
+)
+
 // verify waits for the unit to be active and (optionally) for HTTP to answer.
 // A static site has no unit, so it is checked by the version it serves instead.
 func verify(s Service, tag string) error {
@@ -914,15 +924,21 @@ func verify(s Service, tag string) error {
 	}
 
 	wait := healthWaitFor(s)
-	deadline := time.Now().Add(wait)
+	started := time.Now()
+	deadline := started.Add(wait)
 	for time.Now().Before(deadline) {
-		time.Sleep(3 * time.Second)
+		time.Sleep(healthPollEvery)
 
-		if isActive(s.Unit) != "active" {
+		if unitActive(s.Unit) != "active" {
 			continue
 		}
 		if s.HealthURL == "" {
-			return nil
+			// Only systemd's word to go on, and a JVM that dies in start-up is still
+			// "active" for its first seconds: give it the old 3 s before believing it.
+			if time.Since(started) >= unitSettle {
+				return nil
+			}
+			continue
 		}
 		if httpOK(s.HealthURL) {
 			return nil
