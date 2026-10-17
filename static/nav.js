@@ -136,4 +136,42 @@ function navPill() {
   };
   nav.addEventListener('pointerup', (e) => end(e, true));
   nav.addEventListener('pointercancel', (e) => end(e, false));
+
+  // Swiping the page left or right moves to the next or previous tab, like
+  // flicking between pages in an app. Only a clear sideways flick counts: it must
+  // travel 60px, mostly sideways, within 600ms. Left alone: swipes that start on
+  // the tabs themselves (the pill drag above), in a form field, in anything that
+  // scrolls sideways (the Claude tab's wide table), or within 24px of the screen
+  // edge, where the browser's own back/forward swipe lives. Registered through
+  // document.addEventListener, so spa.js removes it with the page it belongs to.
+  const scrollsSideways = (el) => {
+    for (; el && el !== document.body; el = el.parentElement) {
+      const ox = getComputedStyle(el).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1) return true;
+    }
+    return false;
+  };
+  let swipe = null;
+  document.addEventListener('touchstart', (e) => {
+    swipe = null;
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
+    if (e.target.closest('header.console .nav, input, textarea, select, [contenteditable]')) return;
+    if (scrollsSideways(e.target)) return;
+    swipe = { x: t.clientX, y: t.clientY, at: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    const s = swipe;
+    swipe = null;
+    if (!s || e.touches.length) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - s.x, dy = t.clientY - s.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - s.at > 600) return;
+    const sel = window.getSelection && window.getSelection();
+    if (sel && !sel.isCollapsed) return; // selecting text, not swiping
+    const next = tabs[tabs.indexOf(cur) + (dx < 0 ? 1 : -1)];
+    if (next) { visit(next); next.click(); } // spa.js takes it from here, pill and all
+  }, { passive: true });
 }
