@@ -42,6 +42,10 @@ var infraServices = []metrics.ServiceTarget{
 	{Name: "coder", Unit: "coder.service", PublicURL: "https://coder.example.test", Group: metrics.GroupInfra},
 	{Name: "coder-favicon-proxy", Unit: "coder-favicon-proxy.service", Group: metrics.GroupInfra},
 	{Name: "build-watchdog", Unit: "build-watchdog.service", Group: metrics.GroupInfra},
+	// Checks Hetzner hourly for a cheaper server at least as good as ours, at least
+	// as close as ours. The timer is what stays up; the note says what it found.
+	{Name: "hetzner-deals", Unit: "hetzner-watch.timer", Group: metrics.GroupInfra,
+		NoteFile: "/var/lib/deals/health-note.txt"},
 }
 
 var latest atomic.Value

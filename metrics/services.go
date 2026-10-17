@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -29,6 +30,9 @@ type ServiceTarget struct {
 	PublicURL string // where a human can go and look at it
 	Repo      string // owner/name on GitHub; empty for infra with no repo
 	Group     string
+	// A file whose first line is shown as this row's note, for a job that only
+	// runs now and then: its unit being up says nothing about what it last found.
+	NoteFile string
 }
 
 // ServiceStatus is one row of the dashboard: is it up, since when, how fat, and
@@ -68,6 +72,7 @@ type ServiceStatus struct {
 	HTTPOk      bool      `json:"http_ok"`
 	PublicURL   string    `json:"url"`
 	Repo        string    `json:"repo,omitempty"` // owner/name on GitHub, for the source link
+	Note        string    `json:"note,omitempty"` // first line of the target's NoteFile
 
 	// What is running inside, for the things that are not one program. A unit is a
 	// single service and its memory figure explains itself; the Coder workspace is
@@ -142,6 +147,7 @@ func describe(t ServiceTarget, props map[string]string, bootUptime float64) Serv
 		PublicURL: t.PublicURL,
 		Repo:      t.Repo,
 		HasHealth: t.HealthURL != "",
+		Note:      readNote(t.NoteFile),
 	}
 	if s.Group == "" {
 		s.Group = GroupApp
@@ -267,4 +273,22 @@ func checkHTTP(url string) bool {
 	// A login redirect or a 404 still means the app is alive and serving; only a
 	// server-side failure (or no answer at all) counts as unhealthy.
 	return resp.StatusCode < 500
+}
+
+// readNote returns the first line of a status file a job writes for the
+// dashboard, cut to a length one row can hold. Missing or empty reads as "".
+func readNote(path string) string {
+	if path == "" {
+		return ""
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	line, _, _ := strings.Cut(string(b), "\n")
+	line = strings.TrimSpace(line)
+	if r := []rune(line); len(r) > 80 {
+		line = string(r[:80])
+	}
+	return line
 }

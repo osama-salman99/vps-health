@@ -2172,6 +2172,7 @@ function renderInfra(services) {
       : isDown(s) ? 'down'
       : isOff(s) ? 'off'
       : isUnknown(s) ? 'unknown'
+      : s.note ? s.note
       : s.uptime_sec ? fmtDuration(s.uptime_sec)
       : '—') + cpuTxt;
     if (p.note._txt.nodeValue !== noteTxt) p.note._txt.nodeValue = noteTxt;
