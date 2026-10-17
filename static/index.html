@@ -379,8 +379,16 @@
       a.irow:hover { background: var(--panel-2); }
   }
   a.irow:active { background: var(--panel-2); transition-duration: 60ms; }
+  .irow .lamp, .irow .ico { flex: none; }
   .irow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .irow .up { font-size: 0.74rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  /* A sentence-long note (the Hetzner watcher's) would squeeze the name out of
+     the row, so it drops to its own line under the name instead. */
+  .irow.long { display: grid; grid-template-columns: auto auto 1fr; column-gap: 8px; row-gap: 3px; }
+  .irow.long > * { grid-row: 1; }
+  .irow.long .lamp { grid-column: 1; } .irow.long .ico { grid-column: 2; } .irow.long .nm { grid-column: 3; }
+  .irow.long .up:not(.lamp) { grid-column: 3; grid-row: 2; line-height: 1.35; text-wrap: balance; }
+  .irow .up .sw[hidden] { display: none; }
 
   /* ---------- charts ---------- */
   .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -2176,6 +2184,7 @@ function renderInfra(services) {
       : s.uptime_sec ? fmtDuration(s.uptime_sec)
       : '—') + cpuTxt;
     if (p.note._txt.nodeValue !== noteTxt) p.note._txt.nodeValue = noteTxt;
+    setClass(row, noteTxt.length > 24 ? 'irow long' : 'irow');
     return row;
   });
   place($('infra'), rows, infraRows);
