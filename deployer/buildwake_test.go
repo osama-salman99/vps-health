@@ -58,3 +58,56 @@ func TestWebhookPassesQueuedJobsToTheBuildRunner(t *testing.T) {
 		t.Fatalf("webhook did not wake the build runner: %v", err)
 	}
 }
+
+// A push to master of a deployed service must tell the build runner at once, ~2 s before
+// GitHub queues the build, so a runner is listening by the time the job arrives. Tags,
+// other branches, deleted branches and repos we do not deploy must not start one.
+func TestPushToMasterStartsARunnerEarly(t *testing.T) {
+	prev := buildPushDir
+	buildPushDir = filepath.Join(t.TempDir(), "push")
+	t.Cleanup(func() { buildPushDir = prev })
+	mu.Lock()
+	prevCfg := cfg
+	cfg = Config{WebhookSecret: "sec", Services: []Service{
+		{Name: "cart", Repo: "o/cart", Enabled: true},
+		{Name: "old", Repo: "o/old", Enabled: false}}}
+	mu.Unlock()
+	t.Cleanup(func() { mu.Lock(); cfg = prevCfg; mu.Unlock() })
+
+	push := func(repo, ref string, deleted bool) bool {
+		body := `{"ref":"` + ref + `","deleted":` + map[bool]string{true: "true", false: "false"}[deleted] +
+			`,"repository":{"full_name":"` + repo + `"}}`
+		mac := hmac.New(sha256.New, []byte("sec"))
+		mac.Write([]byte(body))
+		r := httptest.NewRequest(http.MethodPost, "/hooks/github", strings.NewReader(body))
+		r.Header.Set("X-GitHub-Event", "push")
+		r.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		HandleWebhook(httptest.NewRecorder(), r)
+		select { // leave the build poller's queue as the other tests expect it
+		case <-nudges:
+		default:
+		}
+		name := repo[strings.LastIndexByte(repo, '/')+1:]
+		_, err := os.Stat(filepath.Join(buildPushDir, name))
+		os.Remove(filepath.Join(buildPushDir, name))
+		return err == nil
+	}
+
+	if !push("o/cart", "refs/heads/master", false) {
+		t.Fatal("push to master of a deployed service: no early runner")
+	}
+	for _, c := range []struct {
+		repo, ref string
+		deleted   bool
+	}{
+		{"o/cart", "refs/tags/v36-abc", false},
+		{"o/cart", "refs/heads/feature", false},
+		{"o/cart", "refs/heads/master", true},
+		{"o/old", "refs/heads/master", false},
+		{"o/unknown", "refs/heads/master", false},
+	} {
+		if push(c.repo, c.ref, c.deleted) {
+			t.Fatalf("started an early runner for %+v", c)
+		}
+	}
+}

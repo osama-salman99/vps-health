@@ -250,6 +250,7 @@ func HandleWebhook(w http.ResponseWriter, r *http.Request) {
 	case "push", "workflow_run", "workflow_job":
 		var p struct {
 			Ref        string `json:"ref"`
+			Deleted    bool   `json:"deleted"`
 			Action     string `json:"action"`
 			Repository struct {
 				FullName string `json:"full_name"`
@@ -263,6 +264,9 @@ func HandleWebhook(w http.ResponseWriter, r *http.Request) {
 		}
 		if json.Unmarshal(body, &p) == nil && (p.Ref == "" || p.Ref == "refs/heads/master") {
 			if svc, ok := findByRepo(p.Repository.FullName); ok && svc.Enabled {
+				if r.Header.Get("X-GitHub-Event") == "push" && p.Ref == "refs/heads/master" && !p.Deleted {
+					wakeBuildRunnerOnPush(p.Repository.FullName)
+				}
 				NudgeBuilds(svc.Repo)
 			}
 		}

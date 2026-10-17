@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -14,6 +15,9 @@ import (
 // Overview shows a push within seconds instead of on the next minute's poll.
 // Pushes to other branches, and repos the deployer does not run, must not.
 func TestWebhookNudgesBuildsOnPush(t *testing.T) {
+	prevPush := buildPushDir
+	buildPushDir = filepath.Join(t.TempDir(), "push")
+	t.Cleanup(func() { buildPushDir = prevPush })
 	mu.Lock()
 	prev := cfg
 	cfg = Config{WebhookSecret: "sec", Services: []Service{
