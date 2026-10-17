@@ -374,6 +374,11 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     background:var(--panel); overflow:hidden; touch-action:none; cursor:grab; aspect-ratio:4/3; max-height:72vh; width:100%; }
   .h3d.grabbing { cursor:grabbing; }
   @media (max-width:560px){ .h3d { aspect-ratio:1/1.1; } }
+  .h3d .tip { position:absolute; left:0; top:0; pointer-events:none; display:none; max-width:calc(100% - 16px);
+    padding:5px 9px; border-radius:8px; font-size:12px; line-height:1.35; color:var(--ink);
+    background:var(--panel); border:1px solid var(--line); box-shadow:0 4px 14px rgba(0,0,0,.18); }
+  .h3d .tip b { font-weight:650; }
+  .h3d .tip span { white-space:nowrap; }
   .h3d canvas { display:block; width:100%; height:100%; }
 /* Four tabs fit on one line on a phone only with tighter spacing. */
 @media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:0; justify-content:space-between; }
@@ -392,7 +397,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     <script>navPill(); // the tab pill — see nav.js</script>
     </div>
   </header>
-  <div class="h3d" id="h3d" data-noswipe><canvas id="h3dc" aria-label="Hetzner offers: price, distance from home and specs, with the zone of better deals shaded"></canvas></div>
+  <div class="h3d" id="h3d" data-noswipe><div class="tip" id="h3dt"></div><canvas id="h3dc" aria-label="Hetzner offers: price, distance from home and specs, with the zone of better deals shaded"></canvas></div>
 
 <script>
 // Every server Hetzner sells (same processor kind as ours), as dots in a cube:
@@ -410,10 +415,10 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     const lv = vals.map(Math.log), lo = Math.min(...lv), hi = Math.max(...lv), span = (hi - lo) || 1;
     return (v) => (Math.log(v) - lo) / span * 2 - 1;
   };
-  let pts = [], ours = null;
+  let pts = [], ours = null, shown = [], tip = null; // tip: the dot whose details show
   function build() {
     const nx = norm(offers.map(o => o.price)), ny = norm(offers.map(o => o.spec)), nz = norm(offers.map(o => o.km));
-    pts = offers.map(o => ({ x: nx(o.price), y: ny(o.spec), z: nz(o.km), ours: o.ours, deal: o.deal }));
+    pts = offers.map(o => ({ x: nx(o.price), y: ny(o.spec), z: nz(o.km), ours: o.ours, deal: o.deal, o }));
     ours = pts.find(p => p.ours) || null;
   }
 
@@ -479,7 +484,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     });
     ctx.globalAlpha = 1;
     // Far dots first, so nearer ones sit on top; ours last of all.
-    const shown = pts.map(p => ({ p, q: project(p, w, h) }))
+    shown = pts.map(p => ({ p, q: project(p, w, h) }))
       .sort((a, b) => (a.p.ours - b.p.ours) || (b.q.d - a.q.d));
     for (const { p, q } of shown) {
       const r = (p.ours ? 9 : p.deal ? 7 : 4.5) * q.f;
@@ -489,8 +494,46 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
       ctx.fill();
       if (p.ours) { ctx.globalAlpha = 0.35; ctx.lineWidth = 3; ctx.strokeStyle = css('--green');
         ctx.beginPath(); ctx.arc(q.x, q.y, r + 5, 0, Math.PI * 2); ctx.stroke(); }
+      if (p === tip) { ctx.globalAlpha = 1; ctx.lineWidth = 2; ctx.strokeStyle = css('--ink');
+        ctx.beginPath(); ctx.arc(q.x, q.y, r + 3, 0, Math.PI * 2); ctx.stroke(); }
+      q.r = r;
     }
     ctx.globalAlpha = 1;
+    placeTip(w, h);
+  }
+
+  // Details for one dot, in a single short line beside it.
+  const tipEl = document.getElementById('h3dt');
+  const esc = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmtGB = (g) => g >= 1000 ? (g / 1000).toFixed(g % 1000 ? 1 : 0) + ' TB' : g + ' GB';
+  function setTip(p) {
+    if (p === tip) return;
+    tip = p;
+    if (!p) { tipEl.style.display = 'none'; return; }
+    const o = p.o;
+    const eur = o.price >= 100 ? Math.round(o.price) : o.price.toFixed(2);
+    tipEl.innerHTML = `<span><b>€${eur}</b> · ${o.km.toLocaleString()} km (${esc(o.city)}) ·</span> `
+      + `<span>${o.cores} CPU, ${o.memory} GB, ${fmtGB(o.disk)}</span>`;
+    tipEl.style.display = 'block';
+  }
+  function placeTip(w, h) {
+    if (!tip) return;
+    const hit = shown.find(s => s.p === tip);
+    if (!hit) return setTip(null);
+    const tw = tipEl.offsetWidth, th = tipEl.offsetHeight, m = 8;
+    let x = hit.q.x - tw / 2, y = hit.q.y - hit.q.r - th - 10;
+    if (y < m) y = hit.q.y + hit.q.r + 10;
+    x = Math.max(m, Math.min(w - tw - m, x));
+    tipEl.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+  // The topmost dot under a point, with a little slack so small dots are easy to hit.
+  function pick(e) {
+    const b = box.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    for (let i = shown.length - 1; i >= 0; i--) {
+      const { p, q } = shown[i];
+      if (Math.hypot(q.x - x, q.y - y) <= q.r + (e.pointerType === 'mouse' ? 4 : 10)) return p;
+    }
+    return null;
   }
 
   // Turns slowly on its own; a drag takes over and the spin resumes a few
@@ -499,7 +542,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   function frame(t) {
     if (!cv.isConnected) return;
     const dt = lastT ? Math.min(t - lastT, 50) : 0; lastT = t;
-    if (!drag && !reduce && t - idleSince > 2500) yaw += dt * 0.00018;
+    if (!drag && !tip && !reduce && t - idleSince > 2500) yaw += dt * 0.00018;
     draw();
     requestAnimationFrame(frame);
   }
@@ -507,10 +550,17 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     drag = { x: e.clientX, y: e.clientY, yaw, pitch };
     box.setPointerCapture(e.pointerId); box.classList.add('grabbing');
   });
+  // A mouse shows details on hover; a finger shows them on a tap, and a tap
+  // anywhere else hides them. The cube holds still while they show.
   box.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (!drag) { if (e.pointerType === 'mouse') setTip(pick(e)); return; }
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; if (e.pointerType === 'mouse') setTip(null); }
     yaw = drag.yaw + (e.clientX - drag.x) * 0.008;
     pitch = Math.max(-1.4, Math.min(1.4, drag.pitch - (e.clientY - drag.y) * 0.008));
+  });
+  box.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !drag) setTip(null); });
+  box.addEventListener('pointerup', (e) => {
+    if (drag && !drag.moved) { setTip(pick(e)); idleSince = performance.now(); }
   });
   const release = () => { drag = null; idleSince = performance.now(); box.classList.remove('grabbing'); };
   box.addEventListener('pointerup', release);
