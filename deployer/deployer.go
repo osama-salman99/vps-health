@@ -571,8 +571,11 @@ var deployOnce = func(s Service, tag string) error {
 	if s.Kind != KindTarball {
 		dlDir = stateDir(s)
 	}
-	tmp, err := download(asset, dlDir)
-	if err != nil {
+	repo := s.Repo[strings.LastIndexByte(s.Repo, '/')+1:]
+	tmp := localArtifact(repo, asset.Name, expectedSHA(rel, asset), dlDir)
+	if tmp != "" {
+		log.Printf("deployer: %s %s using the copy built on this VPS", s.Name, tag)
+	} else if tmp, err = download(asset, dlDir); err != nil {
 		return fmt.Errorf("download: %w", err)
 	}
 	defer os.Remove(tmp)
