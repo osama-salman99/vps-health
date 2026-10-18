@@ -36,8 +36,9 @@ type Pipeline struct {
 	// free runner, which is not part of how long a build takes.
 	BuildStarted int64 `json:"build_started,omitempty"`
 	// How long this service usually takes, so the page can draw progress: the
-	// median of its recent build jobs (without the wait for a runner), and how
-	// long its last deploy took from starting the install to live.
+	// median of its latest recorded pushes (deploy-metrics.jsonl), else of its
+	// recent build jobs and its last deploy. Once live, the deploy figure is that
+	// push's own, so its bar shows how long it really took.
 	TypicalBuildSec  float64 `json:"typical_build_sec"`
 	TypicalDeploySec float64 `json:"typical_deploy_sec"`
 	Retrying         bool    `json:"retrying,omitempty"` // a failed deploy that will be tried again
@@ -421,6 +422,16 @@ func Pipelines() []Pipeline {
 		}
 		buildsMu.Unlock()
 		if p, show := pipelineFor(s.Name, copyRB, ds, now); show {
+			// The recorded pushes are the estimate wherever there are any; GitHub's
+			// job times and the last deploy only fill in until there are.
+			if b, d := Estimates(s.Name); b > 0 || d > 0 {
+				if b > 0 {
+					p.TypicalBuildSec = b
+				}
+				if d > 0 && p.Stage != "live" {
+					p.TypicalDeploySec = d
+				}
+			}
 			out = append(out, p)
 		}
 	}

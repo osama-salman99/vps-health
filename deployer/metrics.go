@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"sync"
 	"time"
@@ -83,7 +84,51 @@ func metricFor(name string, rb repoBuilds, ds deployState, now int64) (PushMetri
 var (
 	metricsMu   sync.Mutex
 	metricsSeen map[string]bool // service|run already in the file
+	// metricsRecent is each service's latest pushes that went live, oldest first:
+	// what the Overview's progress estimates are made from. It is updated the
+	// moment a push is recorded, so the next push is estimated from the last one.
+	metricsRecent map[string][]PushMetric
 )
+
+// How many of a service's latest pushes its estimates are the median of.
+const estimateFrom = 5
+
+func noteRecent(m PushMetric) {
+	if m.Outcome != "live" {
+		return
+	}
+	r := append(metricsRecent[m.Service], m)
+	if len(r) > estimateFrom {
+		r = r[len(r)-estimateFrom:]
+	}
+	metricsRecent[m.Service] = r
+}
+
+// Estimates is the median build and deploy time of a service's latest recorded
+// pushes, 0 for either when none has one.
+func Estimates(service string) (buildSec, deploySec float64) {
+	metricsMu.Lock()
+	defer metricsMu.Unlock()
+	loadMetricsSeen()
+	var b, d []float64
+	for _, m := range metricsRecent[service] {
+		if m.BuildSec > 0 {
+			b = append(b, m.BuildSec)
+		}
+		if m.DeploySec > 0 {
+			d = append(d, m.DeploySec)
+		}
+	}
+	return median(b), median(d)
+}
+
+func median(v []float64) float64 {
+	if len(v) == 0 {
+		return 0
+	}
+	sort.Float64s(v)
+	return v[len(v)/2]
+}
 
 func metricKey(service string, run int64) string {
 	return service + "|" + strconv.FormatInt(run, 10)
@@ -95,7 +140,7 @@ func loadMetricsSeen() {
 	if metricsSeen != nil {
 		return
 	}
-	metricsSeen = map[string]bool{}
+	metricsSeen, metricsRecent = map[string]bool{}, map[string][]PushMetric{}
 	f, err := os.Open(metricsFile)
 	if err != nil {
 		return
@@ -106,6 +151,7 @@ func loadMetricsSeen() {
 		var m PushMetric
 		if json.Unmarshal(sc.Bytes(), &m) == nil {
 			metricsSeen[metricKey(m.Service, m.Run)] = true
+			noteRecent(m)
 		}
 	}
 }
@@ -130,6 +176,7 @@ func appendMetric(m PushMetric) {
 	defer f.Close()
 	if _, err := f.Write(append(b, '\n')); err == nil {
 		metricsSeen[k] = true
+		noteRecent(m)
 	}
 }
 

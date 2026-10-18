@@ -51,10 +51,24 @@ func TestMetricsRecordEachFinishedPushOnce(t *testing.T) {
 		t.Fatalf("file has %d lines, want 1", n)
 	}
 
+	// The estimate follows the recorded pushes as they come in.
+	if b, d := Estimates("svc"); b != 25 || d != 5 {
+		t.Errorf("estimates = %v %v, want 25 5", b, d)
+	}
+	m2 := m
+	m2.Run, m2.BuildSec, m2.DeploySec = 8, 40, 9
+	appendMetric(m2)
+	m3 := m2
+	m3.Run = 9
+	appendMetric(m3)
+	if b, d := Estimates("svc"); b != 40 || d != 9 {
+		t.Errorf("estimates after two slower pushes = %v %v, want 40 9", b, d)
+	}
+
 	rec := httptest.NewRecorder()
 	HandleDeployMetrics(rec, httptest.NewRequest("GET", "/api/deploy-metrics?service=svc", nil))
 	var got []PushMetric
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got) != 1 || got[0].Run != 7 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got) != 3 || got[0].Run != 9 {
 		t.Errorf("served %s", rec.Body.String())
 	}
 }
