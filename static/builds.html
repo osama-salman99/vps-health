@@ -370,25 +370,40 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   header.console { background:#0e1411; }
   .note [title] { border-bottom-color:#4a5850; }
 }
-  /* ---------- Builds: one row per push ---------- */
+  /* ---------- Builds: one row per app, its pushes underneath ---------- */
   .legend { display:flex; gap:6px 16px; flex-wrap:wrap; margin:18px 2px 12px; font-size:.78rem; color:var(--soft); }
   .legend span { display:inline-flex; align-items:center; gap:6px; }
   .legend i, .seg { background:var(--c); }
   .legend i { width:10px; height:10px; border-radius:3px; }
   .c-q { --c:#9aa8a0; } .c-b { --c:var(--blue-solid); } .c-w { --c:var(--amber-solid); } .c-d { --c:var(--green-solid); }
-  .pushes { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); padding:4px 0; }
-  .push { display:grid; grid-template-columns:22px minmax(0,7.5rem) minmax(0,1fr) 4.2rem; align-items:center;
-    gap:10px; padding:9px 14px; border-bottom:1px solid var(--line-soft); }
-  .push:last-child { border-bottom:none; }
-  .push img { width:22px; height:22px; border-radius:6px; }
-  .push .nm { font-weight:650; font-size:.88rem; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .push .nm small { display:block; font-weight:500; font-size:.72rem; color:var(--faint); }
+  .apps { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); padding:4px 0; }
+  .app { border-bottom:1px solid var(--line-soft); }
+  .app:last-child { border-bottom:none; }
+  .app > summary { list-style:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .app > summary::-webkit-details-marker { display:none; }
+  .row { display:grid; grid-template-columns:22px minmax(0,7.5rem) minmax(0,1fr) 4.2rem 12px; align-items:center;
+    gap:10px; padding:10px 14px; }
+  .row img { width:22px; height:22px; border-radius:6px; }
+  .row .nm { font-weight:650; font-size:.88rem; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .nm small { display:block; font-weight:500; font-size:.72rem; color:var(--faint); }
+  .row .chev { width:7px; height:7px; border-right:2px solid var(--faint); border-bottom:2px solid var(--faint);
+    transform:rotate(45deg); margin-top:-4px; transition:transform .2s ease; }
+  .app[open] .row .chev { transform:rotate(225deg); margin-top:3px; }
   .track { display:flex; height:12px; border-radius:4px; overflow:hidden; }
   .seg { height:100%; min-width:2px; }
   .seg + .seg { margin-left:1px; }
-  .push .tot { text-align:right; white-space:nowrap; font-family:var(--display); font-weight:700; font-variant-numeric:tabular-nums; }
-  .push.bad .tot { color:var(--red); }
-  @media (max-width:560px){ .push { grid-template-columns:22px 5.6rem minmax(0,1fr) 3.9rem; gap:8px; padding:9px 12px; } .push .tot { font-size:.92rem; } }
+  .row .tot { text-align:right; white-space:nowrap; font-family:var(--display); font-weight:700; font-variant-numeric:tabular-nums; }
+  .pushes { padding:0 0 8px; background:var(--panel2); border-top:1px solid var(--line-soft); }
+  .pushes .row { padding-top:6px; padding-bottom:6px; }
+  .pushes .row .nm { font-weight:500; font-size:.8rem; color:var(--soft); }
+  .pushes .track { height:8px; }
+  .pushes .row .tot { font-weight:600; font-size:.82rem; color:var(--soft); }
+  .pushes .row.bad .tot { color:var(--red); }
+  @media (hover: hover) and (pointer: fine) { .app > summary:hover { background:var(--panel2); } }
+  .app > summary:active { background:var(--panel2); transition-duration:60ms; }
+  @media (max-width:560px){
+    .row { grid-template-columns:22px 5.6rem minmax(0,1fr) 3.9rem 10px; gap:8px; padding:10px 12px; }
+    .row .tot { font-size:.92rem; } }
 /* Five tabs fit on one line on a phone only with tighter spacing. */
 @media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:0; justify-content:space-between; }
   .navlink{ padding:7px 7px; } }
@@ -411,45 +426,66 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     <span class="c-q"><i></i>Start</span><span class="c-b"><i></i>Build</span>
     <span class="c-w"><i></i>Queue</span><span class="c-d"><i></i>Deploy</span>
   </div>
-  <div class="pushes" id="pushes"></div>
+  <div class="apps" id="apps"></div>
 
 <script>
-// Every push from commit to live, newest first: waiting for a build runner, the
-// build itself, waiting for the deployer (one deploy at a time, fleet-wide), and
-// the deploy. All bars share one scale, so lengths compare across rows. Pushes
-// recorded before deploy times were kept count the deploy (seconds) in the queue part.
+// One row per app: its typical push from commit to live (the middle one, by total,
+// of its last 5 live pushes) — waiting for a runner, the build, waiting for the
+// deployer (one deploy at a time, fleet-wide), and the deploy. Tap a row for that
+// app's latest pushes. All bars share one scale, so lengths compare across rows.
+// Pushes recorded before deploy times were kept count the deploy in the queue part.
 (() => {
-  const host = document.getElementById('pushes');
+  const host = document.getElementById('apps');
+  const open = new Set();
+  host.addEventListener('toggle', (e) => {
+    const s = e.target.dataset && e.target.dataset.app;
+    if (s) e.target.open ? open.add(s) : open.delete(s);
+  }, true);
+  document.addEventListener('touchstart', () => {}, { passive: true }); // lets iOS show :active
   const esc = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dur = (s) => { s = Math.round(s); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's'; };
   const ago = (t) => {
     const s = Date.now() / 1000 - t;
     return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd';
   };
-  const NAMES = { q: 'Waiting for a runner', b: 'Build', w: 'Waiting to deploy', d: 'Deploy', wd: 'Waiting + deploy' };
+  const NAMES = { q: 'Waiting for a runner', b: 'Build', w: 'Waiting to deploy', d: 'Deploy' };
 
+  // [queue, build, wait, deploy] seconds for one push.
   function parts(m) {
-    const q = m.queue_sec || 0, b = m.build_sec || 0, d = m.deploy_sec;
-    const rest = Math.max(0, (m.total_sec || 0) - q - b - (d || 0));
-    return d == null ? [['q', q], ['b', b], ['w', rest, 'wd']] : [['q', q], ['b', b], ['w', rest], ['d', d]];
+    const q = m.queue_sec || 0, b = m.build_sec || 0, d = m.deploy_sec || 0;
+    return [q, b, Math.max(0, (m.total_sec || 0) - q - b - d), d];
+  }
+  const sum = (p) => p.reduce((a, v) => a + v, 0);
+  function bar(p, max) {
+    return '<div class="track">' + ['q', 'b', 'w', 'd'].map((k, i) => p[i] < 0.5 ? '' :
+      `<i class="seg c-${k}" style="width:${(p[i] / max * 100).toFixed(2)}%" title="${NAMES[k]} · ${dur(p[i])}"></i>`).join('') + '</div>';
   }
   function render(list) {
     if (!list.length) { setHTML(host, '<div class="empty">No pushes yet</div>'); return; }
-    const max = Math.max(...list.map(m => Math.max(m.total_sec || 0, parts(m).reduce((a, p) => a + p[1], 0))));
-    setHTML(host, list.map(m => {
-      const segs = parts(m).filter(p => p[1] >= 0.5).map(([k, v, n]) =>
-        `<i class="seg c-${k}" style="width:${(v / max * 100).toFixed(2)}%" title="${NAMES[n || k]} · ${dur(v)}"></i>`).join('');
-      const bad = m.outcome !== 'live';
-      return `<div class="push${bad ? ' bad' : ''}" title="${esc(m.tag)}${bad ? ' · ' + esc(m.outcome.replace('_', ' ')) : ''}">`
-        + `<img data-icon="${esc(m.service)}" alt="">`
-        + `<div class="nm">${esc(serviceLabel(m.service))}<small>${ago(m.at)}</small></div>`
-        + `<div class="track">${segs}</div><b class="tot">${bad ? '✕' : dur(m.total_sec)}</b></div>`;
+    const by = new Map();
+    for (const m of list) (by.get(m.service) || by.set(m.service, []).get(m.service)).push(m);
+    const apps = [...by].map(([svc, ms]) => {
+      const live = ms.filter(m => m.outcome === 'live').slice(0, 5).sort((a, b) => a.total_sec - b.total_sec);
+      const mid = live[(live.length - 1) >> 1];
+      return { svc, ms: ms.slice(0, 10), typ: mid ? parts(mid) : [0, 0, 0, 0], tot: mid ? mid.total_sec : 0 };
+    }).sort((a, b) => serviceLabel(a.svc).localeCompare(serviceLabel(b.svc)));
+    const max = Math.max(...apps.map(a => sum(a.typ)), ...apps.flatMap(a => a.ms.map(m => Math.max(m.total_sec || 0, sum(parts(m))))));
+    setHTML(host, apps.map(({ svc, ms, typ, tot }) => {
+      const rows = ms.map(m => {
+        const bad = m.outcome !== 'live';
+        return `<div class="row${bad ? ' bad' : ''}" title="${esc(m.tag)}${bad ? ' · ' + esc(m.outcome.replace('_', ' ')) : ''}"><span></span>`
+          + `<div class="nm">${ago(m.at)}</div>${bar(parts(m), max)}<b class="tot">${bad ? '✕' : dur(m.total_sec)}</b><span></span></div>`;
+      }).join('');
+      return `<details class="app" data-app="${esc(svc)}"${open.has(svc) ? ' open' : ''}><summary class="row">`
+        + `<img data-icon="${esc(svc)}" alt=""><div class="nm">${esc(serviceLabel(svc))}<small>${ago(ms[0].at)}</small></div>`
+        + `${bar(typ, max)}<b class="tot">${tot ? dur(tot) : '–'}</b><i class="chev"></i></summary>`
+        + `<div class="pushes">${rows}</div></details>`;
     }).join(''));
     host.querySelectorAll('img[data-icon]').forEach(img => setIcon(img, img.dataset.icon));
   }
   async function load() {
     try {
-      const r = await fetch('/api/deploy-metrics?limit=60', { cache: 'no-store' });
+      const r = await fetch('/api/deploy-metrics?limit=500', { cache: 'no-store' });
       if (r.ok) render(((await r.json()) || []).sort((a, b) => b.at - a.at));
     } catch (_) {}
   }
