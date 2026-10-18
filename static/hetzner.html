@@ -151,6 +151,7 @@ header.console .nav { position:relative; }
 .navlink[href="/claude"] { view-transition-name:nav-claude; }
 .navlink[href="/hetzner"] { view-transition-name:nav-hetzner; }
 .navlink[href="/config"] { view-transition-name:nav-deploy; }
+.navlink[href="/builds"] { view-transition-name:nav-builds; }
 .nav.pilled .navlink.current { color:#fff; background:transparent; box-shadow:none; }
 @media (hover: hover) and (pointer: fine) {
     .nav.pilled .navlink.current:hover { color:#fff; background:transparent; box-shadow:none; }
@@ -179,7 +180,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 ::view-transition-image-pair(navpill) { border-radius:999px; background:var(--green-solid);
   box-shadow:0 3px 11px -2px rgba(19,185,112,.55); animation:navpill-stretch .55s cubic-bezier(.3,0,.3,1); }
 @keyframes navpill-stretch { 0%,100% { scale:1; } 35% { scale:1.08 .88; } }
-::view-transition-group(nav-overview), ::view-transition-group(nav-claude), ::view-transition-group(nav-deploy) { animation-duration:.25s; }
+::view-transition-group(nav-overview), ::view-transition-group(nav-claude), ::view-transition-group(nav-deploy), ::view-transition-group(nav-builds) { animation-duration:.25s; }
 </style>
 
 <style>
@@ -380,9 +381,9 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   .h3d .tip b { font-weight:650; }
   .h3d .tip span { white-space:nowrap; }
   .h3d canvas { display:block; width:100%; height:100%; }
-/* Four tabs fit on one line on a phone only with tighter spacing. */
+/* Five tabs fit on one line on a phone only with tighter spacing. */
 @media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:0; justify-content:space-between; }
-  .navlink{ padding:7px 11px; } }
+  .navlink{ padding:7px 7px; } }
 </style>
 </head>
 <body>
@@ -394,6 +395,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
       <a class="navlink" href="/claude">Claude</a>
       <a class="navlink current" href="/hetzner">Hetzner</a>
       <a class="navlink" href="/config">Deploy</a>
+      <a class="navlink" href="/builds">Builds</a>
     <script>navPill(); // the tab pill — see nav.js</script>
     </div>
   </header>

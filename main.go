@@ -174,6 +174,9 @@ func main() {
 	mux.HandleFunc("/hetzner", deployer.RequireAuth(serveStaticFile("static/hetzner.html", "text/html; charset=utf-8")))
 	mux.HandleFunc("/api/hetzner", deployer.RequireAuth(serveHetznerOffers))
 
+	// Builds tab: every recorded push, from commit to live.
+	mux.HandleFunc("/builds", deployer.RequireAuth(serveStaticFile("static/builds.html", "text/html; charset=utf-8")))
+
 	mux.HandleFunc("/config", deployer.RequireAuth(serveStaticFile("static/config.html", "text/html; charset=utf-8")))
 	mux.HandleFunc("/api/config", deployer.RequireAuth(deployer.HandleConfig))
 	mux.HandleFunc("/api/status", deployer.RequireAuth(deployer.HandleStatus))
