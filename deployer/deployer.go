@@ -256,6 +256,22 @@ func deployedTagPath(s Service) string {
 	return filepath.Join(stateDir(s), ".deployed-tag")
 }
 
+// deploySecPath records how long the last successful deploy took, from starting
+// the install to live. The Overview sizes the deploy part of its progress bars
+// from it, and keeping it on disk means a restart does not forget it.
+func deploySecPath(s Service) string {
+	return filepath.Join(stateDir(s), ".deploy-sec")
+}
+
+func lastDeploySec(s Service) float64 {
+	b, err := os.ReadFile(deploySecPath(s))
+	if err != nil {
+		return 0
+	}
+	f, _ := strconv.ParseFloat(strings.TrimSpace(string(b)), 64)
+	return f
+}
+
 func deployedTag(s Service) string {
 	b, err := os.ReadFile(deployedTagPath(s))
 	if err != nil {
@@ -489,6 +505,7 @@ func Deploy(s Service, tag string) error {
 		tag = rel.Tag
 	}
 	log.Printf("deployer: %s -> %s", s.Name, tag)
+	start := time.Now()
 
 	// Published for the whole deploy, retries and rollbacks included: the restarts
 	// they do look just as much like an outage as the one on the way in. The marker
@@ -512,6 +529,7 @@ func Deploy(s Service, tag string) error {
 
 		if err = deployOnce(s, tag); err == nil {
 			_ = os.WriteFile(deployedTagPath(s), []byte(tag), 0o644)
+			_ = os.WriteFile(deploySecPath(s), []byte(strconv.FormatFloat(time.Since(start).Seconds(), 'f', 1, 64)), 0o644)
 			clearFailure(s)
 			markDeployed(s.Repo, tag)
 			pruneBackups(s)

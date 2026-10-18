@@ -2493,6 +2493,15 @@ function setConn(live, text) {
     build_failed: p.step === 'cancelled' ? 'Build cancelled' : 'Build failed',
     deploy_failed: p.retrying ? 'Deploy failed · retrying' : 'Deploy failed',
   })[p.stage] || p.stage;
+  // A finished push's two legs as they really were: the deploy took what the
+  // deployer measured, and the build is everything before it (the wait for a
+  // runner included), so the two add up to the "took" time beside them.
+  const liveLegs = p => {
+    if (!p.live_at || !p.started) return null;
+    const total = Math.max(0, p.live_at - p.started);
+    const d = Math.min(total, p.typical_deploy_sec || 0);
+    return { b: total - d, d };
+  };
   // One line per leg: what it is and how long it took, or has taken so far.
   const legsHint = (p, now) => {
     const build = p.built_at ? dur(p.built_at - p.started) : null;
@@ -2500,8 +2509,10 @@ function setConn(live, text) {
       case 'queued': case 'building': case 'releasing': return `Building: ${dur(now - p.started)}`;
       case 'waiting': return `Build: ${build || '?'} · Waiting: ${dur(now - (p.built_at || now))}`;
       case 'deploying': return `Build: ${build || '?'} · Deploying: ${dur(now - (p.built_at || p.deploy_since))}`;
-      case 'live': return p.built_at && p.live_at
-        ? `Build: ${build} · Deploy: ${dur(Math.max(0, p.live_at - p.built_at))}` : null;
+      case 'live': {
+        const l = liveLegs(p);
+        return l ? `Build: ${dur(l.b)} · Deploy: ${dur(l.d)}` : null;
+      }
       case 'build_failed': return `Build failed: ${dur((p.built_at || now) - p.started)}`;
       case 'deploy_failed': return `Build: ${build || '?'} · Deploy failed`;
     }
@@ -2523,7 +2534,9 @@ function setConn(live, text) {
       a.children[1].append(ico, h('b'), h('span'));
       return a;
     }, (a, { p }) => {
-      const B = p.typical_build_sec || 60, D = p.typical_deploy_sec || 60;
+      let B = p.typical_build_sec || 60, D = p.typical_deploy_sec || 60;
+      const legs = p.stage === 'live' && liveLegs(p);
+      if (legs && legs.b + legs.d > 0) { B = legs.b; D = legs.d; }
       const fail = p.stage.endsWith('_failed');
       setClass(a, 'pipe' + (p.stage === 'live' ? ' live' : fail ? ' fail' : ''));
       setAttr(a, 'href', p.url || '/config');
@@ -2537,8 +2550,10 @@ function setConn(live, text) {
       // length and stops just short, so a slow one never claims to be done.
       const near = f => Math.min(0.97, Math.max(0, f));
       let b = 1, d = 0;
-      if (['queued','building','releasing'].includes(p.stage)) b = near((now - p.started) / B);
-      else if (p.stage === 'deploying') d = near((now - (p.built_at || p.deploy_since)) / D);
+      // A build waiting for a free runner has not started, so its bar stays empty.
+      if (p.stage === 'queued') b = 0;
+      else if (['building','releasing'].includes(p.stage)) b = p.build_started ? near((now - p.build_started) / B) : 0;
+      else if (p.stage === 'deploying') d = near((now - (p.deploy_since || p.built_at)) / D);
       else if (p.stage === 'live') d = 1;
       else if (p.stage === 'build_failed') b = 1;
       const bar = a.children[3];

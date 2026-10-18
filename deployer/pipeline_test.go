@@ -10,14 +10,15 @@ func TestPipelineFollowsAPushToLive(t *testing.T) {
 	at := func(sec int64) string { return time.Unix(now-sec, 0).UTC().Format(time.RFC3339) }
 	run := func(status, concl string) repoBuilds {
 		return repoBuilds{
-			step:          "Build",
-			lastDeploySec: 90,
+			step:         "Build",
+			buildStarted: now - 100,
+			jobSec:       map[int64]float64{2: 30},
 			runs: []ghRun{
 				{HeadSHA: "abc1234ffff", Status: status, Conclusion: concl, StartedAt: at(120), UpdatedAt: at(60),
 					HeadCommit: struct {
 						Message string `json:"message"`
 					}{"Fix the thing\n\nbody"}},
-				{HeadSHA: "old0000", Status: "completed", Conclusion: "success", StartedAt: at(1000), UpdatedAt: at(900)},
+				{ID: 2, HeadSHA: "old0000", Status: "completed", Conclusion: "success", StartedAt: at(1000), UpdatedAt: at(900)},
 				{HeadSHA: "old0001", Status: "completed", Conclusion: "success", StartedAt: at(2000), UpdatedAt: at(1960)},
 			},
 		}
@@ -43,13 +44,14 @@ func TestPipelineFollowsAPushToLive(t *testing.T) {
 			t.Errorf("%s: stage %q show %v, want %q %v", c.name, p.Stage, show, c.stage, c.show)
 		}
 	}
-	p, _ := pipelineFor("svc", run("in_progress", ""), deployState{}, now)
-	if p.SHA != "abc1234" || p.Title != "Fix the thing" || p.Step != "Build" || p.TypicalDeploySec != 90 {
+	p, _ := pipelineFor("svc", run("in_progress", ""), deployState{deploySec: 90}, now)
+	if p.SHA != "abc1234" || p.Title != "Fix the thing" || p.Step != "Build" || p.TypicalDeploySec != 90 || p.BuildStarted != now-100 {
 		t.Errorf("pipeline = %+v", p)
 	}
-	// The median of the two finished builds (100 s and 40 s); the running one
-	// does not count.
-	if p.TypicalBuildSec != 100 {
-		t.Errorf("typical build = %v, want 100", p.TypicalBuildSec)
+	// The median of the two finished builds: 30 s of job time for the first (its
+	// run's 100 s included waiting for a runner) and 40 s for the second, whose
+	// job time is unknown. The running one does not count.
+	if p.TypicalBuildSec != 40 {
+		t.Errorf("typical build = %v, want 40", p.TypicalBuildSec)
 	}
 }

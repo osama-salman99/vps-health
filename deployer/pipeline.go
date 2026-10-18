@@ -32,8 +32,12 @@ type Pipeline struct {
 	BuiltAt     int64  `json:"built_at,omitempty"`     // when the build (and so the release) finished
 	DeploySince int64  `json:"deploy_since,omitempty"` // when the deploy started
 	LiveAt      int64  `json:"live_at,omitempty"`
+	// When the build job itself started. Before that the build is waiting for a
+	// free runner, which is not part of how long a build takes.
+	BuildStarted int64 `json:"build_started,omitempty"`
 	// How long this service usually takes, so the page can draw progress: the
-	// median of its recent builds, and its last deploy from release to live.
+	// median of its recent build jobs (without the wait for a runner), and how
+	// long its last deploy took from starting the install to live.
 	TypicalBuildSec  float64 `json:"typical_build_sec"`
 	TypicalDeploySec float64 `json:"typical_deploy_sec"`
 	Retrying         bool    `json:"retrying,omitempty"` // a failed deploy that will be tried again
@@ -73,9 +77,13 @@ type repoBuilds struct {
 	etag string
 	runs []ghRun // newest first
 	step string  // the running step of runs[0], while it runs
-	// lastDeploySec is how long the newest live release took from published to
-	// live — the best guess for how long the next deploy will take.
-	lastDeploySec float64
+	// buildStarted is when runs[0]'s build job started, while it runs (0 while
+	// it still waits for a runner).
+	buildStarted int64
+	// jobSec is how long each finished run's build job took, by run id. A run's
+	// own start-to-end also counts the wait for a free runner, which is long when
+	// many services are pushed together and says nothing about the next build.
+	jobSec map[int64]float64
 }
 
 var (
@@ -148,15 +156,28 @@ func refreshBuilds(repo string) {
 		log.Printf("deployer: cannot read builds for %s: %v", repo, err)
 		return
 	}
-	step := ""
+	step, started := "", int64(0)
+	buildsMu.Lock()
 	runs := body.Runs
 	if !changed {
-		buildsMu.Lock()
 		runs = rb.runs
-		buildsMu.Unlock()
 	}
+	known := rb.jobSec
+	buildsMu.Unlock()
 	if len(runs) > 0 && runs[0].Status != "completed" {
-		step = currentStep(repo, runs[0].ID)
+		step, started = currentStep(repo, runs[0].ID)
+	}
+	// A finished run's job time never changes, so each run is asked about once.
+	jobSec := map[int64]float64{}
+	for _, r := range runs {
+		if r.Status != "completed" || r.Conclusion != "success" {
+			continue
+		}
+		if d, ok := known[r.ID]; ok {
+			jobSec[r.ID] = d
+		} else if d := jobSeconds(repo, r.ID); d > 0 {
+			jobSec[r.ID] = d
+		}
 	}
 
 	buildsMu.Lock()
@@ -164,32 +185,72 @@ func refreshBuilds(repo string) {
 	if changed {
 		rb.etag, rb.runs = newEtag, runs
 	}
-	rb.step = step
+	rb.step, rb.buildStarted, rb.jobSec = step, started, jobSec
+}
+
+type ghJobs struct {
+	Jobs []struct {
+		Status      string `json:"status"`
+		StartedAt   string `json:"started_at"`
+		CompletedAt string `json:"completed_at"`
+		Steps       []struct {
+			Name   string `json:"name"`
+			Status string `json:"status"`
+		} `json:"steps"`
+	} `json:"jobs"`
+}
+
+func runJobs(repo string, run int64) (ghJobs, bool) {
+	var body ghJobs
+	_, _, err := ghGet(fmt.Sprintf("https://api.github.com/repos/%s/actions/runs/%d/jobs", repo, run), "", &body)
+	return body, err == nil
+}
+
+// jobSeconds is how long a finished run's jobs ran, first start to last end,
+// or 0 if GitHub cannot say.
+func jobSeconds(repo string, run int64) float64 {
+	body, ok := runJobs(repo, run)
+	if !ok {
+		return 0
+	}
+	var first, last int64
+	for _, j := range body.Jobs {
+		s, e := ghTime(j.StartedAt), ghTime(j.CompletedAt)
+		if s == 0 || e < s {
+			return 0
+		}
+		if first == 0 || s < first {
+			first = s
+		}
+		if e > last {
+			last = e
+		}
+	}
+	return float64(last - first)
 }
 
 // currentStep names the step a running build is on, so "building" can say what
-// it is doing — the Release workflows spend most of their time in one or two.
-func currentStep(repo string, run int64) string {
-	var body struct {
-		Jobs []struct {
-			Status string `json:"status"`
-			Steps  []struct {
-				Name   string `json:"name"`
-				Status string `json:"status"`
-			} `json:"steps"`
-		} `json:"jobs"`
+// it is doing — the Release workflows spend most of their time in one or two —
+// and when its job started (0 while it still waits for a runner).
+func currentStep(repo string, run int64) (string, int64) {
+	body, ok := runJobs(repo, run)
+	if !ok {
+		return "", 0
 	}
-	if _, _, err := ghGet(fmt.Sprintf("https://api.github.com/repos/%s/actions/runs/%d/jobs", repo, run), "", &body); err != nil {
-		return ""
-	}
+	var started int64
 	for _, j := range body.Jobs {
+		if j.Status != "queued" && j.Status != "waiting" {
+			if t := ghTime(j.StartedAt); t > 0 && (started == 0 || t < started) {
+				started = t
+			}
+		}
 		for _, st := range j.Steps {
 			if st.Status == "in_progress" {
-				return strings.TrimPrefix(st.Name, "Run ")
+				return strings.TrimPrefix(st.Name, "Run "), started
 			}
 		}
 	}
-	return ""
+	return "", started
 }
 
 // ghGet fetches url into out. With an etag it asks only for changes, and
@@ -234,16 +295,17 @@ func ghTime(s string) int64 {
 // deployState is what the deployer knows about one service, gathered once so
 // pipelineFor can be tested without a VPS.
 type deployState struct {
-	tag        string // running now
-	liveAt     int64  // when that went in
-	deploying  string // tag being installed, if any
-	since      int64  // when that install started
-	failedTag  string // newest tag that failed to deploy
-	failedPerm bool   // and will not be retried on its own
+	tag        string  // running now
+	liveAt     int64   // when that went in
+	deploying  string  // tag being installed, if any
+	since      int64   // when that install started
+	failedTag  string  // newest tag that failed to deploy
+	failedPerm bool    // and will not be retried on its own
+	deploySec  float64 // how long the last successful deploy took
 }
 
 func stateOf(s Service) deployState {
-	st := deployState{tag: deployedTag(s)}
+	st := deployState{tag: deployedTag(s), deploySec: lastDeploySec(s)}
 	if t, err := time.Parse(time.RFC3339, deployedAt(s)); err == nil {
 		st.liveAt = t.Unix()
 	}
@@ -268,8 +330,8 @@ func pipelineFor(name string, rb repoBuilds, ds deployState, now int64) (Pipelin
 	title, _, _ := strings.Cut(r.HeadCommit.Message, "\n")
 	p := Pipeline{
 		Name: name, SHA: sha, Title: title, URL: r.HTMLURL,
-		Started: ghTime(r.StartedAt), TypicalBuildSec: typicalBuild(rb.runs),
-		TypicalDeploySec: rb.lastDeploySec,
+		Started: ghTime(r.StartedAt), TypicalBuildSec: typicalBuild(rb.runs, rb.jobSec),
+		TypicalDeploySec: ds.deploySec,
 	}
 	// Releases are tagged v<n>-<short sha>, which is how a build is matched to
 	// the release it made and the deploy that installed it.
@@ -279,7 +341,7 @@ func pipelineFor(name string, rb repoBuilds, ds deployState, now int64) (Pipelin
 	case r.Status == "queued" || r.Status == "waiting" || r.Status == "pending":
 		p.Stage = "queued"
 	case r.Status != "completed":
-		p.Stage, p.Step = "building", rb.step
+		p.Stage, p.Step, p.BuildStarted = "building", rb.step, rb.buildStarted
 		if strings.Contains(strings.ToLower(rb.step), "release") {
 			p.Stage = "releasing"
 		}
@@ -316,12 +378,15 @@ func pipelineFor(name string, rb repoBuilds, ds deployState, now int64) (Pipelin
 	return p, true
 }
 
-// typicalBuild is the median length of the recent successful builds.
-func typicalBuild(runs []ghRun) float64 {
+// typicalBuild is the median length of the recent successful builds: their job
+// time where known, else the run's own start to end.
+func typicalBuild(runs []ghRun, jobSec map[int64]float64) float64 {
 	var d []float64
 	for _, r := range runs {
 		if r.Status == "completed" && r.Conclusion == "success" {
-			if s, e := ghTime(r.StartedAt), ghTime(r.UpdatedAt); s > 0 && e >= s {
+			if j := jobSec[r.ID]; j > 0 {
+				d = append(d, j)
+			} else if s, e := ghTime(r.StartedAt), ghTime(r.UpdatedAt); s > 0 && e >= s {
 				d = append(d, float64(e-s))
 			}
 		}
@@ -345,15 +410,6 @@ func Pipelines() []Pipeline {
 		ds := stateOf(s)
 		buildsMu.Lock()
 		rb, ok := builds[s.Repo]
-		if ok {
-			// Remember how long the live release took to deploy, for the next one.
-			if len(rb.runs) > 0 && rb.runs[0].Conclusion == "success" && ds.liveAt > 0 &&
-				strings.HasSuffix(ds.tag, "-"+short(rb.runs[0].HeadSHA)) {
-				if d := ds.liveAt - ghTime(rb.runs[0].UpdatedAt); d > 0 && d < 3600 {
-					rb.lastDeploySec = float64(d)
-				}
-			}
-		}
 		var copyRB repoBuilds
 		if ok {
 			copyRB = *rb
