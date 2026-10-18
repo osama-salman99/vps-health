@@ -65,6 +65,7 @@ type ghRun struct {
 	HeadSHA    string `json:"head_sha"`
 	Status     string `json:"status"`     // queued / in_progress / completed
 	Conclusion string `json:"conclusion"` // success / failure / cancelled / …
+	Event      string `json:"event"`      // push / workflow_dispatch / …
 	HTMLURL    string `json:"html_url"`
 	StartedAt  string `json:"run_started_at"`
 	UpdatedAt  string `json:"updated_at"`
@@ -84,6 +85,9 @@ type repoBuilds struct {
 	// own start-to-end also counts the wait for a free runner, which is long when
 	// many services are pushed together and says nothing about the next build.
 	jobSec map[int64]float64
+	// jobStart is when each of those jobs started, so the wait for a runner
+	// (job start minus run start) can be recorded too.
+	jobStart map[int64]int64
 }
 
 var (
@@ -124,6 +128,7 @@ func PollBuilds() {
 				last = time.Now()
 			}
 		}
+		recordFinished()
 	}
 }
 
@@ -162,21 +167,21 @@ func refreshBuilds(repo string) {
 	if !changed {
 		runs = rb.runs
 	}
-	known := rb.jobSec
+	known, knownStart := rb.jobSec, rb.jobStart
 	buildsMu.Unlock()
 	if len(runs) > 0 && runs[0].Status != "completed" {
 		step, started = currentStep(repo, runs[0].ID)
 	}
 	// A finished run's job time never changes, so each run is asked about once.
-	jobSec := map[int64]float64{}
+	jobSec, jobStart := map[int64]float64{}, map[int64]int64{}
 	for _, r := range runs {
 		if r.Status != "completed" || r.Conclusion != "success" {
 			continue
 		}
 		if d, ok := known[r.ID]; ok {
-			jobSec[r.ID] = d
-		} else if d := jobSeconds(repo, r.ID); d > 0 {
-			jobSec[r.ID] = d
+			jobSec[r.ID], jobStart[r.ID] = d, knownStart[r.ID]
+		} else if st, d := jobSeconds(repo, r.ID); d > 0 {
+			jobSec[r.ID], jobStart[r.ID] = d, st
 		}
 	}
 
@@ -185,7 +190,7 @@ func refreshBuilds(repo string) {
 	if changed {
 		rb.etag, rb.runs = newEtag, runs
 	}
-	rb.step, rb.buildStarted, rb.jobSec = step, started, jobSec
+	rb.step, rb.buildStarted, rb.jobSec, rb.jobStart = step, started, jobSec, jobStart
 }
 
 type ghJobs struct {
@@ -206,18 +211,18 @@ func runJobs(repo string, run int64) (ghJobs, bool) {
 	return body, err == nil
 }
 
-// jobSeconds is how long a finished run's jobs ran, first start to last end,
-// or 0 if GitHub cannot say.
-func jobSeconds(repo string, run int64) float64 {
+// jobSeconds is when a finished run's jobs started and how long they ran, first
+// start to last end, or 0 if GitHub cannot say.
+func jobSeconds(repo string, run int64) (int64, float64) {
 	body, ok := runJobs(repo, run)
 	if !ok {
-		return 0
+		return 0, 0
 	}
 	var first, last int64
 	for _, j := range body.Jobs {
 		s, e := ghTime(j.StartedAt), ghTime(j.CompletedAt)
 		if s == 0 || e < s {
-			return 0
+			return 0, 0
 		}
 		if first == 0 || s < first {
 			first = s
@@ -226,7 +231,7 @@ func jobSeconds(repo string, run int64) float64 {
 			last = e
 		}
 	}
-	return float64(last - first)
+	return first, float64(last - first)
 }
 
 // currentStep names the step a running build is on, so "building" can say what
