@@ -551,6 +551,32 @@ button.link.danger:active { color:var(--red); background:var(--red-bg); transiti
 /* Five tabs fit on one line on a phone only with tighter spacing. */
 @media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:0; justify-content:space-between; }
   .navlink{ padding:7px 7px; } }
+body { height:100vh; height:100dvh; overflow:hidden; margin:0; }
+.wrap { height:100vh; height:100dvh; padding-bottom:0; display:flex; flex-direction:column; }
+/* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
+   anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the
+   real height there, so the body and the page take that instead (as Care does), and the badge is
+   lowered by the same difference. */
+@media (display-mode: standalone) {
+  html, body { overflow:hidden; }
+  body { height:100vh; }
+  .wrap { position:absolute; top:0; left:0; right:0; height:100vh; margin:0 auto; }
+  html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh); }
+}
+
+/* ---- fixed header, scrolling page ----
+   The window itself never scrolls: the header stays put and only #page under it moves, so the
+   scroll bar runs beside the content, not the whole dashboard. #page spans the full window width
+   (negative margins, matching padding) so that bar sits at the screen's edge, and reserves its
+   gutter always, so a page that scrolls and one that doesn't line up the same. */
+header.console { flex:none; position:relative; margin-bottom:0; }
+#page {
+  flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable;
+  margin:0 calc(50% - 50vw); padding:22px calc(50vw - 50%) calc(80px + env(safe-area-inset-bottom));
+  /* Rows fade out under the header instead of being cut off at a hard line. */
+  -webkit-mask-image:linear-gradient(to bottom, transparent, #000 14px);
+  mask-image:linear-gradient(to bottom, transparent, #000 14px);
+}
 </style>
 </head>
 <body>
@@ -568,6 +594,7 @@ button.link.danger:active { color:var(--red); background:var(--red-bg); transiti
     <script>navPill(); // the tab pill — see nav.js</script>
     </div>
   </header>
+  <main id="page">
   <div class="pagehead">
     <div>
       <h1>Deployments</h1>
@@ -626,6 +653,7 @@ button.link.danger:active { color:var(--red); background:var(--red-bg); transiti
     <button class="link" id="discard">Discard</button>
     <span class="msg" id="msg"></span>
   </div>
+  </main>
 </div>
 
 <div class="toast" id="toast" hidden></div>
