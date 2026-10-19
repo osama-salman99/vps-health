@@ -54,9 +54,16 @@
   // Scripts parsed by DOMParser / adopted from another document do not execute, so
   // re-run each inline one in a fresh function scope — its top-level const/let stay
   // local, so re-visiting a page never collides with the last visit's globals.
+  // A script file in the body (the fleet's version badge) is loaded again too: the
+  // new page's badge needs its tap handler, and the swap dropped the badge's style.
   function runScripts(root) {
     for (const old of root.querySelectorAll('script')) {
-      if (old.src) continue;
+      if (old.src) {
+        const s = document.createElement('script');
+        s.src = old.src;
+        old.replaceWith(s);
+        continue;
+      }
       const s = document.createElement('script');
       s.textContent = '(function(){\n' + old.textContent + '\n})();';
       document.body.appendChild(s);
