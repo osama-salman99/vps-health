@@ -195,10 +195,6 @@
      phone, and section margins don't collapse out of a grid item). */
   .mem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; margin-bottom: 26px; }
   .mem-grid > section { margin-bottom: 0; }
-  /* Memory's bar is on the right, so flip its header row to put the "Memory"
-     title over the bar (and the used/total note over the legend) — mirroring
-     Storage, whose title already sits over its left-hand bar. */
-  #mem-section .sec-head { flex-direction: row-reverse; }
   .mem-row { display: flex; align-items: stretch; gap: 18px; }
   .mem-row .mem-legend { flex: 1 1 auto; min-width: 0; }   /* legend fills, pushing the bar to the edge */
   .membar {
@@ -847,6 +843,17 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
 .offfold-in { overflow:hidden; min-height:0; }
 .apps-off { padding:12px 6px 6px; }
 @media (prefers-reduced-motion: reduce) { .offfold { transition:none; } }
+/* Memory and Storage start folded to their one-line header (title + "used of"
+   total); a tap on the header opens the bars. Same fold as the switched-off box. */
+.foldsec > .sec-head { cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent; }
+.foldsec .offchev { margin-left:4px; vertical-align:-1px; }
+.foldsec > .sec-head[aria-expanded="true"] .offchev { transform:rotate(90deg); }
+.foldsec.open .offfold { grid-template-rows:1fr; }
+.foldsec:not(.open) > .sec-head { margin-bottom:0; }
+@media (hover: hover) and (pointer: fine) {
+    .foldsec > .sec-head:hover h3 { color:var(--ink-soft); }
+}
+.foldsec > .sec-head:active h3 { color:var(--ink-soft); transition-duration:60ms; }
 
 /* meters + cores */
 .meter i { background:var(--green-solid); } .meter i.warn { background:var(--amber-solid); } .meter i.bad { background:var(--red-solid); }
@@ -1061,26 +1068,30 @@ header.console { flex:none; position:relative; margin-bottom:0; }
   <section class="pipes" id="pipes" hidden aria-label="Releases in progress"></section>
 
   <div class="mem-grid">
-  <section id="mem-section">
-    <div class="sec-head">
-      <h3>Memory</h3>
+  <section id="mem-section" class="foldsec">
+    <div class="sec-head" role="button" tabindex="0" aria-expanded="false" aria-controls="mem-fold">
+      <h3>Memory <span class="offchev" aria-hidden="true">›</span></h3>
       <span class="sec-note" id="mem-note"></span>
     </div>
+    <div class="offfold" id="mem-fold"><div class="offfold-in">
     <div class="mem-row">
       <div class="mem-legend" id="mem-legend"></div>
       <div class="membar" id="membar"></div>
     </div>
+    </div></div>
   </section>
 
-  <section id="storage-section">
-    <div class="sec-head">
-      <h3>Storage</h3>
+  <section id="storage-section" class="foldsec">
+    <div class="sec-head" role="button" tabindex="0" aria-expanded="false" aria-controls="storage-fold">
+      <h3>Storage <span class="offchev" aria-hidden="true">›</span></h3>
       <span class="sec-note" id="storage-note"></span>
     </div>
+    <div class="offfold" id="storage-fold"><div class="offfold-in">
     <div class="mem-row">
       <div class="membar" id="storagebar"></div>
       <div class="mem-legend" id="storage-legend"></div>
     </div>
+    </div></div>
   </section>
   </div>
 
@@ -2180,6 +2191,16 @@ function renderApps(services) {
     : busy
     ? `${busy} deploying`
     : `${healthy} healthy`);
+}
+
+// Memory and Storage open and close from their headers; the state is a class on
+// the static section, so the per-second repaint leaves it alone.
+for (const sec of document.querySelectorAll('.foldsec')) {
+  const head = sec.querySelector('.sec-head');
+  const toggle = () => head.setAttribute('aria-expanded', sec.classList.toggle('open') ? 'true' : 'false');
+  head.addEventListener('click', toggle);
+  head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  head.addEventListener('touchstart', () => {}, { passive:true });  // lets iOS apply :active
 }
 
 // The switched-off subsection expands on click. The open state lives on the
