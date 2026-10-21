@@ -39,7 +39,6 @@
   .back:active { border-color:var(--faint); color:var(--ink); transition-duration: 60ms; }
   h1 { font-size:1.15rem; margin:0; font-weight:650; flex:1; }
   h1 .dot { color:var(--pink); }
-  .sub { color:var(--faint); font-size:.8rem; margin:2px 0 20px; }
   h2 { font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:var(--faint); font-weight:650; margin:26px 0 11px; }
 
   .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
@@ -244,7 +243,6 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 /* ---- page title ---- */
 .pagehead { margin:24px 2px 4px; }
 .pagehead h1 { font-size:1.5rem; font-weight:680; letter-spacing:-.015em; margin:0; }
-.sub { color:var(--faint); font-size:.84rem; margin:5px 0 0; }
 
 /* ---- eyebrows + surfaces ---- */
 h2 { font-family:var(--mono); letter-spacing:.12em; color:var(--faint);
@@ -316,7 +314,6 @@ header.console::after{ display:none; }
 .pill{ border:1px solid var(--line); box-shadow:var(--shadow); font-weight:600; }
 .pill.live{ color:var(--green); } .pill.live .lamp{ background:var(--green-solid); box-shadow:0 0 0 3px rgba(19,185,112,.2); }
 .pagehead h1{ font-family:var(--display); font-weight:770; letter-spacing:-.02em; }
-.sub{ color:var(--soft); }
 h2{ font-family:var(--display); font-weight:700; font-size:1.05rem; letter-spacing:-.01em; color:var(--ink); text-transform:none; }
 h2::before{ display:none !important; }
 .kpi,.bk,.win,.wrap,.empty{ border-radius:var(--r); box-shadow:var(--shadow); border-color:var(--line); }
@@ -423,7 +420,6 @@ header.console { flex:none; position:relative; margin-bottom:0; }
   <main id="page">
   <div class="pagehead">
     <h1>Claude Code telemetry</h1>
-    <div class="sub" id="sub">Duration, tokens and cost for every reply Claude sends. Measured and stored on this VPS.</div>
   </div>
 
   <div id="body"></div>
