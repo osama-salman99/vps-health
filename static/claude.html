@@ -43,6 +43,7 @@
   h2 { font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:var(--faint); font-weight:650; margin:26px 0 11px; }
 
   .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  #limnote + .kpis { margin-top:22px; }
   .kpi { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
   .kpi .n { font-size:1.5rem; font-weight:680; font-variant-numeric:tabular-nums; }
   .kpi .l { color:var(--faint); font-size:.76rem; margin-top:2px; }
@@ -738,6 +739,10 @@ function render(d) {
 
 
 const SKELETON = `
+  <h2>Usage limits</h2>
+  <div class="windows" id="windows"></div>
+  <div class="note" id="limnote"><span><span class="ltxt"></span><b></b></span></div>
+
   <div class="kpis">
     <div class="kpi"><div class="n" id="k-turns"></div><div class="l">replies observed</div></div>
     <div class="kpi"><div class="n" id="k-sessions"></div><div class="l">sessions seen</div></div>
@@ -745,10 +750,6 @@ const SKELETON = `
     <div class="kpi" id="k-cost-card"><div class="n" id="k-cost"></div><div class="l">total cost</div>
       <div class="since" id="k-since"></div></div>
   </div>
-
-  <h2>Usage limits</h2>
-  <div class="windows" id="windows"></div>
-  <div class="note" id="limnote"><span><span class="ltxt"></span><b></b></span></div>
 
   <h2 title="Grouped by output size — bigger tasks take longer.">Speed by output size</h2>
   <div class="buckets" id="buckets"></div>
