@@ -585,7 +585,7 @@ function render(d) {
   const [noteTxt, noteBad] = noteEl.children;
   setAttr(noteEl, 'title', limWhy);
   setText(noteTxt, L.fetched > 0
-    ? `Live quota · checked ${ago(L.fetched)}` + (L.ok ? '' : ' · ')
+    ? `Checked ${ago(L.fetched)}` + (L.ok ? '' : ' · ')
     : 'Probing account quota…');
   setHidden(noteBad, !(L.fetched > 0) || !!L.ok);
   setText(noteBad, 'stale, last probe failed');
