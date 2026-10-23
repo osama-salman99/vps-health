@@ -124,9 +124,9 @@ func main() {
 	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
 	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
 	// The home-screen app: its manifest and icons are fetched without the login cookie when the
-	// page is added to a phone's home screen (and the launch screens as it opens), so they are public like the favicons.
+	// page is added to a phone's home screen, so they are public like the favicons.
 	mux.HandleFunc("/manifest.json", serveStaticFile("static/manifest.json", "application/manifest+json"))
-	for _, name := range []string{"icon-192.png", "icon-512.png", "icon-maskable-512.png", "splash-light.png", "splash-dark.png"} {
+	for _, name := range []string{"icon-192.png", "icon-512.png", "icon-maskable-512.png"} {
 		mux.HandleFunc("/"+name, serveStaticFile("static/"+name, "image/png"))
 	}
 	mux.HandleFunc("/icons/", serveIcon)
