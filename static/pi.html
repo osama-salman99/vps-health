@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
+<title>Pi – Health</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<script src="/spa.js"></script>
+<script src="/dom.js"></script>
+<script src="/nav.js"></script>
+<style>
+  :root {
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2129; --line:#30363d; --line-soft:#21262d;
+    --ink:#e6edf3; --soft:#c9d1d9; --faint:#8b949e;
+    --blue:#58a6ff; --green:#3fb950; --amber:#d29922; --red:#f85149; --pink:#f778ba; --cyan:#39c5cf;
+    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    padding:22px 18px 60px; max-width:1120px; margin-inline:auto;
+  }
+  a { color:inherit; }
+  .top { display:flex; align-items:center; gap:12px; margin-bottom:4px; }
+  .back {
+    font-size:.8rem; text-decoration:none; color:var(--faint);
+    border:1px solid var(--line); border-radius:7px; padding:4px 10px; white-space:nowrap;
+  }
+  @media (hover: hover) and (pointer: fine) {
+      .back:hover { border-color:var(--faint); color:var(--ink); }
+  }
+  .back:active { border-color:var(--faint); color:var(--ink); transition-duration: 60ms; }
+  h1 { font-size:1.15rem; margin:0; font-weight:650; flex:1; }
+  h1 .dot { color:var(--pink); }
+  .sub { color:var(--faint); font-size:.8rem; margin:2px 0 20px; }
+  h2 { font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:var(--faint); font-weight:650; margin:26px 0 11px; }
+
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .kpi { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .kpi .n { font-size:1.5rem; font-weight:680; font-variant-numeric:tabular-nums; }
+  .kpi .l { color:var(--faint); font-size:.76rem; margin-top:2px; }
+  /* The cost is a sum over the replies we still hold, not an all-time figure, so
+     the card carries its own start date — three short words on the card beat a
+     sentence underneath it, which nobody reads. The full window is in the
+     card's tooltip. */
+  .kpi .since { color:var(--faint); opacity:.75; font-size:.7rem; margin-top:3px; }
+
+  /* Recent replies gained two columns (which session, and at what effort), so on
+     a phone the table now scrolls sideways. Source is "main" on nearly every row
+     — hide that one column at phone width so the figures people actually read
+     stay on screen. */
+  @media (max-width:560px) {
+    table.rt tr > *:nth-child(5) { display:none; }
+    table.rt th, table.rt td { padding-left:8px; padding-right:8px; }
+  }
+
+  /* Time per request: these card titles are sentences, not bucket names. On a
+     phone the table keeps when, which session, replies and the total. */
+  .bk.rq .name { text-transform:none; }
+  @media (max-width:560px) {
+    table.rq tr > *:nth-child(3), table.rq tr > *:nth-child(5) { display:none; }
+    table.rq th, table.rq td { padding-left:8px; padding-right:8px; }
+    table.rs tr > *:nth-child(2), table.rs tr > *:nth-child(3) { display:none; }
+    table.rs th, table.rs td { padding-left:8px; padding-right:8px; }
+  }
+
+  .buckets { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; }
+  .bk { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 15px; }
+  .bk .h { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:9px; }
+  .bk .name { font-weight:680; font-size:.95rem; text-transform:capitalize; }
+  .bk .rng { color:var(--faint); font-size:.72rem; }
+  .bk .big { font-size:2rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
+  .bk .big small { font-size:.9rem; color:var(--faint); font-weight:600; }
+  .bar { height:7px; background:var(--line-soft); border-radius:4px; overflow:hidden; margin:11px 0 9px; }
+  .bar i { display:block; height:100%; background:var(--blue); border-radius:4px; transition:width .5s ease; }
+  .bk .pp { display:flex; flex-wrap:wrap; gap:8px 15px; color:var(--faint); font-size:.76rem; }
+  .bk .pp b { color:var(--soft); font-variant-numeric:tabular-nums; }
+
+  .windows { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
+  .win { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 15px; }
+  .win .h { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:8px; }
+  .win .lab { font-weight:680; font-size:.95rem; }
+  .win .lab small { color:var(--faint); font-weight:600; font-size:.72rem; margin-left:6px; }
+  .win .big { font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
+  .win .big small { font-size:.85rem; color:var(--faint); font-weight:600; }
+  .win .brk { display:flex; gap:14px; color:var(--faint); font-size:.76rem; margin-top:11px; flex-wrap:wrap; }
+  .win .brk b { color:var(--soft); font-variant-numeric:tabular-nums; }
+  .win .pbar { height:8px; background:var(--line-soft); border-radius:5px; overflow:hidden; margin:12px 0 7px; }
+  .win .pbar i { display:block; height:100%; border-radius:5px; transition:width .5s ease,background .3s ease; }
+  .win .pbar i.g { background:var(--green); }
+  .win .pbar i.y { background:var(--amber); }
+  .win .pbar i.r { background:var(--red); }
+  .win .spent { display:flex; justify-content:space-between; gap:10px; font-size:.78rem; color:var(--faint); }
+  .win .spent b { color:var(--ink); font-variant-numeric:tabular-nums; }
+  .win .lab { display:inline-flex; align-items:center; }
+  .lpill { font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:20px; font-weight:700; white-space:nowrap; }
+  .lpill.ok { background:rgba(63,185,80,.15); color:var(--green); }
+  .lpill.warning { background:rgba(210,153,34,.16); color:var(--amber); }
+  .lpill.rejected { background:rgba(248,81,73,.16); color:var(--red); }
+  .badge { font-size:.6rem; text-transform:uppercase; letter-spacing:.05em; color:var(--faint);
+           border:1px solid var(--line); border-radius:20px; padding:1px 7px; margin-left:7px; font-weight:600; }
+  .note code { font-family:var(--mono); font-size:.9em; background:var(--panel2); padding:1px 4px; border-radius:4px; }
+  .note { color:var(--faint); font-size:.74rem; margin:9px 2px 0; line-height:1.55; }
+
+  table { width:100%; border-collapse:collapse; font-size:.83rem; }
+  .wrap { overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+  th { text-align:left; color:var(--faint); font-weight:600; font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;
+       padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:8px 12px; border-bottom:1px solid var(--line-soft); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  tr:last-child td { border-bottom:none; }
+  td.model, td.tool { font-family:var(--mono); font-size:.78rem; }
+  .mut { color:var(--faint); }
+  .mbar { position:relative; }
+  .mbar i { position:absolute; left:0; top:0; bottom:0; background:rgba(88,166,255,.14); }
+  .mbar span { position:relative; }
+
+  .empty { background:var(--panel); border:1px dashed var(--line); border-radius:10px; padding:28px; text-align:center; color:var(--faint); }
+  .empty b { color:var(--ink); }
+  .foot { margin-top:30px; color:var(--faint); font-size:.74rem; }
+  @media (prefers-color-scheme:light){
+    :root{ --bg:#f6f8fa; --panel:#fff; --panel2:#f0f3f6; --line:#d0d7de; --line-soft:#eaeef2;
+           --ink:#1f2328; --soft:#424a53; --faint:#656d76; }
+  }
+
+/* Tab pill. Switching tabs runs a view transition (spa.js starts it for its
+   in-place swap; a real page load uses the browser's own) that carries one shared
+   pill from the old tab to the new one, with a little spring and stretch on the
+   way. Only the pill and the three tab labels take part: the page itself is left
+   out (root has no name), so everything else still changes in one paint rather
+   than cross-fading. The pill is its own element behind the links, not the
+   current link's background, so the text never moves or squashes; each label
+   only fades between its plain and selected colour. Browsers without view
+   transitions, and anyone who asks for less motion, just switch. */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+:root { view-transition-name:none; }
+:root::view-transition { pointer-events:none; }
+header.console .nav { position:relative; }
+.navpill { position:absolute; left:0; top:0; width:0; height:0; pointer-events:none;
+  border-radius:999px; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(19,185,112,.55);
+  view-transition-name:navpill; }
+.navlink { position:relative; }
+.navlink[href="/"] { view-transition-name:nav-overview; }
+.navlink[href="/claude"] { view-transition-name:nav-claude; }
+.navlink[href="/hetzner"] { view-transition-name:nav-hetzner; }
+.navlink[href="/pi"] { view-transition-name:nav-pi; }
+.navlink[href="/config"] { view-transition-name:nav-deploy; }
+.navlink[href="/builds"] { view-transition-name:nav-builds; }
+.nav.pilled .navlink.current { color:#fff; background:transparent; box-shadow:none; }
+@media (hover: hover) and (pointer: fine) {
+    .nav.pilled .navlink.current:hover { color:#fff; background:transparent; box-shadow:none; }
+}
+/* Dragging the pill (nav.js): while a finger steers it, the labels go plain
+   except the one under the pill, the pill swells a touch and follows the finger
+   directly, then springs onto the tab it is let go over. A hovering mouse
+   steers it the same way, minus the swell. pan-y keeps vertical
+   swipes scrolling the page; only sideways ones move the pill. */
+.nav.pilled .navlink.current:active { color:#fff; background:transparent; box-shadow:none; transition-duration: 60ms; }
+header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.nav.pilled.steer .navlink { color:var(--ink-soft); background:transparent; box-shadow:none; }
+@media (hover: hover) and (pointer: fine) {
+    .nav.pilled.steer .navlink:hover { color:var(--ink-soft); background:transparent; box-shadow:none; }
+}
+.nav.pilled.steer .navlink:active { color:var(--ink-soft); background:transparent; box-shadow:none; transition-duration: 60ms; }
+.nav.pilled.steer .navlink.over { color:#fff; }
+/* A hovering mouse only previews a tab: the pill goes pale under it and the
+   current tab keeps a green label, so it never looks as if you have moved. */
+.nav.hovering .navpill { background:var(--green-bg); box-shadow:none; }
+.nav.pilled.steer.hovering .navlink.over { color:var(--ink); }
+.nav.pilled.steer.hovering .navlink.current { color:var(--green); }
+.nav.steer .navpill { transition:left .34s cubic-bezier(.3,1.3,.5,1), width .22s ease, scale .2s ease, background .2s ease, box-shadow .2s ease; }
+.nav.dragging .navpill { transition:width .22s ease, scale .2s ease; scale:1.07; }
+@media (prefers-reduced-motion: reduce) { .nav.steer .navpill { transition:none; } }
+::view-transition-group(navpill) { animation-duration:.55s;
+  animation-timing-function:linear(0, 0.062, 0.204, 0.377, 0.548, 0.7, 0.822, 0.913, 0.976, 1.016, 1.037, 1.045, 1.045, 1.04, 1.032, 1.024, 1.017, 1.01, 1.006, 1.002, 1); }
+/* While it moves, the pill is drawn fresh rather than as a stretched picture of
+   the old and new pill, which would warp its round ends and double its edge. */
+::view-transition-old(navpill), ::view-transition-new(navpill) { animation:none; opacity:0; }
+::view-transition-image-pair(navpill) { border-radius:999px; background:var(--green-solid);
+  box-shadow:0 3px 11px -2px rgba(19,185,112,.55); animation:navpill-stretch .55s cubic-bezier(.3,0,.3,1); }
+@keyframes navpill-stretch { 0%,100% { scale:1; } 35% { scale:1.08 .88; } }
+::view-transition-group(nav-overview), ::view-transition-group(nav-claude), ::view-transition-group(nav-deploy), ::view-transition-group(nav-builds), ::view-transition-group(nav-pi) { animation-duration:.25s; }
+</style>
+
+<style>
+/* ============================================================
+   Redesign layer — "instrument panel" console (shared identity)
+   Warm-neutral ink, one aqua signal accent, mono-forward
+   readouts, one header shared across every page. Dark, committed.
+   ============================================================ */
+:root {
+  --bg:#f6f9f7; --bg-2:#f1f5f2;
+  --panel:#ffffff; --panel2:#eef3f0; --panel-2:#eef3f0;
+  --line:#e4e9e5; --line-soft:#eef2ef;
+  --ink:#17211b; --soft:#55635b; --faint:#667469;
+  --blue:#2f6fed; --green:#0f9e58; --amber:#bd7d10; --red:#dc2f36;
+  --pink:#c9459a; --cyan:#0f9e58;
+  --signal:#0f9e58; --signal-bg:rgba(16,179,100,.12);
+  --r:14px;
+}
+body {
+  background:
+    radial-gradient(1200px 320px at 50% -140px, rgba(16,179,100,.05), transparent 70%),
+    var(--bg);
+  padding:0 18px 72px; max-width:1160px;
+}
+
+/* ---- shared console header ---- */
+header.console {
+  position:sticky; top:0; z-index:30;
+  margin:0 calc(50% - 50vw) 22px; padding:12px max(18px, calc(50vw - 560px));
+  display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  background:#ffffff;
+  -webkit-backdrop-filter:none; backdrop-filter:none;
+  border-bottom:1px solid var(--line);
+}
+header.console::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(180deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px);
+  -webkit-mask:linear-gradient(180deg,#000,transparent); mask:linear-gradient(180deg,#000,transparent);
+}
+.wordmark { display:flex; align-items:center; text-decoration:none;
+  font-family:var(--mono); font-size:.98rem; letter-spacing:-.01em; }
+.wordmark span:first-of-type { color:var(--ink); font-weight:600; }
+.wordmark span:last-of-type { color:var(--soft); font-weight:500; }
+.wordmark i { color:var(--signal); font-style:normal; margin:0 1px; text-shadow:none; }
+@media (hover: hover) and (pointer: fine) {
+    .wordmark:hover span:last-of-type { color:var(--ink); }
+}
+header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; }
+.navlink { text-decoration:none; color:var(--soft); font-size:.82rem; font-weight:550;
+  padding:6px 11px; border-radius:8px; border:1px solid transparent; white-space:nowrap;
+  transition:color .15s, background-color .15s, border-color .15s; }
+@media (hover: hover) and (pointer: fine) {
+    .navlink:hover { color:var(--ink); background:var(--panel); }
+}
+.navlink:active { color:var(--ink); background:var(--panel); transition-duration: 60ms; }
+.navlink.current { color:var(--signal); border-color:var(--line); background:var(--panel);
+  box-shadow:inset 0 -2px 0 var(--signal); }
+.navlink:focus-visible { outline:2px solid var(--signal); outline-offset:2px; }
+
+/* ---- page title ---- */
+.pagehead { margin:24px 2px 4px; }
+.pagehead h1 { font-size:1.5rem; font-weight:680; letter-spacing:-.015em; margin:0; }
+.sub { color:var(--faint); font-size:.84rem; margin:5px 0 0; }
+
+/* ---- eyebrows + surfaces ---- */
+h2 { font-family:var(--mono); letter-spacing:.12em; color:var(--faint);
+  display:flex; align-items:center; gap:8px; }
+h2::before { content:""; width:11px; height:2px; background:var(--signal); border-radius:2px;
+  box-shadow:0 0 8px rgba(16,179,100,.55); flex:none; }
+.kpi, .bk, .win, .wrap, .empty { border-radius:var(--r); }
+.kpi, .bk, .win, .panel { box-shadow:0 1px 2px rgba(20,45,32,.05); }
+.kpi .n, .bk .big, .win .big, .kpi .l { font-family:var(--mono); }
+.kpi .n { letter-spacing:-.02em; }
+.kpi .l, .bk .rng { color:var(--faint); }
+
+
+/* window quota bars */
+.win .pbar i.g { background:var(--green); }
+.win .pbar i.y { background:var(--amber); }
+.win .pbar i.r { background:var(--red); }
+.lpill.ok { background:var(--green-bg,rgba(70,198,106,.15)); color:var(--green); }
+.lpill.warning { background:rgba(224,168,58,.16); color:var(--amber); }
+.lpill.rejected { background:rgba(242,86,74,.16); color:var(--red); }
+.badge { border-color:var(--line); color:var(--faint); }
+
+/* tables */
+th { font-family:var(--mono); letter-spacing:.06em; color:var(--faint); }
+.mbar i { background:rgba(16,179,100,.13); }
+.note code { background:var(--panel2); }
+
+.foot { color:var(--faint); font-family:var(--mono); }
+@media (max-width:560px){ header.console .nav { width:100%; margin-left:0; } }
+</style>
+
+<style>
+/* ============================================================
+   Fresh "health app" restyle — friendly light look
+   ============================================================ */
+:root{
+  color-scheme:light;
+  --bg:#f3f7f4; --bg-2:#e9f0ec; --panel:#ffffff; --panel2:#f1f6f2; --panel-2:#f1f6f2;
+  --line:#e6ede8; --line-soft:#eef3f0;
+  --ink:#12241a; --soft:#53625a; --ink-soft:#53625a; --faint:#61706a; --ink-faint:#61706a;
+  --green:#0a8f52; --green-solid:#13b970; --green-bg:#e6f7ee;
+  --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
+  --red:#d92d20; --red-solid:#f04438; --red-bg:#fdecea;
+  --blue:#2563eb; --blue-solid:#3b82f6; --blue-bg:#e9f1fe;
+  --pink:#c9459a; --cyan:#0d9488; --signal:#0a8f52;
+  --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --shadow:0 1px 2px rgba(18,40,28,.05), 0 8px 24px -12px rgba(18,40,28,.14);
+  --r:16px;
+}
+body{ background:
+  radial-gradient(900px 380px at 88% -120px,#e3f3ea,transparent 70%),
+  radial-gradient(760px 320px at 6% -80px,#eaf2fb,transparent 70%),
+  var(--bg); color:var(--ink); font-family:var(--sans); }
+header.console{ background:#ffffff;
+  -webkit-backdrop-filter:none; backdrop-filter:none; border-bottom:1px solid var(--line); }
+header.console::after{ display:none; }
+.wordmark{ display:flex; align-items:center; gap:9px; text-decoration:none; font-family:var(--display); font-size:1.06rem; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
+.wordmark .mk{ width:26px; height:26px; border-radius:9px; flex:none; position:relative; background:linear-gradient(150deg,#1ccb7b,#0f9a5c); box-shadow:0 3px 9px rgba(19,185,112,.42); }
+.wordmark .mk::after{ content:""; position:absolute; inset:0; margin:auto; width:9px; height:9px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.4); }
+.wordmark span.dim{ color:var(--faint); font-weight:650; }
+.navlink{ color:var(--ink-soft); font-weight:600; font-size:.85rem; padding:7px 14px; border-radius:999px; border:none; box-shadow:none; transition:color .15s,background-color .15s; }
+@media (hover: hover) and (pointer: fine) {
+    .navlink:hover{ color:var(--ink); background:var(--panel-2); }
+}
+.navlink:active { color:var(--ink); background:var(--panel-2); transition-duration: 60ms; }
+.navlink.current{ color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(19,185,112,.55); }
+.navlink:focus-visible{ outline:2px solid var(--green-solid); outline-offset:2px; }
+.pill{ border:1px solid var(--line); box-shadow:var(--shadow); font-weight:600; }
+.pill.live{ color:var(--green); } .pill.live .lamp{ background:var(--green-solid); box-shadow:0 0 0 3px rgba(19,185,112,.2); }
+.pagehead h1{ font-family:var(--display); font-weight:770; letter-spacing:-.02em; }
+.sub{ color:var(--soft); }
+h2{ font-family:var(--display); font-weight:700; font-size:1.05rem; letter-spacing:-.01em; color:var(--ink); text-transform:none; }
+h2::before{ display:none !important; }
+.kpi,.bk,.win,.wrap,.empty{ border-radius:var(--r); box-shadow:var(--shadow); border-color:var(--line); }
+.kpi .n,.bk .big,.win .big{ font-family:var(--display); }
+.kpi .l,.bk .rng{ color:var(--faint); }
+/* One colour for all three bars. The bar length already encodes the value and the
+   card title carries the identity, so a second encoding would only spend a hue on
+   what is already shown — and the old amber "high" read as a warning when a slow
+   reply is simply a bigger task. Amber and red stay reserved for the quota bars,
+   where they actually mean something. */
+.bk .bar i{ background:var(--green-solid); }
+.win .pbar i.g{ background:var(--green-solid); } .win .pbar i.y{ background:var(--amber-solid); } .win .pbar i.r{ background:var(--red-solid); }
+.lpill.ok{ color:var(--green); background:var(--green-bg); } .lpill.warning{ color:var(--amber); background:var(--amber-bg); } .lpill.rejected{ color:var(--red); background:var(--red-bg); }
+.mbar i{ background:rgba(19,185,112,.13); }
+.bar i{ background:var(--green-solid); }
+.foot{ color:var(--faint); font-family:var(--sans); }
+
+/* Two short tables side by side instead of stacked — they are narrow enough that
+   stacking them wasted the right half of the page and pushed everything down. */
+.duo{ display:grid; grid-template-columns:1fr 1fr; gap:0 22px; align-items:start; }
+.duo > div > h2{ margin-top:26px; }
+@media (max-width:760px){ .duo{ grid-template-columns:1fr; gap:0; } }
+
+/* A row count sits with the heading rather than in a sentence beneath it. */
+h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:var(--faint);
+  background:var(--panel2); border-radius:999px; padding:2px 9px; margin-left:9px; letter-spacing:0; }
+
+/* The one-line quota note reads as a caption, not a paragraph. */
+.note{ font-size:.75rem; margin-top:10px; }
+.note [title]{ cursor:help; border-bottom:1px dotted #b9c6bf; padding-bottom:1px; }
+/* When the phone is set to dark: the same dashboard at night. Near-black green panels, light
+   ink, and the status colours lifted a shade so they read on dark. The service hues and the
+   charts' series colours are mid-tones that work on both, so they stay. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme:dark;
+    --bg:#0e1411; --bg-2:#131b17; --panel:#161e1a; --panel-2:#1c2621; --panel2:#1c2621;
+    --line:#26312b; --line-soft:#1f2924;
+    --ink:#e4ede7; --ink-soft:#a2b1a8; --soft:#a2b1a8; --ink-faint:#85948b; --faint:#85948b;
+    --green:#3fd08a; --green-bg:rgba(19,185,112,.15);
+    --amber:#f2b04f; --amber-bg:rgba(245,165,36,.15);
+    --red:#ff7a6e; --red-bg:rgba(240,68,56,.15);
+    --blue:#7aa7ff; --blue-bg:rgba(59,130,246,.16);
+    --pink:#e67fc0; --cyan:#3cc4b6; --signal:#3fd08a;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
+    --shadow-lift:0 2px 6px rgba(0,0,0,.35), 0 16px 32px -14px rgba(0,0,0,.7);
+  }
+  body { background:
+      radial-gradient(900px 380px at 88% -120px, rgba(19,185,112,.10), transparent 70%),
+      radial-gradient(760px 320px at 6% -80px, rgba(59,130,246,.08), transparent 70%),
+      var(--bg); }
+  header.console { background:#0e1411; }
+  .note [title] { border-bottom-color:#4a5850; }
+}
+/* Six tabs fit on one line on a phone only with tighter spacing. */
+@media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:0; justify-content:space-between; }
+  .navlink{ padding:7px 7px; } }
+body { height:100vh; height:100dvh; overflow:hidden; margin-block:0; padding-bottom:0;
+  display:flex; flex-direction:column; }
+/* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
+   anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the
+   real height there, so the page takes that instead (as Care does), and the badge is lowered by the
+   same difference. */
+@media (display-mode: standalone) {
+  html, body { overflow:hidden; }
+  body { position:absolute; top:0; left:0; right:0; height:100vh; }
+  html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh); }
+}
+
+/* ---- fixed header, scrolling page ----
+   The window itself never scrolls: the header stays put and only #page under it moves, so the
+   scroll bar runs beside the content, not the whole dashboard. #page spans the full window width
+   (negative margins, matching padding) so it scrolls from anywhere across the screen; its scroll
+   bar is hidden, and swiping or the wheel still scrolls it. */
+header.console { flex:none; position:relative; margin-bottom:0; }
+/* As an iPhone home-screen app, iOS 27 blurs the top ~98pt of the screen on its own; start the
+   header lower so the name and tabs sit below that band, as Transport does. */
+@media (display-mode:standalone) and (orientation:portrait) {
+  header.console { padding-top:calc(12px + 1.75rem); }
+}
+#page {
+  flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;
+  margin:0 calc(50% - 50vw); padding:22px calc(50vw - 50%) calc(72px + env(safe-area-inset-bottom));
+  /* Rows fade out under the header instead of being cut off at a hard line. */
+  -webkit-mask-image:linear-gradient(to bottom, transparent, #000 14px);
+  mask-image:linear-gradient(to bottom, transparent, #000 14px);
+}
+#page::-webkit-scrollbar{display:none}
+
+/* ============================================================
+   Pi tab — the Raspberry Pi at home, read over its tunnel.
+   The hero, tiles and glass levels are Overview's, copied as they are.
+   ============================================================ */
+.verdict { display:flex; gap:18px; padding:22px 24px; align-items:center; margin-bottom:18px;
+  border:1px solid var(--line); border-radius:22px; background:var(--panel); box-shadow:var(--shadow); }
+.verdict .glyph { width:52px; height:52px; border-radius:16px; font-size:24px; font-weight:800; flex:none;
+  display:grid; place-items:center; }
+.verdict h2 { font-family:var(--display); font-size:1.4rem; font-weight:750; letter-spacing:-.02em; line-height:1.2; margin:0; display:block; }
+.verdict p { color:var(--ink-soft); font-size:.9rem; margin:3px 0 0; }
+.verdict.ok   { background:linear-gradient(115deg,#ecfaf2,#ffffff 62%); border-color:#cdeeda; }
+.verdict.ok .glyph { background:var(--green-bg); color:var(--green); }
+.verdict.ok h2 { color:var(--green); }
+.verdict.warn { background:linear-gradient(115deg,#fdf4e6,#ffffff 62%); border-color:#f4e2c0; }
+.verdict.warn .glyph { background:var(--amber-bg); color:var(--amber); }
+.verdict.warn h2 { color:var(--amber); }
+.verdict.bad  { background:linear-gradient(115deg,#fdeeec,#ffffff 62%); border-color:#f6d3ce; }
+.verdict.bad .glyph { background:var(--red-bg); color:var(--red); }
+.verdict.bad h2 { color:var(--red); }
+.verdict.idle .glyph { background:var(--panel-2); color:var(--ink-faint); }
+
+/* The power/heat warning: one line under the hero, only while there is something to say. */
+.alert { border:1px solid #f6d3ce; background:var(--red-bg); color:var(--red); border-radius:14px;
+  padding:11px 14px; font-size:.86rem; font-weight:600; margin:-6px 0 18px; }
+.alert.past { border-color:#f4e2c0; background:var(--amber-bg); color:var(--amber); }
+.alert[hidden] { display:none; }
+
+.kpis { gap:12px; }
+.kpi { background:var(--panel); border:1px solid var(--line); border-radius:16px;
+  padding:15px 16px 14px; box-shadow:var(--shadow); position:relative; z-index:0; overflow:hidden; }
+.kpi .l { font-family:var(--sans); font-size:.77rem; font-weight:650; color:var(--ink-faint);
+  display:flex; align-items:center; gap:7px; margin:0; }
+.kpi .l::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--green-solid); flex:none; }
+#kpi-temp .l::before { background:#f04438; }
+#kpi-mem  .l::before { background:#3b82f6; }
+#kpi-disk .l::before { background:#7c6cf0; }
+#kpi-load .l::before { background:#f5a524; }
+.kpi .v { font-family:var(--display); font-size:1.7rem; font-weight:750; letter-spacing:-.02em;
+  color:var(--ink); margin-top:6px; font-variant-numeric:tabular-nums; }
+.kpi .v small { font-family:var(--display); font-size:.85rem; font-weight:650; color:var(--ink-faint); }
+.kpi .s { font-size:.75rem; color:var(--ink-faint); margin-top:1px; }
+.kpi.warn { border-color:#f0dcb0; } .kpi.warn .v { color:var(--amber); }
+.kpi.bad  { border-color:#f3cdc7; } .kpi.bad .v { color:var(--red); }
+.kpi.filled .l, .kpi.filled .s { color:var(--ink-soft); }
+/* The level sits behind the tile's text on a negative layer, so the text stays
+   ordinary flowing text (see Overview for why that matters on iOS). */
+.kpi .liquid {
+  position:absolute; left:0; right:0; bottom:0; height:0; z-index:-1; pointer-events:none;
+  overflow:hidden; border-radius:0 0 15px 15px;
+  --tint:19,185,112;
+  background:linear-gradient(180deg, rgba(var(--tint),.26), rgba(var(--tint),.12));
+  transition:height 1.2s cubic-bezier(.33,.9,.4,1);
+}
+.kpi.warn .liquid { --tint:245,165,36; }
+.kpi.bad  .liquid { --tint:240,68,56; }
+.kpi .liquid::before {
+  content:""; position:absolute; left:0; top:0; width:100%; height:10px; z-index:2;
+  background:var(--panel);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 10' preserveAspectRatio='none'%3E%3Cpath d='M0,5 C 18,10 37,0 55,5 C 73,10 92,0 110,5 L110,0 L0,0 Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 110px 10px repeat-x;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 10' preserveAspectRatio='none'%3E%3Cpath d='M0,5 C 18,10 37,0 55,5 C 73,10 92,0 110,5 L110,0 L0,0 Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 110px 10px repeat-x;
+}
+.kpi .liquid::after {
+  content:""; position:absolute; left:0; top:9px; width:100%; height:10px; z-index:1;
+  background:rgba(var(--tint),.16);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 10' preserveAspectRatio='none'%3E%3Cpath d='M0,5 C 18,10 37,0 55,5 C 73,10 92,0 110,5 L110,10 L0,10 Z' fill='%23000'/%3E%3C/svg%3E") -34px 0 / 96px 10px repeat-x;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 10' preserveAspectRatio='none'%3E%3Cpath d='M0,5 C 18,10 37,0 55,5 C 73,10 92,0 110,5 L110,10 L0,10 Z' fill='%23000'/%3E%3C/svg%3E") -34px 0 / 96px 10px repeat-x;
+}
+@media (prefers-reduced-motion: reduce) { .kpi .liquid { transition-duration:.2s; } }
+
+/* While the Pi is away, its last reading stays on screen, faded, so it is never
+   mistaken for a live one. */
+#details.stale { opacity:.55; }
+#details[hidden] { display:none; }
+
+.lamp { width:9px; height:9px; border-radius:50%; flex:none; background:var(--ink-faint); }
+.lamp.up   { background:var(--green-solid); box-shadow:0 0 0 3px rgba(19,185,112,.18); }
+.lamp.down { background:var(--red-solid);   box-shadow:0 0 0 3px rgba(240,68,56,.18); }
+.lamp.warn { background:var(--amber-solid);  box-shadow:0 0 0 3px rgba(245,165,36,.2); }
+
+.box { background:var(--panel); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); }
+.rows > div { display:grid; grid-template-columns:9px minmax(0,1fr) auto; gap:4px 12px; align-items:center;
+  padding:11px 15px; border-bottom:1px solid var(--line-soft); }
+.rows > div:last-child { border-bottom:none; }
+.rows .nm { font-weight:650; font-size:.9rem; overflow-wrap:anywhere; }
+.rows .im { grid-column:2; color:var(--ink-faint); font-size:.75rem; font-family:var(--mono); overflow-wrap:anywhere; }
+.rows .st { grid-column:3; grid-row:1 / span 2; color:var(--ink-soft); font-size:.78rem; text-align:right; max-width:8.5em; }
+.rows .none { display:block; color:var(--ink-faint); font-size:.85rem; }
+
+.facts { margin:0; }
+.facts > div { display:flex; justify-content:space-between; gap:14px; padding:10px 15px;
+  border-bottom:1px solid var(--line-soft); font-size:.85rem; }
+.facts > div:last-child { border-bottom:none; }
+.facts dt { color:var(--ink-faint); white-space:nowrap; }
+.facts dd { margin:0; text-align:right; color:var(--ink); font-weight:550; overflow-wrap:anywhere;
+  display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+
+@media (max-width:560px) {
+  .verdict { padding:18px; } .verdict .glyph { width:44px; height:44px; font-size:20px; }
+}
+@media (prefers-color-scheme: dark) {
+  .verdict.ok   { background:linear-gradient(115deg, rgba(19,185,112,.16), var(--panel) 62%); border-color:#1f4a34; }
+  .verdict.warn { background:linear-gradient(115deg, rgba(245,165,36,.16), var(--panel) 62%); border-color:#4d3c1c; }
+  .verdict.bad  { background:linear-gradient(115deg, rgba(240,68,56,.16), var(--panel) 62%); border-color:#55291f; }
+  .kpi.warn, .alert.past { border-color:#4d3c1c; }
+  .kpi.bad, .alert { border-color:#55291f; }
+}
+</style>
+</head>
+<body>
+  <header class="console">
+    <a class="wordmark" href="/"><span class="mk"></span>osmosis&nbsp;<span class="dim">health</span></a>
+    <div class="nav">
+      <span class="navpill" aria-hidden="true"></span>
+      <a class="navlink" href="/">Overview</a>
+      <a class="navlink" href="/claude">Claude</a>
+      <a class="navlink" href="/hetzner">Hetzner</a>
+      <a class="navlink current" href="/pi">Pi</a>
+      <a class="navlink" href="/config">Deploy</a>
+      <a class="navlink" href="/builds">Builds</a>
+    <script>navPill(); // the tab pill — see nav.js</script>
+    </div>
+  </header>
+  <main id="page">
+  <div class="verdict idle" id="hero" role="status" aria-live="polite">
+    <div class="glyph" id="hero-glyph">•</div>
+    <div>
+      <h2 id="hero-title">Checking the Pi…</h2>
+      <p id="hero-sub">Asking the dashboard for the last reading.</p>
+    </div>
+  </div>
+  <div class="alert" id="throttle" hidden></div>
+
+  <div id="details" hidden>
+    <div class="kpis">
+      <div class="kpi filled" id="kpi-load">
+        <div class="liquid" id="fill-load"></div>
+        <div class="l">Load</div>
+        <div class="v num" id="k-load">—</div>
+        <div class="s" id="k-load-sub">—</div>
+      </div>
+      <div class="kpi filled" id="kpi-temp">
+        <div class="liquid" id="fill-temp"></div>
+        <div class="l">Temperature</div>
+        <div class="v num"><span id="k-temp">—</span><small>°C</small></div>
+        <div class="s" id="k-temp-sub">—</div>
+      </div>
+      <div class="kpi filled" id="kpi-mem">
+        <div class="liquid" id="fill-mem"></div>
+        <div class="l">Memory</div>
+        <div class="v num"><span id="k-mem">—</span><small>%</small></div>
+        <div class="s" id="k-mem-sub">—</div>
+      </div>
+      <div class="kpi filled" id="kpi-disk">
+        <div class="liquid" id="fill-disk"></div>
+        <div class="l">Disk</div>
+        <div class="v num"><span id="k-disk">—</span><small>%</small></div>
+        <div class="s" id="k-disk-sub">—</div>
+      </div>
+    </div>
+
+    <div class="duo">
+      <div>
+        <h2>Containers<span class="hcount" id="ccount"></span></h2>
+        <div class="box rows" id="containers"></div>
+      </div>
+      <div>
+        <h2>This Pi</h2>
+        <dl class="box facts">
+          <div><dt>Zigbee bridge</dt><dd><span class="lamp" id="f-zlamp"></span><span id="f-zigbee">—</span></dd></div>
+          <div><dt>Model</dt><dd id="f-model">—</dd></div>
+          <div><dt>System</dt><dd id="f-os">—</dd></div>
+          <div><dt>Kernel</dt><dd id="f-kernel">—</dd></div>
+          <div><dt>Running for</dt><dd id="f-up">—</dd></div>
+          <div><dt>Tunnel</dt><dd id="f-tunnel">—</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+<script>
+// The Pi tab. The dashboard reads the Pi over its tunnel every 30 seconds and
+// keeps the last reading; this page asks for it every 10 and redraws only what
+// changed. The "… ago" times tick every second against the server's clock.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let d = null, skew = 0;
+  const now = () => Date.now() / 1000 - skew;
+  const level = (pct) => pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '';
+  const setFill = (id, pct) => setStyle($(id), 'height', Math.max(0, Math.min(100, Math.round(pct))) + '%');
+  const fmt1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
+  const gb = (n) => n >= 100 ? Math.round(n) + ' GB' : fmt1(n) + ' GB';
+  function span(s) {
+    s = Math.max(0, Math.round(s));
+    if (s < 60) return s + ' s';
+    if (s < 3600) return Math.floor(s / 60) + ' min';
+    if (s < 86400) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h + ' h' + (m ? ' ' + m + ' min' : ''); }
+    const dd = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600);
+    return dd + (dd === 1 ? ' day' : ' days') + (h ? ' ' + h + ' h' : '');
+  }
+  const ago = (t) => t ? span(now() - t) + ' ago' : 'never';
+
+  // What the Pi's power/heat flags mean, in words: as it is now, and as it was earlier.
+  const NOW = {
+    'under-voltage': 'the power supply is too weak',
+    'speed capped': 'its speed is capped',
+    'throttled': 'it is slowing itself down',
+    'temperature limit': 'it is near its temperature limit',
+  };
+  const PAST = {
+    'under-voltage': 'been short of power',
+    'speed capped': 'had its speed capped',
+    'throttled': 'slowed itself down',
+    'temperature limit': 'reached its temperature limit',
+  };
+  const words = (list, dict) => {
+    const w = list.map(f => dict[f] || f);
+    return w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0];
+  };
+
+  function hero(cls, glyph, title, sub) {
+    setClass($('hero'), 'verdict ' + cls);
+    setText($('hero-glyph'), glyph);
+    setText($('hero-title'), title);
+    setText($('hero-sub'), sub);
+  }
+
+  function render() {
+    if (!d) return;
+    const p = d.pi, tun = d.tunnel;
+    const seen = Math.max(d.lastOK || 0, (d.peer && d.peer.handshake) || 0);
+    const issues = [];
+    if (p && tun === 'up') {
+      const t = p.throttle;
+      if (t && t.now.length) issues.push(['bad', t.now.includes('under-voltage') ? 'The Pi is short of power' : 'The Pi is running hot']);
+      const stopped = (p.containers || []).filter(c => c.state && c.state !== 'running');
+      if (stopped.length) issues.push(['warn', stopped.length === 1 ? `${stopped[0].name} is not running` : `${stopped.length} containers are not running`]);
+      if (p.zigbee && p.zigbee.bridge && p.zigbee.bridge !== 'online') issues.push(['warn', 'The Zigbee bridge is ' + p.zigbee.bridge]);
+    }
+    if (tun === 'not-set-up') {
+      hero('idle', '•', 'Pi not connected yet', 'The tunnel to the Pi isn’t set up yet. Its health shows here once it is.');
+    } else if (tun === 'waiting') {
+      hero('idle', '•', 'Pi not connected yet', 'The tunnel is ready; waiting for the Pi to check in.');
+    } else if (tun === 'down') {
+      hero('bad', '!', 'Pi last seen ' + ago(seen), d.problem || 'The Pi did not answer the last check.');
+    } else if (issues.length) {
+      const worst = issues.find(i => i[0] === 'bad') || issues[0];
+      hero(worst[0], '!', worst[1], `Connected · last reading ${ago(d.lastOK)}`);
+    } else {
+      hero('ok', '✓', 'Pi is connected', `All well · last reading ${ago(d.lastOK)}`);
+    }
+
+    setHidden($('details'), !p);
+    setClass($('details'), tun === 'up' ? '' : 'stale');
+    const al = $('throttle'), t = tun === 'up' && p && p.throttle;
+    if (t && t.now.length) {
+      setClass(al, 'alert'); setText(al, 'Right now ' + words(t.now, NOW) + '.'); setHidden(al, false);
+    } else if (t && t.past.length) {
+      setClass(al, 'alert past'); setText(al, 'Since it last started, the Pi has at times ' + words(t.past, PAST) + '.'); setHidden(al, false);
+    } else setHidden(al, true);
+    if (!p) return;
+
+    // Load: shown against the core count, like Overview's Load tile.
+    const cores = p.cpus || 1, l1 = p.load ? p.load[0] : null;
+    if (l1 != null) {
+      const pct = 100 * l1 / cores;
+      setHTML($('k-load'), `${fmt1(l1)}<small> of ${cores}</small>`);
+      setText($('k-load-sub'), `${Math.round(pct)}% of capacity`);
+      setClass($('kpi-load'), 'kpi filled ' + level(pct)); setFill('fill-load', pct);
+    }
+    // The Pi slows itself down at 80 °C and hard at 85, so the level runs to 85.
+    if (p.cpu_temp_c != null) {
+      const c = p.cpu_temp_c;
+      setText($('k-temp'), String(Math.round(c)));
+      setText($('k-temp-sub'), c >= 80 ? 'Slowing down from the heat' : 'Slows down at 80 °C');
+      setClass($('kpi-temp'), 'kpi filled ' + (c >= 80 ? 'bad' : c >= 70 ? 'warn' : '')); setFill('fill-temp', 100 * c / 85);
+    } else { setText($('k-temp'), '—'); setText($('k-temp-sub'), 'No sensor reading'); }
+    const m = p.mem;
+    if (m && m.total_mb > 0 && m.available_mb != null) {
+      const used = m.total_mb - m.available_mb, pct = 100 * used / m.total_mb;
+      setText($('k-mem'), fmt1(pct));
+      setText($('k-mem-sub'), `${fmt1(used / 1024)} of ${fmt1(m.total_mb / 1024)} GB`);
+      setClass($('kpi-mem'), 'kpi filled ' + level(pct)); setFill('fill-mem', pct);
+    }
+    const k = p.disk;
+    if (k && k.total_gb > 0 && k.used_gb != null) {
+      const pct = 100 * k.used_gb / k.total_gb;
+      setText($('k-disk'), fmt1(pct));
+      setText($('k-disk-sub'), `${gb(k.total_gb - k.used_gb)} free`);
+      setClass($('kpi-disk'), 'kpi filled ' + level(pct)); setFill('fill-disk', pct);
+    }
+
+    const list = p.containers || [];
+    setText($('ccount'), list.length ? String(list.length) : '');
+    setHidden($('ccount'), !list.length);
+    const host = $('containers');
+    if (!list.length) { setHTML(host, '<div class="none">No containers on the Pi.</div>'); }
+    else {
+      syncList(host, list.map(c => ({ key: c.name, ...c })), () => {
+        const el = h('div');
+        el.append(h('span', 'lamp'), h('span', 'nm'), h('span', 'st'), h('span', 'im'));
+        return el;
+      }, (el, c) => {
+        const [lamp, nm, st, im] = el.children;
+        setClass(lamp, 'lamp ' + (c.state === 'running' ? 'up' : c.state === 'restarting' || c.state === 'paused' ? 'warn' : 'down'));
+        setText(nm, c.name);
+        setText(st, c.status || c.state || '');
+        const tag = c.version || (c.image || '').split(':').pop();
+        setText(im, c.image ? (c.version && !c.image.endsWith(':' + c.version) ? `${c.image} · ${c.version}` : c.image) : tag);
+      });
+    }
+
+    const z = p.zigbee;
+    setText($('f-zigbee'), z ? (z.bridge || 'unknown') + (z.devices != null ? ` · ${z.devices} device${z.devices === 1 ? '' : 's'}` : '') : 'Not reported');
+    setClass($('f-zlamp'), 'lamp ' + (!z ? '' : z.bridge === 'online' ? 'up' : 'down'));
+    setText($('f-model'), p.model || '—');
+    setText($('f-os'), p.os || '—');
+    setText($('f-kernel'), p.kernel || '—');
+    // Uptime as of the reading, carried forward while it is live.
+    const up = p.uptime_s != null ? p.uptime_s + (tun === 'up' && d.lastOK ? now() - d.lastOK : 0) : null;
+    setText($('f-up'), up != null ? span(up) : '—');
+    setText($('f-tunnel'), d.peer && d.peer.handshake ? 'Handshake ' + ago(d.peer.handshake) : 'No handshake yet');
+  }
+
+  async function load() {
+    try {
+      const r = await fetch('/api/pi', { cache: 'no-store' });
+      if (!r.ok) return;
+      d = await r.json();
+      skew = Date.now() / 1000 - d.now;
+      render();
+    } catch (_) {}
+  }
+  load();
+  setInterval(load, 10000);
+  setInterval(render, 1000);
+})();
+</script>
+</main>
+</body>
+</html>

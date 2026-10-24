@@ -17,6 +17,7 @@ import (
 	"github.com/osama-salman99/vps-health/deployer"
 	"github.com/osama-salman99/vps-health/ntfy"
 	"github.com/osama-salman99/vps-health/otel"
+	"github.com/osama-salman99/vps-health/pi"
 	"github.com/osama-salman99/vps-health/push"
 	"github.com/osama-salman99/vps-health/watchdog"
 )
@@ -112,6 +113,9 @@ func main() {
 	// (e.g. a newly-required parameter) before it breaks a live application.
 	go canary.Run()
 
+	// Read the Raspberry Pi at home over its tunnel every 30 seconds, for the Pi tab.
+	go pi.Run()
+
 	// Alerts go straight to the Health home-screen app once a phone has signed up.
 	ntfy.Push = push.Send
 	go startNotifyInbox()
@@ -186,6 +190,10 @@ func main() {
 	// 3D chart. The watcher (outside this repo) writes the file; this only serves it.
 	mux.HandleFunc("/hetzner", deployer.RequireAuth(serveStaticFile("static/hetzner.html", "text/html; charset=utf-8")))
 	mux.HandleFunc("/api/hetzner", deployer.RequireAuth(serveHetznerOffers))
+
+	// Pi tab: the home Raspberry Pi's health, read over the tunnel (see package pi).
+	mux.HandleFunc("/pi", deployer.RequireAuth(serveStaticFile("static/pi.html", "text/html; charset=utf-8")))
+	mux.HandleFunc("/api/pi", deployer.RequireAuth(pi.Handle))
 
 	// Builds tab: every recorded push, from commit to live.
 	mux.HandleFunc("/builds", deployer.RequireAuth(serveStaticFile("static/builds.html", "text/html; charset=utf-8")))
