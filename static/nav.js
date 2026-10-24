@@ -60,11 +60,14 @@ function navPill() {
     clearTimeout(rest);
     steering = true;
     nav.classList.add('steer');
+    // A mouse merely resting on another tab gets the pale preview pill.
+    nav.classList.toggle('hovering', !drag && a === hovering && a !== cur);
     light(a); put(a);
   };
   // Slides the pill back under the current tab, then drops the steering look
   // once it has landed.
   const home = () => {
+    nav.classList.remove('hovering');
     light(cur); put(cur);
     clearTimeout(rest);
     rest = setTimeout(() => {
@@ -100,6 +103,7 @@ function navPill() {
       if (Math.abs(e.clientX - drag.x0) < 8) return;
       drag.moved = steering = true;
       nav.classList.add('steer', 'dragging');
+      nav.classList.remove('hovering');
       try { nav.setPointerCapture(e.pointerId); } catch (_) {}
     }
     const over = nearest(e.clientX);
