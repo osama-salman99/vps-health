@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs><linearGradient id="t" x1=".15" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="#3a1637"/><stop offset="1" stop-color="#1b051a"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="url(#t)"/>
+  <g transform="translate(32 32) scale(0.74) translate(-50 -50)" fill="#F7A2F1" color="#F7A2F1"><mask id="homecontrolfm" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/><path d="M41.5 56.5A13 13 0 1 0 58.5 56.5" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round"/><path d="M50 50V65" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round"/></mask><path mask="url(#homecontrolfm)" d="M50 12L90 46H81V82Q81 88 75 88H25Q19 88 19 82V46H10Z" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></g>
+</svg>
