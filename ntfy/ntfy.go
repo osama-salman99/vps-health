@@ -27,10 +27,23 @@ var URL = "REDACTED"
 // watchdog ticker, the deploy path). A var so a test can swap it if needed.
 var client = &http.Client{Timeout: 10 * time.Second}
 
-// Send POSTs message to ntfy with the given Title/Tags/Priority. logPrefix names
-// the source package so an error line is still attributable after unification.
-// Errors are logged, never fatal — a dropped alert must not take down the caller.
+// Push, when set (main sets it to push.Send), is tried first: the alert goes
+// straight to the Health home-screen app, silently, and ntfy is only used when no
+// phone took it (none signed up yet, or Apple's push service unreachable).
+var Push func(title, message, link string) bool
+
+// Send delivers an alert: to the phone through Push when it can, else it POSTs
+// message to ntfy with the given Title/Tags/Priority. logPrefix names the source
+// package so an error line is still attributable after unification. Errors are
+// logged, never fatal — a dropped alert must not take down the caller.
 func Send(logPrefix, title, message, tag, priority string) {
+	link := "/"
+	if logPrefix == "deployer" {
+		link = "/config"
+	}
+	if Push != nil && Push(title, message, link) {
+		return
+	}
 	req, err := http.NewRequest("POST", URL, strings.NewReader(message))
 	if err != nil {
 		log.Printf("%s: ntfy request error: %v", logPrefix, err)

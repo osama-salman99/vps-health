@@ -65,3 +65,25 @@ func TestSendFoldsTitleHeader(t *testing.T) {
 		}
 	}
 }
+
+// An alert a phone took never also goes to ntfy; one no phone took still does.
+func TestPushFirstThenNtfy(t *testing.T) {
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits++ }))
+	defer srv.Close()
+	oldURL, oldPush := URL, Push
+	URL = srv.URL
+	defer func() { URL, Push = oldURL, oldPush }()
+
+	var gotLink string
+	Push = func(title, message, link string) bool { gotLink = link; return true }
+	Send("deployer", "Deploy failed", "orders-app", "x", "high")
+	if hits != 0 || gotLink != "/config" {
+		t.Fatalf("taken by a phone: ntfy hits %d, link %q", hits, gotLink)
+	}
+	Push = func(title, message, link string) bool { return false }
+	Send("watchdog", "Service Down", "orders-app", "x", "high")
+	if hits != 1 {
+		t.Fatalf("no phone took it: ntfy hits %d, want 1", hits)
+	}
+}

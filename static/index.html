@@ -97,6 +97,15 @@
     border: 1px solid var(--line); border-left-width: 4px;
     border-radius: 10px; background: var(--panel);
   }
+  .pushask {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+    padding: 12px 14px; margin-bottom: 14px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+    color: var(--ink-soft); font-size: 0.9rem;
+  }
+  .pushask[hidden] { display: none; }
+  .pushbtns { display: flex; gap: 8px; }
+  .pushbtns .btn { font-size: 16px; padding: 7px 14px; }
   .verdict .glyph {
     width: 30px; height: 30px; flex: none; border-radius: 50%;
     display: grid; place-items: center; font-size: 15px; font-weight: 700;
@@ -1017,6 +1026,70 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     </div>
   </header>
   <main id="page">
+
+  <div class="pushask" id="pushask" hidden>
+    <span id="pushsay">Get Health's alerts as quiet notifications.</span>
+    <span class="pushbtns"><button class="btn" id="pushon" type="button">Turn on</button><button class="btn" id="pushlater" type="button">Not now</button></span>
+  </div>
+  <script>
+  // Alerts on the phone. Only the home-screen app can get them on iOS, so a browser tab never asks.
+  // Each time the app opens: notifications on means make sure this phone is still signed up;
+  // off means offer "Turn on" (iOS only shows its own prompt straight after a tap).
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    if (!standalone || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    function bytes(b64url) {
+      var s = atob(b64url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64url.length + 3) % 4));
+      var out = new Uint8Array(s.length);
+      for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+      return out;
+    }
+    function same(a, b) {
+      if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+    function subscribe(reg) {
+      return fetch('/api/push/key', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('no key')); })
+        .then(function (answer) {
+          var key = bytes(answer.key);
+          return reg.pushManager.getSubscription().then(function (sub) {
+            // Signed up with another key (the server's was replaced): sign up again, or nothing arrives.
+            if (sub && sub.options.applicationServerKey && !same(new Uint8Array(sub.options.applicationServerKey), key)) {
+              return sub.unsubscribe().then(function () { return null; });
+            }
+            return sub;
+          }).then(function (sub) {
+            return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+          });
+        })
+        .then(function (sub) {
+          return fetch('/api/push/subscription', { method: 'PUT', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
+        })
+        .catch(function () {});
+    }
+    function ask(reg, denied) {
+      var box = $('pushask');
+      $('pushsay').textContent = denied
+        ? 'Notifications are off for Health. Turn them on in Settings › Notifications › Health.'
+        : "Get Health's alerts as quiet notifications.";
+      $('pushon').hidden = denied;
+      box.hidden = false;
+      $('pushlater').onclick = function () { box.hidden = true; };
+      $('pushon').onclick = function () {
+        Notification.requestPermission().then(function (p) {
+          if (p === 'granted') { box.hidden = true; subscribe(reg); } else { ask(reg, p === 'denied'); }
+        });
+      };
+    }
+    navigator.serviceWorker.register('/sw.js').then(function (reg) {
+      if (Notification.permission === 'granted') subscribe(reg); else ask(reg, Notification.permission === 'denied');
+    }).catch(function () {});
+  })();
+  </script>
 
   <div class="verdict idle" id="verdict" role="status" aria-live="polite">
     <div class="glyph" id="verdict-glyph">•</div>

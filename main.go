@@ -15,7 +15,9 @@ import (
 	"github.com/osama-salman99/vps-health/canary"
 	"github.com/osama-salman99/vps-health/collector"
 	"github.com/osama-salman99/vps-health/deployer"
+	"github.com/osama-salman99/vps-health/ntfy"
 	"github.com/osama-salman99/vps-health/otel"
+	"github.com/osama-salman99/vps-health/push"
 	"github.com/osama-salman99/vps-health/watchdog"
 )
 
@@ -25,7 +27,9 @@ var staticFS embed.FS
 // Scripts every page loads from <head>: client-side navigation, and the guarded
 // DOM writers each page uses to update itself in place. Both get a route and a
 // per-deploy cache-busting query.
-var sharedScripts = []string{"spa.js", "dom.js", "nav.js"}
+// sw.js is the service worker that shows Health's notifications on the phone. iOS
+// fetches it by itself, so like the rest it is served without the login.
+var sharedScripts = []string{"spa.js", "dom.js", "nav.js", "sw.js"}
 
 // Build version, set at link time via -ldflags "-X main.version=v<run>".
 // Served uncached at /version and baked into every HTML page's bottom-left
@@ -108,6 +112,10 @@ func main() {
 	// (e.g. a newly-required parameter) before it breaks a live application.
 	go canary.Run()
 
+	// Alerts go straight to the Health home-screen app once a phone has signed up.
+	ntfy.Push = push.Send
+	go startNotifyInbox()
+
 	mux := http.NewServeMux()
 	// The whole dashboard is gated now (the catch-all "/" and the live feed).
 	// There is no local login page; the public routes are the static assets,
@@ -147,6 +155,11 @@ func main() {
 		})
 	}
 	mux.HandleFunc("/events", deployer.RequireAuth(serveSSE))
+
+	// Notifications on the phone: the key and the sign-up sit behind the login like
+	// everything else (the service worker, sw.js, is a public shared script).
+	mux.HandleFunc("/api/push/key", deployer.RequireAuth(push.HandleKey))
+	mux.HandleFunc("/api/push/subscription", deployer.RequireAuth(push.HandleSubscription))
 
 	// GitHub calls this; it authenticates with an HMAC signature, not a session.
 	mux.HandleFunc("/hooks/github", deployer.HandleWebhook)
@@ -205,6 +218,20 @@ func main() {
 	// makes the bind match that intent.
 	log.Println("vps-health listening on 127.0.0.1:8200")
 	log.Fatal(http.ListenAndServe("127.0.0.1:8200", mux))
+}
+
+// startNotifyInbox serves the local inbox the host's watcher scripts post their
+// alerts to. Its own loopback port, which Caddy does not proxy, so the open
+// endpoint is reachable from the VPS itself and nowhere else.
+func startNotifyInbox() {
+	const addr = "127.0.0.1:8201"
+	mux := http.NewServeMux()
+	mux.HandleFunc("/notify", push.HandleNotify)
+	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 60 * time.Second}
+	log.Printf("notify inbox listening on %s", addr)
+	if err := srv.ListenAndServe(); err != nil {
+		log.Printf("notify inbox stopped: %v", err)
+	}
 }
 
 // startOTLP serves the OTLP/HTTP receiver on the docker bridge gateway so
