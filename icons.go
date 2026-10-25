@@ -21,9 +21,10 @@ import (
 // the dashboard without touching this repo. Every few minutes the server fetches
 // each app's /favicon.svg and keeps the last good copy, in memory and on disk: the
 // dashboard has to draw a service most clearly at the moment that service is down,
-// which is exactly when its favicon would fail to load. An app that has never
-// answered (or serves no favicon, like the login service) falls back to the copy
-// embedded in static/icons.
+// which is exactly when its favicon would fail to load. static/icons holds only
+// the icons of things that serve no favicon of their own (the login service, the
+// infrastructure units); an app's logo is never copied there, so its favicon stays
+// the one source of truth.
 var (
 	iconDir      = "/opt/vps-health/icons"
 	iconInterval = 5 * time.Minute

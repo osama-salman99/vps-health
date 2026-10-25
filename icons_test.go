@@ -72,8 +72,18 @@ func TestCardIconRejectsNonSVG(t *testing.T) {
 	}))
 	defer app.Close()
 	syncIcons([]deployer.Service{{Name: "care", Enabled: true, PublicURL: app.URL}})
-	embedded, _ := staticFS.ReadFile("static/icons/care.svg")
-	if _, body := getIcon(t, "care"); body != string(embedded) {
-		t.Fatalf("a non-SVG reply replaced the icon: %q", body)
+	if code, body := getIcon(t, "care"); code != http.StatusNotFound {
+		t.Fatalf("a non-SVG reply became an icon (code %d): %q", code, body)
+	}
+}
+
+// An app that serves its own favicon must not also keep a frozen copy here, or
+// the card shows the old logo whenever the live one has not been fetched yet.
+func TestNoFrozenAppIcons(t *testing.T) {
+	for _, name := range []string{"care", "cart", "home-app", "home-control", "mail", "media-app",
+		"milestones", "orders-app", "osmosis-index", "session-controller", "transport-service", "vps-health"} {
+		if _, err := staticFS.ReadFile("static/icons/" + name + ".svg"); err == nil {
+			t.Errorf("static/icons/%s.svg is a copy of an app's own favicon; delete it", name)
+		}
 	}
 }
