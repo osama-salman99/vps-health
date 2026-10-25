@@ -8,11 +8,12 @@
 <meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
 <title>Not found – Health</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+<link rel="stylesheet" href="/brand.css">
 <style>
   :root {
     --bg:#f3f7f4; --panel:#ffffff; --line:#e6ede8;
     --ink:#12241a; --ink-soft:#53625a; --ink-faint:#61706a;
-    --green:#1a8736; --green-solid:#34c759;
+    --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */
     --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
     --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     --shadow:0 1px 2px rgba(18,40,28,.05), 0 8px 24px -12px rgba(18,40,28,.14);
@@ -61,7 +62,7 @@
     --bg:#0e1411; --bg-2:#131b17; --panel:#161e1a; --panel-2:#1c2621; --panel2:#1c2621;
     --line:#26312b; --line-soft:#1f2924;
     --ink:#e4ede7; --ink-soft:#a2b1a8; --soft:#a2b1a8; --ink-faint:#85948b; --faint:#85948b;
-    --green:#30d158; --green-bg:rgba(52,199,89,.15);
+    --green:var(--brand-ink); --green-bg:rgba(52,199,89,.15);
     --amber:#f2b04f; --amber-bg:rgba(245,165,36,.15);
     --red:#ff7a6e; --red-bg:rgba(240,68,56,.15);
     --blue:#7aa7ff; --blue-bg:rgba(59,130,246,.16);

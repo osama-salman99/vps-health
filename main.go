@@ -137,6 +137,8 @@ func main() {
 	mux.HandleFunc("/favicon.svg", serveFavicon)
 	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
 	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
+	// The app's colour, written with its icons by the icon generator; the launcher reads it like the favicon.
+	mux.HandleFunc("/brand.css", serveStaticFile("static/brand.css", "text/css; charset=utf-8"))
 	// The home-screen app: its manifest and icons are fetched without the login cookie when the
 	// page is added to a phone's home screen, so they are public like the favicons.
 	mux.HandleFunc("/manifest.json", serveStaticFile("static/manifest.json", "application/manifest+json"))

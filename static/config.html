@@ -15,6 +15,7 @@
 <script src="/dom.js"></script>
 <script src="/usage.js"></script>
 <script src="/nav.js"></script>
+<link rel="stylesheet" href="/brand.css">
 <style>
   :root {
     --bg: #0d1117;
@@ -441,7 +442,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   --bg:#f3f7f4; --bg-2:#e9f0ec; --panel:#ffffff; --panel-2:#f1f6f2;
   --line:#e6ede8; --line-soft:#eef3f0;
   --ink:#12241a; --ink-soft:#53625a; --ink-faint:#61706a;
-  --green:#1a8736; --green-solid:#34c759; --green-bg:#e8f8ec;
+  --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */ --green-bg:#e8f8ec;
   --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
   --red:#d92d20; --red-solid:#f04438; --red-bg:#fdecea;
   --blue:#2563eb; --blue-solid:#3b82f6; --blue-bg:#e9f1fe;
@@ -535,7 +536,7 @@ button.link.danger:active { color:var(--red); background:var(--red-bg); transiti
     --bg:#0e1411; --bg-2:#131b17; --panel:#161e1a; --panel-2:#1c2621; --panel2:#1c2621;
     --line:#26312b; --line-soft:#1f2924;
     --ink:#e4ede7; --ink-soft:#a2b1a8; --soft:#a2b1a8; --ink-faint:#85948b; --faint:#85948b;
-    --green:#30d158; --green-bg:rgba(52,199,89,.15);
+    --green:var(--brand-ink); --green-bg:rgba(52,199,89,.15);
     --amber:#f2b04f; --amber-bg:rgba(245,165,36,.15);
     --red:#ff7a6e; --red-bg:rgba(240,68,56,.15);
     --blue:#7aa7ff; --blue-bg:rgba(59,130,246,.16);
