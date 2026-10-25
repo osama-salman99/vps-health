@@ -25,12 +25,13 @@ import (
 //go:embed static
 var staticFS embed.FS
 
-// Scripts every page loads from <head>: client-side navigation, and the guarded
-// DOM writers each page uses to update itself in place. Both get a route and a
+// Scripts every page loads from <head>: client-side navigation, the guarded
+// DOM writers each page uses to update itself in place, and the Claude
+// plan-usage bar (also loaded by the Sessions page, through its own server). Both get a route and a
 // per-deploy cache-busting query.
 // sw.js is the service worker that shows Health's notifications on the phone. iOS
 // fetches it by itself, so like the rest it is served without the login.
-var sharedScripts = []string{"spa.js", "dom.js", "nav.js", "sw.js"}
+var sharedScripts = []string{"spa.js", "dom.js", "nav.js", "usage.js", "sw.js"}
 
 // Build version, set at link time via -ldflags "-X main.version=v<run>".
 // Served uncached at /version and baked into every HTML page's bottom-left

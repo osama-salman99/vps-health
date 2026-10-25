@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <script src="/spa.js"></script>
 <script src="/dom.js"></script>
+<script src="/usage.js"></script>
 <script src="/nav.js"></script>
 <style>
   :root {
@@ -684,10 +685,10 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
   gap:8px; flex:1 1 280px; min-width:0; white-space:nowrap; }
 .quota .qw > span:last-child { text-align:right; }
 .quota .qw b { font-family:var(--display); font-weight:750; color:var(--ink); font-variant-numeric:tabular-nums; }
-.quota .qbar { flex:1; min-width:36px; height:6px; border-radius:3px; background:var(--line-soft); overflow:hidden; }
-.quota .qbar i { display:block; height:100%; width:0; border-radius:3px; background:var(--green-solid); }
-.quota .qbar i.y { background:var(--amber-solid); }
-.quota .qbar i.r { background:var(--red-solid); }
+/* The bar itself is the shared one from usage.js; this only gives it the
+   page's colours. */
+.quota usage-bar { --ub-track:var(--line-soft); --ub-ok:var(--green-solid);
+  --ub-warn:var(--amber-solid); --ub-bad:var(--red-solid); }
 
 /* ---- Releases strip ----
    One line per push on its way to being live: the build and release on GitHub,
@@ -1141,8 +1142,8 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 
   <a class="quota" id="quota" href="/claude" hidden>
     <span class="ql">Claude usage</span>
-    <span class="qw" id="q-5h">5-hour <b></b><span class="qbar"><i></i></span><span></span></span>
-    <span class="qw" id="q-7d">Weekly <b></b><span class="qbar"><i></i></span><span></span></span>
+    <span class="qw" id="q-5h">5-hour <b></b><usage-bar span="18000"></usage-bar><span></span></span>
+    <span class="qw" id="q-7d">Weekly <b></b><usage-bar span="604800"></usage-bar><span></span></span>
   </a>
 
   <section class="pipes" id="pipes" hidden aria-label="Releases in progress"></section>
@@ -2582,16 +2583,11 @@ function setConn(live, text) {
 // Claude usage strip — the quota is re-read every minute on the server, so
 // asking more often than that would only fetch the same numbers again.
 (() => {
-  const until = ts => { let s = (ts||0) - Date.now()/1000; if (s <= 0) return 'now';
-    const d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60);
-    return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
   const fill = (el, w) => {
-    const [pct, bar, reset] = [el.children[0], el.children[1].firstChild, el.children[2]];
-    const used = 100 * (w.utilization || 0);
-    setText(pct, Math.round(100 - used) + '% left');
-    setStyle(bar, 'width', used.toFixed(1) + '%');
-    setClass(bar, used >= 85 ? 'r' : used >= 60 ? 'y' : '');
-    setText(reset, 'resets in ' + until(w.reset));
+    const [pct, bar, reset] = el.children;
+    setText(pct, Math.round(100 - 100 * (w.utilization || 0)) + '% left');
+    bar.update(w);
+    setText(reset, 'resets in ' + customElements.get('usage-bar').until(w.reset));
   };
   const load = async () => {
     try {

@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <script src="/spa.js"></script>
 <script src="/dom.js"></script>
+<script src="/usage.js"></script>
 <script src="/nav.js"></script>
 <style>
   :root {
@@ -91,11 +92,6 @@
   .win .big small { font-size:.85rem; color:var(--faint); font-weight:600; }
   .win .brk { display:flex; gap:14px; color:var(--faint); font-size:.76rem; margin-top:11px; flex-wrap:wrap; }
   .win .brk b { color:var(--soft); font-variant-numeric:tabular-nums; }
-  .win .pbar { height:8px; background:var(--line-soft); border-radius:5px; overflow:hidden; margin:12px 0 7px; }
-  .win .pbar i { display:block; height:100%; border-radius:5px; transition:width .5s ease,background .3s ease; }
-  .win .pbar i.g { background:var(--green); }
-  .win .pbar i.y { background:var(--amber); }
-  .win .pbar i.r { background:var(--red); }
   .win .spent { display:flex; justify-content:space-between; gap:10px; font-size:.78rem; color:var(--faint); }
   .win .spent b { color:var(--ink); font-variant-numeric:tabular-nums; }
   .win .lab { display:inline-flex; align-items:center; }
@@ -259,10 +255,9 @@ h2::before { content:""; width:11px; height:2px; background:var(--signal); borde
 .kpi .l, .bk .rng { color:var(--faint); }
 
 
-/* window quota bars */
-.win .pbar i.g { background:var(--green); }
-.win .pbar i.y { background:var(--amber); }
-.win .pbar i.r { background:var(--red); }
+/* window quota bars: the shared bar from usage.js, in this page's colours */
+.win usage-bar { --ub-track:var(--line-soft); --ub-ok:var(--green-solid);
+  --ub-warn:var(--amber-solid); --ub-bad:var(--red-solid); margin:12px 0 7px; }
 .lpill.ok { background:var(--green-bg,rgba(70,198,106,.15)); color:var(--green); }
 .lpill.warning { background:rgba(224,168,58,.16); color:var(--amber); }
 .lpill.rejected { background:rgba(242,86,74,.16); color:var(--red); }
@@ -327,7 +322,6 @@ h2::before{ display:none !important; }
    reply is simply a bigger task. Amber and red stay reserved for the quota bars,
    where they actually mean something. */
 .bk .bar i{ background:var(--green-solid); }
-.win .pbar i.g{ background:var(--green-solid); } .win .pbar i.y{ background:var(--amber-solid); } .win .pbar i.r{ background:var(--red-solid); }
 .lpill.ok{ color:var(--green); background:var(--green-bg); } .lpill.warning{ color:var(--amber); background:var(--amber-bg); } .lpill.rejected{ color:var(--red); background:var(--red-bg); }
 .mbar i{ background:rgba(19,185,112,.13); }
 .bar i{ background:var(--green-solid); }
@@ -502,8 +496,8 @@ function render(d) {
   const limOf = {'5h': L.five_h, '7d': L.seven_d};
   const claimOf = {'5h':'five_hour', '7d':'seven_day'};
   const stMap = {allowed:['ok','allowed'], allowed_warning:['warning','warning'], rejected:['rejected','over limit']};
-  const until = ts => { let s=(ts||0)-Date.now()/1000; if(s<=0)return 'now';
-    const h=Math.floor(s/3600), m=Math.floor((s%3600)/60); return h?`${h}h ${m}m`:`${m}m`; };
+  const spanOf = {'5h': 5*3600, '7d': 7*86400};
+  const until = customElements.get('usage-bar').until;
 
   /* The percentage left and the reset countdown move on every refresh while the
      rest of a window card does not, so each card keeps its elements and only
@@ -518,8 +512,7 @@ function render(d) {
       head.append(lab, h('span', 'lpill'));
       const big = h('div', 'big');
       big.append(document.createTextNode(''), h('small'));
-      const pbar = h('div', 'pbar');
-      pbar.appendChild(h('i'));
+      const pbar = document.createElement('usage-bar');
       const spent = h('div', 'spent');
       const usedTxt = h('span'); usedTxt.append(h('b'), document.createTextNode(' used'));
       spent.append(usedTxt, h('span'));
@@ -561,8 +554,8 @@ function render(d) {
       setStyle(spent, 'display', has ? '' : 'none');
       setStyle(err, 'display', has ? 'none' : '');
       if (has) {
-        setClass(pbar.firstChild, used >= 85 ? 'r' : used >= 60 ? 'y' : 'g');
-        setStyle(pbar.firstChild, 'width', used.toFixed(1)+'%');
+        setAttr(pbar, 'span', String(spanOf[key] || ''));
+        pbar.update(lim);
         setText(spent.children[0].firstChild, used.toFixed(0)+'%');
         setText(spent.children[1], 'resets in ' + until(lim.reset));
       } else {
