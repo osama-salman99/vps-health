@@ -677,8 +677,9 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     const cores = p.cpus || 1, l1 = p.load ? p.load[0] : null;
     if (l1 != null) {
       const pct = 100 * l1 / cores;
-      setHTML($('k-load'), `${fmt1(l1)}<small> of ${cores}</small>`);
-      setText($('k-load-sub'), `${Math.round(pct)}% of capacity`);
+      // An idle Pi sits near 0.1, so below 1 it gets a second decimal or every reading looks the same.
+      setHTML($('k-load'), `${l1 < 1 ? l1.toFixed(2) : fmt1(l1)}<small> of ${cores}</small>`);
+      setText($('k-load-sub'), `${pct < 10 ? pct.toFixed(1) : Math.round(pct)}% of capacity`);
       setClass($('kpi-load'), 'kpi filled ' + level(pct)); setFill('fill-load', pct);
     }
     // The Pi slows itself down at 80 °C and hard at 85, so the level runs to 85.
