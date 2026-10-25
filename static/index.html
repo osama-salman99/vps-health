@@ -502,7 +502,7 @@
 :root::view-transition { pointer-events:none; }
 header.console .nav { position:relative; }
 .navpill { position:absolute; left:0; top:0; width:0; height:0; pointer-events:none;
-  border-radius:999px; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(19,185,112,.55);
+  border-radius:999px; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55);
   view-transition-name:navpill; }
 .navlink { position:relative; }
 .navlink[href="/"] { view-transition-name:nav-overview; }
@@ -542,7 +542,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
    the old and new pill, which would warp its round ends and double its edge. */
 ::view-transition-old(navpill), ::view-transition-new(navpill) { animation:none; opacity:0; }
 ::view-transition-image-pair(navpill) { border-radius:999px; background:var(--green-solid);
-  box-shadow:0 3px 11px -2px rgba(19,185,112,.55); animation:navpill-stretch .55s cubic-bezier(.3,0,.3,1); }
+  box-shadow:0 3px 11px -2px rgba(52,199,89,.55); animation:navpill-stretch .55s cubic-bezier(.3,0,.3,1); }
 @keyframes navpill-stretch { 0%,100% { scale:1; } 35% { scale:1.08 .88; } }
 ::view-transition-group(nav-overview), ::view-transition-group(nav-claude), ::view-transition-group(nav-deploy), ::view-transition-group(nav-builds), ::view-transition-group(nav-pi) { animation-duration:.25s; }
 </style>
@@ -560,11 +560,11 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   --panel:#ffffff; --panel-2:#f1f6f2;
   --line:#e6ede8; --line-soft:#eef3f0;
   --ink:#12241a; --ink-soft:#53625a; --ink-faint:#61706a;
-  --green:#0a8f52; --green-solid:#13b970; --green-bg:#e6f7ee;
+  --green:#1a8736; --green-solid:#34c759; --green-bg:#e8f8ec;
   --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
   --red:#d92d20;   --red-solid:#f04438;   --red-bg:#fdecea;
   --blue:#2563eb;  --blue-solid:#3b82f6;  --blue-bg:#e9f1fe;
-  --signal:#0a8f52;
+  --signal:#1a8736;
   --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --r:18px;
@@ -593,7 +593,7 @@ header.console::after { display:none; }
 .wordmark { display:flex; align-items:center; gap:9px; text-decoration:none;
   font-family:var(--display); font-size:1.06rem; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
 .wordmark .mk { width:26px; height:26px; border-radius:9px; flex:none; position:relative;
-  background:linear-gradient(150deg,#1ccb7b,#0f9a5c); box-shadow:0 3px 9px rgba(19,185,112,.42); }
+  background:linear-gradient(150deg,#1ccb7b,#0f9a5c); box-shadow:0 3px 9px rgba(52,199,89,.42); }
 .wordmark .mk::after { content:""; position:absolute; inset:0; margin:auto; width:9px; height:9px;
   border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.4); }
 .wordmark span.dim { color:var(--ink-faint); font-weight:650; }
@@ -609,7 +609,7 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
     .navlink:hover { color:var(--ink); background:var(--panel-2); }
 }
 .navlink:active { color:var(--ink); background:var(--panel-2); transition-duration: 60ms; }
-.navlink.current { color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(19,185,112,.55); }
+.navlink.current { color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); }
 .navlink:focus-visible { outline:2px solid var(--green-solid); outline-offset:2px; }
 
 /* live pill — the stream-freshness badge. It lives in the Overview hero (the
@@ -622,7 +622,7 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
   white-space:nowrap; }
 .pill .lamp { width:8px; height:8px; }
 .pill.live { color:var(--green); }
-.pill.live .lamp { background:var(--green-solid); box-shadow:0 0 0 3px rgba(19,185,112,.2);
+.pill.live .lamp { background:var(--green-solid); box-shadow:0 0 0 3px rgba(52,199,89,.2);
   animation:breathe 2.4s ease-in-out infinite; }
 .pill.stale { color:var(--amber); }
 .pill.stale .lamp { background:var(--amber-solid); box-shadow:none; animation:none; }
@@ -758,7 +758,7 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .kpi .liquid {
   position:absolute; left:0; right:0; bottom:0; height:0; z-index:-1; pointer-events:none;
   overflow:hidden; border-radius:0 0 15px 15px;
-  --tint:19,185,112;
+  --tint:52,199,89;
   background:linear-gradient(180deg, rgba(var(--tint),.26), rgba(var(--tint),.12));
   transition:height 1.2s cubic-bezier(.33,.9,.4,1);
 }
@@ -821,7 +821,7 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
 .card-name { font-family:var(--display); font-weight:700; font-size:1rem; }
 .card-up { display:none; font-family:var(--mono); color:var(--ink-faint); }
 .lamp { width:9px; height:9px; }
-.lamp.up   { background:var(--green-solid); box-shadow:0 0 0 3px rgba(19,185,112,.18); }
+.lamp.up   { background:var(--green-solid); box-shadow:0 0 0 3px rgba(52,199,89,.18); }
 .lamp.down { background:var(--red-solid);   box-shadow:0 0 0 3px rgba(240,68,56,.18); }
 .lamp.warn { background:var(--amber-solid);  box-shadow:0 0 0 3px rgba(245,165,36,.2); }
 .lamp.busy { background:var(--blue-solid);   box-shadow:0 0 0 3px rgba(59,130,246,.2); }
@@ -958,20 +958,20 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
     --bg:#0e1411; --bg-2:#131b17; --panel:#161e1a; --panel-2:#1c2621; --panel2:#1c2621;
     --line:#26312b; --line-soft:#1f2924;
     --ink:#e4ede7; --ink-soft:#a2b1a8; --soft:#a2b1a8; --ink-faint:#85948b; --faint:#85948b;
-    --green:#3fd08a; --green-bg:rgba(19,185,112,.15);
+    --green:#30d158; --green-bg:rgba(52,199,89,.15);
     --amber:#f2b04f; --amber-bg:rgba(245,165,36,.15);
     --red:#ff7a6e; --red-bg:rgba(240,68,56,.15);
     --blue:#7aa7ff; --blue-bg:rgba(59,130,246,.16);
-    --pink:#e67fc0; --cyan:#3cc4b6; --signal:#3fd08a;
+    --pink:#e67fc0; --cyan:#3cc4b6; --signal:#30d158;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
     --shadow-lift:0 2px 6px rgba(0,0,0,.35), 0 16px 32px -14px rgba(0,0,0,.7);
   }
   body { background:
-      radial-gradient(900px 380px at 88% -120px, rgba(19,185,112,.10), transparent 70%),
+      radial-gradient(900px 380px at 88% -120px, rgba(52,199,89,.10), transparent 70%),
       radial-gradient(760px 320px at 6% -80px, rgba(59,130,246,.08), transparent 70%),
       var(--bg); }
   header.console { background:#0e1411; }
-  .verdict.ok   { background:linear-gradient(115deg, rgba(19,185,112,.16), var(--panel) 62%); border-color:#1f4a34; }
+  .verdict.ok   { background:linear-gradient(115deg, rgba(52,199,89,.16), var(--panel) 62%); border-color:#1f4a34; }
   .verdict.warn { background:linear-gradient(115deg, rgba(245,165,36,.16), var(--panel) 62%); border-color:#4d3c1c; }
   .verdict.bad  { background:linear-gradient(115deg, rgba(240,68,56,.16), var(--panel) 62%); border-color:#55291f; }
   .verdict.busy { background:linear-gradient(115deg, rgba(59,130,246,.16), var(--panel) 62%); border-color:#22365a; }

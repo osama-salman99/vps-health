@@ -145,7 +145,7 @@
 :root::view-transition { pointer-events:none; }
 header.console .nav { position:relative; }
 .navpill { position:absolute; left:0; top:0; width:0; height:0; pointer-events:none;
-  border-radius:999px; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(19,185,112,.55);
+  border-radius:999px; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55);
   view-transition-name:navpill; }
 .navlink { position:relative; }
 .navlink[href="/"] { view-transition-name:nav-overview; }
@@ -185,7 +185,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
    the old and new pill, which would warp its round ends and double its edge. */
 ::view-transition-old(navpill), ::view-transition-new(navpill) { animation:none; opacity:0; }
 ::view-transition-image-pair(navpill) { border-radius:999px; background:var(--green-solid);
-  box-shadow:0 3px 11px -2px rgba(19,185,112,.55); animation:navpill-stretch .55s cubic-bezier(.3,0,.3,1); }
+  box-shadow:0 3px 11px -2px rgba(52,199,89,.55); animation:navpill-stretch .55s cubic-bezier(.3,0,.3,1); }
 @keyframes navpill-stretch { 0%,100% { scale:1; } 35% { scale:1.08 .88; } }
 ::view-transition-group(nav-overview), ::view-transition-group(nav-claude), ::view-transition-group(nav-deploy), ::view-transition-group(nav-builds), ::view-transition-group(nav-pi) { animation-duration:.25s; }
 </style>
@@ -291,11 +291,11 @@ th { font-family:var(--mono); letter-spacing:.06em; color:var(--faint); }
   --bg:#f3f7f4; --bg-2:#e9f0ec; --panel:#ffffff; --panel2:#f1f6f2; --panel-2:#f1f6f2;
   --line:#e6ede8; --line-soft:#eef3f0;
   --ink:#12241a; --soft:#53625a; --ink-soft:#53625a; --faint:#61706a; --ink-faint:#61706a;
-  --green:#0a8f52; --green-solid:#13b970; --green-bg:#e6f7ee;
+  --green:#1a8736; --green-solid:#34c759; --green-bg:#e8f8ec;
   --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
   --red:#d92d20; --red-solid:#f04438; --red-bg:#fdecea;
   --blue:#2563eb; --blue-solid:#3b82f6; --blue-bg:#e9f1fe;
-  --pink:#c9459a; --cyan:#0d9488; --signal:#0a8f52;
+  --pink:#c9459a; --cyan:#0d9488; --signal:#1a8736;
   --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --shadow:0 1px 2px rgba(18,40,28,.05), 0 8px 24px -12px rgba(18,40,28,.14);
@@ -309,7 +309,7 @@ header.console{ background:#ffffff;
   -webkit-backdrop-filter:none; backdrop-filter:none; border-bottom:1px solid var(--line); }
 header.console::after{ display:none; }
 .wordmark{ display:flex; align-items:center; gap:9px; text-decoration:none; font-family:var(--display); font-size:1.06rem; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
-.wordmark .mk{ width:26px; height:26px; border-radius:9px; flex:none; position:relative; background:linear-gradient(150deg,#1ccb7b,#0f9a5c); box-shadow:0 3px 9px rgba(19,185,112,.42); }
+.wordmark .mk{ width:26px; height:26px; border-radius:9px; flex:none; position:relative; background:linear-gradient(150deg,#1ccb7b,#0f9a5c); box-shadow:0 3px 9px rgba(52,199,89,.42); }
 .wordmark .mk::after{ content:""; position:absolute; inset:0; margin:auto; width:9px; height:9px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.4); }
 .wordmark span.dim{ color:var(--faint); font-weight:650; }
 .navlink{ color:var(--ink-soft); font-weight:600; font-size:.85rem; padding:7px 14px; border-radius:999px; border:none; box-shadow:none; transition:color .15s,background-color .15s; }
@@ -317,10 +317,10 @@ header.console::after{ display:none; }
     .navlink:hover{ color:var(--ink); background:var(--panel-2); }
 }
 .navlink:active { color:var(--ink); background:var(--panel-2); transition-duration: 60ms; }
-.navlink.current{ color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(19,185,112,.55); }
+.navlink.current{ color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); }
 .navlink:focus-visible{ outline:2px solid var(--green-solid); outline-offset:2px; }
 .pill{ border:1px solid var(--line); box-shadow:var(--shadow); font-weight:600; }
-.pill.live{ color:var(--green); } .pill.live .lamp{ background:var(--green-solid); box-shadow:0 0 0 3px rgba(19,185,112,.2); }
+.pill.live{ color:var(--green); } .pill.live .lamp{ background:var(--green-solid); box-shadow:0 0 0 3px rgba(52,199,89,.2); }
 .pagehead h1{ font-family:var(--display); font-weight:770; letter-spacing:-.02em; }
 .sub{ color:var(--soft); }
 h2{ font-family:var(--display); font-weight:700; font-size:1.05rem; letter-spacing:-.01em; color:var(--ink); text-transform:none; }
@@ -336,7 +336,7 @@ h2::before{ display:none !important; }
 .bk .bar i{ background:var(--green-solid); }
 .win .pbar i.g{ background:var(--green-solid); } .win .pbar i.y{ background:var(--amber-solid); } .win .pbar i.r{ background:var(--red-solid); }
 .lpill.ok{ color:var(--green); background:var(--green-bg); } .lpill.warning{ color:var(--amber); background:var(--amber-bg); } .lpill.rejected{ color:var(--red); background:var(--red-bg); }
-.mbar i{ background:rgba(19,185,112,.13); }
+.mbar i{ background:rgba(52,199,89,.13); }
 .bar i{ background:var(--green-solid); }
 .foot{ color:var(--faint); font-family:var(--sans); }
 
@@ -362,16 +362,16 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     --bg:#0e1411; --bg-2:#131b17; --panel:#161e1a; --panel-2:#1c2621; --panel2:#1c2621;
     --line:#26312b; --line-soft:#1f2924;
     --ink:#e4ede7; --ink-soft:#a2b1a8; --soft:#a2b1a8; --ink-faint:#85948b; --faint:#85948b;
-    --green:#3fd08a; --green-bg:rgba(19,185,112,.15);
+    --green:#30d158; --green-bg:rgba(52,199,89,.15);
     --amber:#f2b04f; --amber-bg:rgba(245,165,36,.15);
     --red:#ff7a6e; --red-bg:rgba(240,68,56,.15);
     --blue:#7aa7ff; --blue-bg:rgba(59,130,246,.16);
-    --pink:#e67fc0; --cyan:#3cc4b6; --signal:#3fd08a;
+    --pink:#e67fc0; --cyan:#3cc4b6; --signal:#30d158;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
     --shadow-lift:0 2px 6px rgba(0,0,0,.35), 0 16px 32px -14px rgba(0,0,0,.7);
   }
   body { background:
-      radial-gradient(900px 380px at 88% -120px, rgba(19,185,112,.10), transparent 70%),
+      radial-gradient(900px 380px at 88% -120px, rgba(52,199,89,.10), transparent 70%),
       radial-gradient(760px 320px at 6% -80px, rgba(59,130,246,.08), transparent 70%),
       var(--bg); }
   header.console { background:#0e1411; }

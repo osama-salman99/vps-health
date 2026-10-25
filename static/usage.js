@@ -50,7 +50,7 @@
   const CSS = `
     :host{display:block;min-width:36px;
       --_track:var(--ub-track,rgba(127,127,127,.16));
-      --_ok:var(--ub-ok,#13b970);--_warn:var(--ub-warn,#f5a524);--_bad:var(--ub-bad,#f04438)}
+      --_ok:var(--ub-ok,#34c759);--_warn:var(--ub-warn,#f5a524);--_bad:var(--ub-bad,#f04438)}
     .t{position:relative;height:var(--ub-height,10px);border-radius:999px;
       background:var(--_track);overflow:hidden}
     .f{position:absolute;inset:0 auto 0 0;width:0;border-radius:inherit;background:var(--_ok);
