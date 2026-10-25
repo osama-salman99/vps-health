@@ -120,6 +120,7 @@ func main() {
 	// Alerts go straight to the Health home-screen app once a phone has signed up.
 	ntfy.Push = push.Send
 	go startNotifyInbox()
+	go startIconSync()
 
 	mux := http.NewServeMux()
 	// The whole dashboard is gated now (the catch-all "/" and the live feed).
@@ -302,27 +303,6 @@ func serveFavicon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "image/svg+xml")
-	w.Write(data)
-}
-
-// serveIcon hands out a service's icon. The icons are embedded rather than
-// fetched from each service, because the dashboard has to draw a service most
-// clearly at the moment that service is down — which is exactly when its own
-// favicon would fail to load.
-func serveIcon(w http.ResponseWriter, r *http.Request) {
-	name := strings.TrimPrefix(r.URL.Path, "/icons/")
-	// The name comes off the wire, so it does not get to pick a path.
-	if name == "" || !iconName.MatchString(name) {
-		http.NotFound(w, r)
-		return
-	}
-	data, err := staticFS.ReadFile("static/icons/" + name)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", "image/svg+xml")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
 	w.Write(data)
 }
 

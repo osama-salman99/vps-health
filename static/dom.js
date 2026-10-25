@@ -98,10 +98,10 @@ function serviceLabel(name) { return SERVICE_LABELS[name] || name; }
 
 // An app's logo, from /icons/<name>.svg. Hidden until it loads, and stays hidden
 // for a service that has no icon, so a missing file never shows a broken image.
-// Icons are cached for a day, by the browser and by Cloudflare, so a new or
-// redrawn icon would not show until that ran out. The server tags this script's
-// own address with the build (?v=…); the same tag on every icon address makes each
-// deploy fetch them fresh.
+// The server keeps each icon as the latest copy of that app's own favicon and has
+// the browser revalidate it on every load. The server also tags this script's own
+// address with the build (?v=…); the same tag on every icon address makes each
+// deploy drop any copy cached before that.
 const ICON_V = (() => {
   try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; }
 })();
