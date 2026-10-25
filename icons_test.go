@@ -21,7 +21,7 @@ func getIcon(t *testing.T, name string) (int, string) {
 func TestCardIconFollowsFavicon(t *testing.T) {
 	iconDir = t.TempDir()
 	fetchedIcons = map[string][]byte{}
-	favicon := `<svg xmlns="http://www.w3.org/2000/svg" id="live-v1"/>`
+	favicon := "<!--\n  Care's logo\n-->\n" + `<svg xmlns="http://www.w3.org/2000/svg" id="live-v1"/>`
 	up := true
 	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !up || r.URL.Path != "/favicon.svg" {

@@ -111,9 +111,28 @@ func fetchIcon(u string) ([]byte, error) {
 	return data, nil
 }
 
+// looksLikeSVG skips a leading XML declaration and comments (most of the apps'
+// favicons open with a comment naming the logo) and wants an <svg> element next.
 func looksLikeSVG(data []byte) bool {
 	t := bytes.TrimSpace(data)
-	return bytes.HasPrefix(t, []byte("<svg")) || bytes.HasPrefix(t, []byte("<?xml"))
+	for {
+		switch {
+		case bytes.HasPrefix(t, []byte("<?xml")):
+			end := bytes.Index(t, []byte("?>"))
+			if end < 0 {
+				return false
+			}
+			t = bytes.TrimSpace(t[end+2:])
+		case bytes.HasPrefix(t, []byte("<!--")):
+			end := bytes.Index(t, []byte("-->"))
+			if end < 0 {
+				return false
+			}
+			t = bytes.TrimSpace(t[end+3:])
+		default:
+			return bytes.HasPrefix(t, []byte("<svg"))
+		}
+	}
 }
 
 func fetchedIcon(name string) ([]byte, bool) {
