@@ -196,6 +196,7 @@ func main() {
 	// Pi tab: the home Raspberry Pi's health, read over the tunnel (see package pi).
 	mux.HandleFunc("/pi", deployer.RequireAuth(serveStaticFile("static/pi.html", "text/html; charset=utf-8")))
 	mux.HandleFunc("/api/pi", deployer.RequireAuth(pi.Handle))
+	mux.HandleFunc("/api/pi/live", deployer.RequireAuth(pi.HandleLive))
 
 	// Builds tab: every recorded push, from commit to live.
 	mux.HandleFunc("/builds", deployer.RequireAuth(serveStaticFile("static/builds.html", "text/html; charset=utf-8")))

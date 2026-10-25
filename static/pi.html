@@ -449,6 +449,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 #kpi-mem  .l::before { background:#3b82f6; }
 #kpi-disk .l::before { background:#7c6cf0; }
 #kpi-load .l::before { background:#f5a524; }
+#kpi-cpu .liquid { transition-duration:.6s; }
 .kpi .v { font-family:var(--display); font-size:1.7rem; font-weight:750; letter-spacing:-.02em;
   color:var(--ink); margin-top:6px; font-variant-numeric:tabular-nums; }
 .kpi .v small { font-family:var(--display); font-size:.85rem; font-weight:650; color:var(--ink-faint); }
@@ -546,6 +547,12 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 
   <div id="details" hidden>
     <div class="kpis">
+      <div class="kpi filled" id="kpi-cpu">
+        <div class="liquid" id="fill-cpu"></div>
+        <div class="l">CPU</div>
+        <div class="v num"><span id="k-cpu">—</span><small>%</small></div>
+        <div class="s" id="k-cpu-sub">—</div>
+      </div>
       <div class="kpi filled" id="kpi-load">
         <div class="liquid" id="fill-load"></div>
         <div class="l">Load</div>
@@ -585,6 +592,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
           <div><dt>System</dt><dd id="f-os">—</dd></div>
           <div><dt>Kernel</dt><dd id="f-kernel">—</dd></div>
           <div><dt>Running for</dt><dd id="f-up">—</dd></div>
+          <div><dt>Network</dt><dd id="f-net">—</dd></div>
           <div><dt>Tunnel</dt><dd id="f-tunnel">—</dd></div>
         </dl>
       </div>
@@ -594,10 +602,14 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 <script>
 // The Pi tab. The dashboard reads the Pi over its tunnel every 30 seconds and
 // keeps the last reading; this page asks for it every 10 and redraws only what
-// changed. The "… ago" times tick every second against the server's clock.
+// changed. While the tab is open, CPU, load, temperature, memory and network
+// also come live, once a second (/api/pi/live). The "… ago" times tick every
+// second against the server's clock.
 (() => {
   const $ = (id) => document.getElementById(id);
-  let d = null, skew = 0;
+  let d = null, skew = 0, live = null, liveAt = 0, es = null;
+  const fresh = () => live && Date.now() - liveAt < 5000;
+  const rate = (b) => b >= 1e6 ? fmt1(b / 1e6) + ' MB/s' : b >= 1e3 ? Math.round(b / 1e3) + ' kB/s' : Math.round(b) + ' B/s';
   const now = () => Date.now() / 1000 - skew;
   const level = (pct) => pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '';
   const setFill = (id, pct) => setStyle($(id), 'height', Math.max(0, Math.min(100, Math.round(pct))) + '%');
@@ -640,7 +652,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 
   function render() {
     if (!d) return;
-    const p = d.pi, tun = d.tunnel;
+    let p = d.pi; const tun = d.tunnel;
     const seen = Math.max(d.lastOK || 0, (d.peer && d.peer.handshake) || 0);
     const issues = [];
     if (p && tun === 'up') {
@@ -658,9 +670,9 @@ header.console { flex:none; position:relative; margin-bottom:0; }
       hero('bad', '!', 'Pi last seen ' + ago(seen), d.problem || 'The Pi did not answer the last check.');
     } else if (issues.length) {
       const worst = issues.find(i => i[0] === 'bad') || issues[0];
-      hero(worst[0], '!', worst[1], `Connected · last reading ${ago(d.lastOK)}`);
+      hero(worst[0], '!', worst[1], `Connected · ${fresh() ? 'live' : 'last reading ' + ago(d.lastOK)}`);
     } else {
-      hero('ok', '✓', 'Pi is connected', `All well · last reading ${ago(d.lastOK)}`);
+      hero('ok', '✓', 'Pi is connected', `All well · ${fresh() ? 'live' : 'last reading ' + ago(d.lastOK)}`);
     }
 
     setHidden($('details'), !p);
@@ -672,6 +684,18 @@ header.console { flex:none; position:relative; margin-bottom:0; }
       setClass(al, 'alert past'); setText(al, 'Since it last started, the Pi has at times ' + words(t.past, PAST) + '.'); setHidden(al, false);
     } else setHidden(al, true);
     if (!p) return;
+    // The live line, while it is coming, stands in for the 30-second reading's quick fields.
+    const lv = tun === 'up' && fresh() ? live : null;
+    if (lv) p = { ...p, load: lv.load || p.load, cpu_temp_c: lv.cpu_temp_c != null ? lv.cpu_temp_c : p.cpu_temp_c, mem: lv.mem || p.mem };
+
+    // CPU: only the live line has it (busy share of the last second, all cores together).
+    if (lv && lv.cpu_pct != null) {
+      setText($('k-cpu'), fmt1(lv.cpu_pct));
+      setClass($('kpi-cpu'), 'kpi filled ' + level(lv.cpu_pct)); setFill('fill-cpu', lv.cpu_pct);
+    } else { setText($('k-cpu'), '—'); setFill('fill-cpu', 0); }
+    const nc = p.cpus || 1;
+    setText($('k-cpu-sub'), `${nc} core${nc === 1 ? '' : 's'}`);
+    setText($('f-net'), lv && lv.net ? `↓ ${rate(lv.net.rx_bps || 0)} · ↑ ${rate(lv.net.tx_bps || 0)}` : '—');
 
     // Load: shown against the core count, like Overview's Load tile.
     const cores = p.cpus || 1, l1 = p.load ? p.load[0] : null;
@@ -745,7 +769,18 @@ header.console { flex:none; position:relative; margin-bottom:0; }
       render();
     } catch (_) {}
   }
+  // The live stream runs only while the tab is in view, so a phone in a pocket doesn't keep the Pi busy.
+  function stream() {
+    if (es || document.hidden) return;
+    es = new EventSource('/api/pi/live');
+    es.onmessage = (e) => { try { live = JSON.parse(e.data); liveAt = Date.now(); render(); } catch (_) {} };
+    es.onerror = () => { if (es && es.readyState === 2) { es = null; setTimeout(stream, 5000); } };
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (es) { es.close(); es = null; } } else stream();
+  });
   load();
+  stream();
   setInterval(load, 10000);
   setInterval(render, 1000);
 })();
