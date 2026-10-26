@@ -400,6 +400,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   .track { display:flex; height:12px; border-radius:4px; overflow:hidden; }
   .seg { height:100%; min-width:2px; }
   .seg + .seg { margin-left:1px; }
+  .track.over { -webkit-mask:linear-gradient(90deg,#000 80%,transparent); mask:linear-gradient(90deg,#000 80%,transparent); }
   .row .tot { text-align:right; white-space:nowrap; font-family:var(--display); font-weight:700; font-variant-numeric:tabular-nums; }
   .pushes { padding:0 0 8px; background:var(--panel2); border-top:1px solid var(--line-soft); }
   .pushes .row { padding-top:6px; padding-bottom:6px; }
@@ -508,9 +509,12 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     return [q, b, Math.max(0, (m.total_sec || 0) - q - b - d), d];
   }
   const sum = (p) => p.reduce((a, v) => a + v, 0);
+  // A push slower than the scale fills the whole track, its parts shrunk in step,
+  // and fades out at the end to say it runs off the scale; its time is beside it.
   function bar(p, max) {
-    return '<div class="track">' + ['q', 'b', 'w', 'd'].map((k, i) => p[i] < 0.5 ? '' :
-      `<i class="seg c-${k}" style="width:${(p[i] / max * 100).toFixed(2)}%" title="${NAMES[k]} · ${dur(p[i])}"></i>`).join('') + '</div>';
+    const over = sum(p) > max, k0 = over ? max / sum(p) : 1;
+    return `<div class="track${over ? ' over' : ''}">` + ['q', 'b', 'w', 'd'].map((k, i) => p[i] < 0.5 ? '' :
+      `<i class="seg c-${k}" style="width:${(p[i] * k0 / max * 100).toFixed(2)}%" title="${NAMES[k]} · ${dur(p[i])}"></i>`).join('') + '</div>';
   }
   function render(list) {
     if (!list.length) { setHTML(host, '<div class="empty">No pushes yet</div>'); return; }
@@ -521,7 +525,9 @@ header.console { flex:none; position:relative; margin-bottom:0; }
       const mid = live[(live.length - 1) >> 1];
       return { svc, ms: ms.slice(0, 10), typ: mid ? parts(mid) : [0, 0, 0, 0], tot: mid ? mid.total_sec : 0 };
     }).sort((a, b) => b.ms[0].at - a.ms[0].at); // most recently pushed app first
-    const max = Math.max(...apps.map(a => sum(a.typ)), ...apps.flatMap(a => a.ms.map(m => Math.max(m.total_sec || 0, sum(parts(m))))));
+    // The scale is the slowest app's typical push, not the slowest push ever: one
+    // push of several minutes would otherwise shrink every normal bar to a sliver.
+    const max = Math.max(1, ...apps.map(a => sum(a.typ)));
     setHTML(host, apps.map(({ svc, ms, typ, tot }) => {
       const rows = ms.map(m => {
         const bad = m.outcome !== 'live';
