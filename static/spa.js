@@ -113,41 +113,62 @@
 
     // Switching tabs runs a view transition. The pages leave their root out of
     // it (see "Tab pill" in their CSS), so the shell stays still while the tab
-    // pill slides to the new tab and the cards move (see "Card morph" below):
-    // each card on the old tab glides and resizes into the card in the same place
-    // in reading order on the new one, its contents cross-fading as it goes. The
-    // rest of the page (headings, plain text) fades across quickly underneath.
+    // pill slides to the new tab. The old page fades away on top, and the new
+    // tab's cards rise into place one after another underneath (see "Cards
+    // rising in" below). The swap runs straight away, never waiting for the new
+    // page's data: the phone's browser keeps drawing the page while it waits,
+    // which showed an empty screen.
     if (fromClick) history.replaceState({ spa: true }, '', url);
     if (document.startViewTransition && document.querySelector('.navpill') &&
         !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       try {
-        const before = cardsOnScreen();
-        nameCards(before);
-        const vt = document.startViewTransition(async () => {
-          swap();
-          // Most tabs draw their cards once their data arrives, so give the new
-          // page a moment to fill in before taking its picture.
-          await settle();
-          const after = cardsOnScreen();
-          nameCards(after);
-          morphStyle(Math.max(before.length, after.length), after.length ? after : before);
-        });
-        vt.finished.finally(() => unnameCards());
+        const page = document.getElementById('page');
+        if (page) page.style.viewTransitionName = 'tx-page';
+        labelStyle(url);
+        const vt = document.startViewTransition(() => { swap(); riseCards(); });
+        vt.finished.finally(() => { labelRules.textContent = ''; });
         return;
       } catch (_) {}
     }
     swap();
   }
 
-  // ---- Card morph ----
+  // ---- Tab labels ----
+  // Each tab label is its own picture in the transition. The tab being left goes
+  // plain at once, as the pill leaves it; the tab being opened stays plain until
+  // the pill has nearly reached it and only then turns white, so its label is
+  // never white on the bare background. The pressed look of the tapped tab is
+  // dropped before the old picture is taken, or it lingers as a grey ghost.
+  const labelRules = document.createElement('style');
+  labelRules.id = 'spa-tx-labels';
+  function labelStyle(url) {
+    const nav = document.querySelector('header.console .nav');
+    const path = new URL(url, location.href).pathname;
+    const name = (a) => a && getComputedStyle(a).viewTransitionName;
+    const from = name(nav && nav.querySelector('.navlink.current'));
+    const to = name(nav && nav.querySelector(`.navlink[href="${path}"]`));
+    if (nav) nav.classList.add('leaving');
+    let css = '';
+    if (from && from !== 'none') css += `
+    ::view-transition-old(${from}) { animation: spa-tx-out 90ms ease-out both; }
+    ::view-transition-new(${from}) { animation: none; }`;
+    if (to && to !== 'none' && to !== from) css += `
+    ::view-transition-old(${to}) { animation: spa-tx-out 120ms ease-out 190ms both; }
+    ::view-transition-new(${to}) { animation: spa-tx-in 120ms ease-out 190ms both; }`;
+    labelRules.textContent = css;
+  }
+
+  // ---- Cards rising in ----
   // A card is anything in the page with rounded corners and a fill, border or
   // shadow of its own; the search stops at the first card down each branch, so
-  // cards inside cards are carried along by their parent. Only cards at least
-  // partly on screen take part, at most MAX of them.
+  // cards inside cards are carried along by their parent. For a short while
+  // after the swap, each card that is on screen rises in, a little after the one
+  // before it. Most tabs draw their cards once their data arrives, so the watch
+  // keeps going for a moment and catches those as they appear.
   const MAX = 24;
   function isCard(el) {
     const cs = getComputedStyle(el);
-    if (cs.display === 'inline' || cs.position === 'fixed' || cs.viewTransitionName && cs.viewTransitionName !== 'none') return false;
+    if (cs.display === 'inline' || cs.position === 'fixed') return false;
     if (parseFloat(cs.borderTopLeftRadius) < 8) return false;
     const fill = cs.backgroundColor && !/^rgba\(.*,\s*0\)$|^transparent$/.test(cs.backgroundColor);
     return fill || cs.backgroundImage !== 'none' || cs.boxShadow !== 'none' || parseFloat(cs.borderTopWidth) > 0;
@@ -168,72 +189,37 @@
     walk(page);
     return out;
   }
-  let named = [];
-  function nameCards(list) {
-    unnameCards();
-    // The rest of the page cross-fades as one picture, minus the cards.
+  // (Native timers: the page's own are torn down on the way out.)
+  function riseCards() {
     const page = document.getElementById('page');
-    if (page) { page.style.viewTransitionName = 'tx-page'; named.push(page); }
-    list.forEach((el, i) => { el.style.viewTransitionName = 'tx-' + i; named.push(el); });
+    const seen = new WeakSet();
+    const t0 = performance.now();
+    let n = 0;
+    // The new page itself comes in just as the old one has gone, so the two
+    // never sit on top of each other.
+    if (page && page.animate) page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 70, easing: 'ease-out', fill: 'backwards' });
+    const tick = () => {
+      if (document.getElementById('page') !== page) return; // already left again
+      for (const el of cardsOnScreen()) {
+        if (seen.has(el)) continue;
+        seen.add(el);
+        if (!el.animate) continue;
+        el.animate([{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }],
+          { duration: 260, delay: 70 + Math.min(n++ * 18, 140), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      }
+      if (performance.now() - t0 < 400) _setTimeout(tick, 16);
+    };
+    tick();
   }
-  function unnameCards() {
-    for (const el of named) el.style.viewTransitionName = '';
-    named = [];
-  }
-  // Resolves once the new page has cards and their number has held still for a
-  // few ticks, or after 250ms at the outside, so a slow reply never holds up the
-  // switch. (Native timers: the page's own are torn down on the way out.)
-  function settle() {
-    return new Promise((done) => {
-      const t0 = performance.now();
-      let last = -1, still = 0;
-      const tick = () => {
-        const n = cardsOnScreen().length;
-        still = n > 0 && n === last ? still + 1 : 0;
-        last = n;
-        if (still >= 2 || performance.now() - t0 > 250) done(); else _setTimeout(tick, 16);
-      };
-      tick();
-    });
-  }
-  // The rules for each card's morph. Each picture keeps its own size, pinned to
-  // the top left, inside a frame with the card's corners that slides and resizes,
-  // so text never stretches. A card that only exists on one side rises in or
-  // sinks out where it is. A small stagger down the page makes the cards land one
-  // after another rather than all at once; everything is done within ~0.35s.
+
   const txStyle = document.createElement('style');
   txStyle.id = 'spa-tx';
   txStyle.textContent = `
-    ::view-transition-old(tx-page) { animation: spa-tx-out 120ms ease-out both; }
-    ::view-transition-new(tx-page) { animation: spa-tx-in 180ms ease-out 60ms both; }
+    ::view-transition-old(tx-page) { animation: spa-tx-out 110ms ease-out both; }
     @keyframes spa-tx-out { to { opacity: 0; } }
     @keyframes spa-tx-in { from { opacity: 0; } }
-    @keyframes spa-tx-xout { 0% { opacity: 1; } 35%, 100% { opacity: 0; } }
-    @keyframes spa-tx-xin { 0%, 30% { opacity: 0; } 75%, 100% { opacity: 1; } }
-    @keyframes spa-tx-rise { from { opacity: 0; translate: 0 14px; scale: .97; } }
-    @keyframes spa-tx-sink { to { opacity: 0; translate: 0 8px; scale: .97; } }`;
-  const morphRules = document.createElement('style');
-  morphRules.id = 'spa-tx-cards';
-  document.head.append(txStyle, morphRules);
-  function morphStyle(n, ref) {
-    const ease = 'cubic-bezier(.2,.8,.2,1)';
-    let css = '';
-    for (let i = 0; i < n; i++) {
-      const el = ref[Math.min(i, ref.length - 1)];
-      const rad = el ? getComputedStyle(el).borderTopLeftRadius : '14px';
-      const d = Math.min(i * 12, 90) + 'ms';
-      const t = 'tx-' + i;
-      css += `
-    ::view-transition-group(${t}) { animation-duration: 260ms; animation-timing-function: ${ease}; animation-delay: ${d}; }
-    ::view-transition-image-pair(${t}) { overflow: clip; border-radius: ${rad}; }
-    ::view-transition-old(${t}), ::view-transition-new(${t}) { width: auto; height: auto; inset: 0 auto auto 0; object-fit: none; object-position: left top; }
-    ::view-transition-old(${t}) { animation: spa-tx-xout 260ms ${ease} ${d} both; }
-    ::view-transition-new(${t}) { animation: spa-tx-xin 260ms ${ease} ${d} both; }
-    ::view-transition-old(${t}):only-child { animation: spa-tx-sink 160ms ease-in both; }
-    ::view-transition-new(${t}):only-child { animation: spa-tx-rise 260ms ${ease} ${d} both; }`;
-    }
-    morphRules.textContent = css;
-  }
+    .nav.leaving .navlink { background: transparent !important; box-shadow: none !important; }`;
+  document.head.append(txStyle, labelRules);
 
   _docAdd('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
