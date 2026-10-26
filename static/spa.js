@@ -113,19 +113,22 @@
 
     // Switching tabs runs a view transition. The pages leave their root out of
     // it (see "Tab pill" in their CSS), so the shell stays still while the tab
-    // pill slides to the new tab. The old page fades away on top, and the new
-    // tab's cards rise into place one after another underneath (see "Cards
-    // rising in" below). The swap runs straight away, never waiting for the new
-    // page's data: the phone's browser keeps drawing the page while it waits,
-    // which showed an empty screen.
+    // pill slides to the new tab. The old page stays up as a still picture until
+    // the new tab's cards are drawn; then each new card glides from where the
+    // card before it in reading order sat, at that card's size, into its own
+    // place, while the old picture fades away (see "Card morph" below). The swap
+    // itself runs straight away, never waiting for the new page's data: the
+    // phone's browser keeps drawing the page during such a wait, which showed an
+    // empty screen.
     if (fromClick) history.replaceState({ spa: true }, '', url);
     if (document.startViewTransition && document.querySelector('.navpill') &&
         !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       try {
         const page = document.getElementById('page');
+        const before = cardsOnScreen().map(el => el.getBoundingClientRect());
         if (page) page.style.viewTransitionName = 'tx-page';
         labelStyle(url);
-        const vt = document.startViewTransition(() => { swap(); riseCards(); });
+        const vt = document.startViewTransition(() => { swap(); morphCards(before); });
         vt.finished.finally(() => { labelRules.textContent = ''; });
         return;
       } catch (_) {}
@@ -158,13 +161,10 @@
     labelRules.textContent = css;
   }
 
-  // ---- Cards rising in ----
+  // ---- Card morph ----
   // A card is anything in the page with rounded corners and a fill, border or
   // shadow of its own; the search stops at the first card down each branch, so
-  // cards inside cards are carried along by their parent. For a short while
-  // after the swap, each card that is on screen rises in, a little after the one
-  // before it. Most tabs draw their cards once their data arrives, so the watch
-  // keeps going for a moment and catches those as they appear.
+  // cards inside cards are carried along by their parent.
   const MAX = 24;
   function isCard(el) {
     const cs = getComputedStyle(el);
@@ -189,25 +189,60 @@
     walk(page);
     return out;
   }
-  // (Native timers: the page's own are torn down on the way out.)
-  function riseCards() {
+  // Waits (at most 300ms) for the new page's cards to be drawn and hold still,
+  // then moves each one in from the old card at the same place in reading order:
+  // it starts at that card's spot, cut down to its size, and opens out into its
+  // own place as it lands, so nothing is ever stretched. Cards with no partner
+  // rise in where they are. Cards drawn later still, within the first moments,
+  // rise in too. (Native timers: the page's own are torn down on the way out.)
+  function morphCards(before) {
     const page = document.getElementById('page');
     const seen = new WeakSet();
     const t0 = performance.now();
-    let n = 0;
-    // The new page itself comes in just as the old one has gone, so the two
-    // never sit on top of each other.
-    if (page && page.animate) page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 70, easing: 'ease-out', fill: 'backwards' });
+    const ease = 'cubic-bezier(.2,.8,.2,1)';
+    let last = -1, still = 0, n = 0, released = false;
+    // The new page stays hidden while it waits, or it would show through the
+    // gaps between the old page's cards.
+    if (page) page.style.opacity = '0';
+    const release = () => {
+      released = true;
+      if (page) page.style.opacity = '';
+      const de = document.documentElement;
+      if (de.animate) {
+        try { de.animate({ opacity: [1, 0] }, { duration: 80, easing: 'ease-out', fill: 'forwards', pseudoElement: '::view-transition-old(tx-page)' }); } catch (_) {}
+      }
+    };
     const tick = () => {
       if (document.getElementById('page') !== page) return; // already left again
-      for (const el of cardsOnScreen()) {
-        if (seen.has(el)) continue;
-        seen.add(el);
-        if (!el.animate) continue;
-        el.animate([{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }],
-          { duration: 260, delay: 70 + Math.min(n++ * 18, 140), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      const cards = cardsOnScreen();
+      if (!released) {
+        still = cards.length > 0 && cards.length === last ? still + 1 : 0;
+        last = cards.length;
+        if (still < 2 && performance.now() - t0 < 300) { _setTimeout(tick, 16); return; }
+        release();
       }
-      if (performance.now() - t0 < 400) _setTimeout(tick, 16);
+      cards.forEach((el) => {
+        if (seen.has(el)) return;
+        seen.add(el);
+        if (!el.animate) return;
+        const i = n++;
+        const delay = Math.min(i * 14, 100);
+        const was = before[i];
+        if (was) {
+          const r = el.getBoundingClientRect();
+          const rad = getComputedStyle(el).borderTopLeftRadius;
+          const cut = `inset(0 ${Math.max(0, r.width - was.width)}px ${Math.max(0, r.height - was.height)}px 0 round ${rad})`;
+          el.animate([
+            { translate: `${was.left - r.left}px ${was.top - r.top}px`, clipPath: cut },
+            { translate: '0 0', clipPath: `inset(0 0 0 0 round ${rad})` }],
+            { duration: 300, delay, easing: ease, fill: 'backwards' });
+          el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 160, delay, easing: 'ease-out', fill: 'backwards' });
+        } else {
+          el.animate([{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }],
+            { duration: 260, delay, easing: ease, fill: 'backwards' });
+        }
+      });
+      if (performance.now() - t0 < 600) _setTimeout(tick, 16);
     };
     tick();
   }
@@ -215,7 +250,8 @@
   const txStyle = document.createElement('style');
   txStyle.id = 'spa-tx';
   txStyle.textContent = `
-    ::view-transition-old(tx-page) { animation: spa-tx-out 110ms ease-out both; }
+    ::view-transition-old(tx-page) { animation: spa-tx-hold 450ms both; }
+    @keyframes spa-tx-hold { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes spa-tx-out { to { opacity: 0; } }
     @keyframes spa-tx-in { from { opacity: 0; } }
     .nav.leaving .navlink { background: transparent !important; box-shadow: none !important; }`;
