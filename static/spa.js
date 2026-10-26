@@ -207,10 +207,10 @@
     const release = () => {
       released = true;
       if (page) page.style.opacity = '';
-      const de = document.documentElement;
-      if (de.animate) {
-        try { de.animate({ opacity: [1, 0] }, { duration: 80, easing: 'ease-out', fill: 'forwards', pseudoElement: '::view-transition-old(tx-page)' }); } catch (_) {}
-      }
+      // Swapping the old picture's animation in a style sheet: a script
+      // animation on it was dropped by the phone's engine after it ended,
+      // which brought the old page back for a moment.
+      labelRules.textContent += '::view-transition-old(tx-page) { animation: spa-tx-out 80ms ease-out both; }';
     };
     const tick = () => {
       if (document.getElementById('page') !== page) return; // already left again
@@ -226,17 +226,21 @@
         seen.add(el);
         if (!el.animate) return;
         const i = n++;
-        const delay = Math.min(i * 14, 100);
-        const was = before[i];
+        // All partnered cards move together: staggering them makes cards that
+        // have landed get crossed by ones still on their way.
+        // A card whose partner sat far away rises in instead: a long slide
+        // drags it across the cards around it.
+        const r = el.getBoundingClientRect();
+        const was = before[i] && Math.hypot(before[i].left - r.left, before[i].top - r.top) < 140 ? before[i] : null;
+        const delay = was ? 0 : 60 + Math.min(i * 14, 100);
         if (was) {
-          const r = el.getBoundingClientRect();
           const rad = getComputedStyle(el).borderTopLeftRadius;
           const cut = `inset(0 ${Math.max(0, r.width - was.width)}px ${Math.max(0, r.height - was.height)}px 0 round ${rad})`;
           el.animate([
             { translate: `${was.left - r.left}px ${was.top - r.top}px`, clipPath: cut },
             { translate: '0 0', clipPath: `inset(0 0 0 0 round ${rad})` }],
-            { duration: 300, delay, easing: ease, fill: 'backwards' });
-          el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 160, delay, easing: 'ease-out', fill: 'backwards' });
+            { duration: 320, easing: ease, fill: 'backwards' });
+          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out', fill: 'backwards' });
         } else {
           el.animate([{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }],
             { duration: 260, delay, easing: ease, fill: 'backwards' });
