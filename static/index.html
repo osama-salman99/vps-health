@@ -985,7 +985,7 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
 }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
 @media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:0; justify-content:space-between; }
-  .navlink{ padding:7px 7px; } }
+  .navlink{ padding:7px 5.5px; } }
 body { height:100vh; height:100dvh; overflow:hidden; margin:0; }
 .wrap { height:100vh; height:100dvh; padding-bottom:0; display:flex; flex-direction:column; }
 /* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
@@ -1031,8 +1031,8 @@ header.console { flex:none; position:relative; margin-bottom:0; }
       <a class="navlink" href="/claude">Claude</a>
       <a class="navlink" href="/hetzner">Hetzner</a>
       <a class="navlink" href="/pi">Pi</a>
-      <a class="navlink" href="/config">Deploy</a>
-      <a class="navlink" href="/builds">Builds</a>
+      <a class="navlink" href="/builds">Pipelines</a>
+      <a class="navlink" href="/config">Configs</a>
     <script>navPill(); // the tab pill — see nav.js</script>
     </div>
   </header>

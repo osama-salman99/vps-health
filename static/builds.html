@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
-<title>Builds – Health</title>
+<title>Pipelines – Health</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png?v=2">
@@ -414,7 +414,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
     .row .tot { font-size:.92rem; } }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
 @media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:0; justify-content:space-between; }
-  .navlink{ padding:7px 7px; } }
+  .navlink{ padding:7px 5.5px; } }
 body { height:100vh; height:100dvh; overflow:hidden; margin-block:0; padding-bottom:0;
   display:flex; flex-direction:column; }
 /* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
@@ -457,8 +457,8 @@ header.console { flex:none; position:relative; margin-bottom:0; }
       <a class="navlink" href="/claude">Claude</a>
       <a class="navlink" href="/hetzner">Hetzner</a>
       <a class="navlink" href="/pi">Pi</a>
-      <a class="navlink" href="/config">Deploy</a>
-      <a class="navlink current" href="/builds">Builds</a>
+      <a class="navlink current" href="/builds">Pipelines</a>
+      <a class="navlink" href="/config">Configs</a>
     <script>navPill(); // the tab pill — see nav.js</script>
     </div>
   </header>
