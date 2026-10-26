@@ -379,8 +379,14 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   .note [title] { border-bottom-color:#4a5850; }
 }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
-@media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:0; justify-content:space-between; }
-  .navlink{ padding:7px 5.5px; } }
+/* The tabs are icons (nav.js draws them). They sit on the left, and Configs
+   alone on the right. */
+header.console .nav { flex:1 1 auto; }
+.navlink { display:inline-flex; align-items:center; justify-content:center; }
+.navlink svg { width:18px; height:18px; display:block; fill:currentColor; }
+.navlink[href="/config"] { margin-left:auto; }
+@media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:2px; }
+  .navlink{ padding:8px 12px; } }
 body { height:100vh; height:100dvh; overflow:hidden; margin-block:0; padding-bottom:0;
   display:flex; flex-direction:column; }
 /* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
