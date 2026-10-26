@@ -407,6 +407,10 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   .pushes .track { height:8px; }
   .pushes .row .tot { font-weight:600; font-size:.82rem; color:var(--soft); }
   .pushes .row.bad .tot { color:var(--red); }
+  a.row { color:inherit; text-decoration:none; -webkit-tap-highlight-color:transparent; }
+  .row .go { font-size:.72rem; color:var(--faint); text-align:center; }
+  @media (hover: hover) and (pointer: fine) { a.row:hover { background:var(--line-soft); } a.row:hover .go { color:var(--soft); } }
+  a.row:active { background:var(--line-soft); transition-duration:60ms; }
   @media (hover: hover) and (pointer: fine) { .app > summary:hover { background:var(--panel2); } }
   .app > summary:active { background:var(--panel2); transition-duration:60ms; }
   @media (max-width:560px){
@@ -521,8 +525,14 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     setHTML(host, apps.map(({ svc, ms, typ, tot }) => {
       const rows = ms.map(m => {
         const bad = m.outcome !== 'live';
-        return `<div class="row${bad ? ' bad' : ''}" title="${esc(m.tag)}${bad ? ' · ' + esc(m.outcome.replace('_', ' ')) : ''}"><span></span>`
-          + `<div class="nm">${ago(m.at)}</div>${bar(parts(m), max)}<b class="tot">${bad ? '✕' : dur(m.total_sec)}</b><span></span></div>`;
+        // A push opens its commit on GitHub, when the app's repo is known.
+        const tip = esc(m.tag || m.sha) + (bad ? ' · ' + esc(m.outcome.replace('_', ' ')) : '') + (m.title ? ' · ' + esc(m.title) : '');
+        const link = m.repo && m.sha;
+        const tagName = link ? 'a' : 'div';
+        const href = link ? ` href="https://github.com/${esc(m.repo)}/commit/${esc(m.sha)}" target="_blank" rel="noopener"` : '';
+        return `<${tagName} class="row${bad ? ' bad' : ''}"${href} title="${tip}"><span></span>`
+          + `<div class="nm">${ago(m.at)}</div>${bar(parts(m), max)}<b class="tot">${bad ? '✕' : dur(m.total_sec)}</b>`
+          + `<span class="go">${link ? '↗' : ''}</span></${tagName}>`;
       }).join('');
       return `<details class="app" data-app="${esc(svc)}"${open.has(svc) ? ' open' : ''}><summary class="row">`
         + `<img data-icon="${esc(svc)}" alt=""><div class="nm">${esc(serviceLabel(svc))}<small>${ago(ms[0].at)}</small></div>`

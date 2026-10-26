@@ -34,6 +34,9 @@ type PushMetric struct {
 	QueueSec  float64 `json:"queue_sec,omitempty"`  // waiting for a free runner
 	BuildSec  float64 `json:"build_sec,omitempty"`  // the build job itself
 	DeploySec float64 `json:"deploy_sec,omitempty"` // starting the install to live
+	// The app's GitHub repo (owner/name), so the page can link to the commit. Not
+	// stored: filled in from the config when served, so old lines get it too.
+	Repo string `json:"repo,omitempty"`
 }
 
 // Pushes older than this when first seen are not recorded: on a fresh file the
@@ -239,6 +242,13 @@ func HandleDeployMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
+	}
+	repos := map[string]string{}
+	for _, s := range Get().Services {
+		repos[s.Name] = s.Repo
+	}
+	for i := range out {
+		out[i].Repo = repos[out[i].Service]
 	}
 	if len(out) > limit {
 		out = out[:limit]

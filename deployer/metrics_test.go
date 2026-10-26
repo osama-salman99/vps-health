@@ -65,10 +65,19 @@ func TestMetricsRecordEachFinishedPushOnce(t *testing.T) {
 		t.Errorf("estimates after two slower pushes = %v %v, want 40 9", b, d)
 	}
 
+	if strings.Contains(string(b), `"repo"`) {
+		t.Error("the repo was stored; it should only be added when served")
+	}
+	mu.Lock()
+	saved := cfg
+	cfg = Config{Services: []Service{{Name: "svc", Repo: "owner/svc"}}}
+	mu.Unlock()
+	defer func() { mu.Lock(); cfg = saved; mu.Unlock() }()
+
 	rec := httptest.NewRecorder()
 	HandleDeployMetrics(rec, httptest.NewRequest("GET", "/api/deploy-metrics?service=svc", nil))
 	var got []PushMetric
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got) != 3 || got[0].Run != 9 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got) != 3 || got[0].Run != 9 || got[0].Repo != "owner/svc" {
 		t.Errorf("served %s", rec.Body.String())
 	}
 }
