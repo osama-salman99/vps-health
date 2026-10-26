@@ -479,7 +479,8 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 // One row per app: its typical push from commit to live (the middle one, by total,
 // of its last 5 live pushes) — waiting for a runner, the build, waiting for the
 // deployer (one deploy at a time, fleet-wide), and the deploy. Tap a row for that
-// app's latest pushes. All bars share one scale, so lengths compare across rows.
+// app's latest pushes. The app pushed most recently comes first. All bars share
+// one scale, so lengths compare across rows.
 // Pushes recorded before deploy times were kept count the deploy in the queue part.
 (() => {
   const host = document.getElementById('apps');
@@ -515,7 +516,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
       const live = ms.filter(m => m.outcome === 'live').slice(0, 5).sort((a, b) => a.total_sec - b.total_sec);
       const mid = live[(live.length - 1) >> 1];
       return { svc, ms: ms.slice(0, 10), typ: mid ? parts(mid) : [0, 0, 0, 0], tot: mid ? mid.total_sec : 0 };
-    }).sort((a, b) => serviceLabel(a.svc).localeCompare(serviceLabel(b.svc)));
+    }).sort((a, b) => b.ms[0].at - a.ms[0].at); // most recently pushed app first
     const max = Math.max(...apps.map(a => sum(a.typ)), ...apps.flatMap(a => a.ms.map(m => Math.max(m.total_sec || 0, sum(parts(m))))));
     setHTML(host, apps.map(({ svc, ms, typ, tot }) => {
       const rows = ms.map(m => {
