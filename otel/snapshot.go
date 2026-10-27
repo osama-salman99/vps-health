@@ -19,11 +19,14 @@ type Snapshot struct {
 	Tools     []ToolStat          `json:"tools"`
 	Recent    []RecentReply       `json:"recent"`
 	Windows   []ConsumptionWindow `json:"windows"`
-	// TokensBySession is where the tokens went: each session's replies added up,
-	// most tokens first, over the same retained window as the totals above.
-	TokensBySession []SessionTokens `json:"tokens_by_session"`
-	Limits          Limits          `json:"limits"` // real remaining quota from the rate-limit headers
-	Updated         int64           `json:"updated"`
+	// UsageBySession is which sessions used the limits: each session's share of
+	// the last seven days, biggest first, with its last five hours beside it.
+	UsageBySession []SessionUsage `json:"usage_by_session"`
+	// UsageSinceTS is the oldest reply those totals include — a week ago, or
+	// later when the archive does not reach back that far.
+	UsageSinceTS int64  `json:"usage_since_ts"`
+	Limits       Limits `json:"limits"` // real remaining quota from the rate-limit headers
+	Updated      int64  `json:"updated"`
 	// SinceTS is when the oldest call we still hold happened. Turns, Sessions,
 	// TotalCost and TotalOut are all sums over that retained window rather than
 	// over all time, so the page has to be able to say how far back it reaches.
@@ -69,21 +72,25 @@ type LoadBucket struct {
 	TokPerSec float64 `json:"tok_per_sec"`
 }
 
-// SessionTokens is one session's replies, added up.
-type SessionTokens struct {
+// SessionUsage is one session's consumption. Cost is what the replies would
+// cost at API prices — Claude Code works it out per reply from the model and the
+// token mix (a cache read costs a tenth of new input, output five times it) —
+// which makes it the nearest thing we record to how much of a usage limit a
+// session drew. Raw tokens are mostly cache reads and overstate long chats.
+type SessionUsage struct {
 	Session     string  `json:"session"`
 	SessionName string  `json:"session_name,omitempty"`
-	Replies     int     `json:"replies"`
-	InTokens    float64 `json:"in_tokens"`
-	OutTokens   float64 `json:"out_tokens"`
-	CacheRead   float64 `json:"cache_read"`
-	Tokens      float64 `json:"tokens"` // in + out + cache_read, as in the windows
-	Cost        float64 `json:"cost"`
+	Replies     int     `json:"replies"` // last 7 days
+	Tokens      float64 `json:"tokens"`  // last 7 days, in + out + cache_read
+	Cost        float64 `json:"cost"`    // last 7 days
+	Share       float64 `json:"share"`   // of every session's cost over the 7 days, 0..1
+	Cost5h      float64 `json:"cost_5h"`
+	Share5h     float64 `json:"share_5h"`
 	LastTS      int64   `json:"last_ts"`
 }
 
-// tokenSessionRows is how many sessions the tokens table lists.
-const tokenSessionRows = 10
+// usageSessionRows is how many sessions the usage table lists.
+const usageSessionRows = 10
 
 type ModelStat struct {
 	Model  string  `json:"model"`
@@ -156,7 +163,6 @@ func (s *Store) Snapshot() Snapshot {
 	// a process-lifetime map, so the "sessions seen" count matches the 2000-turn window it's
 	// shown beside (it used to keep climbing past the window) and can't grow without bound.
 	seen := map[string]struct{}{}
-	perSession := map[string]*SessionTokens{}
 
 	// Rolling consumption windows: accumulate any turn newer than each cutoff.
 	now := time.Now().Unix()
@@ -178,18 +184,6 @@ func (s *Store) Snapshot() Snapshot {
 		snap.TotalOut += t.OutTokens
 		if t.Session != "" {
 			seen[t.Session] = struct{}{}
-			ps := perSession[t.Session]
-			if ps == nil {
-				ps = &SessionTokens{Session: t.Session, SessionName: s.names[t.Session]}
-				perSession[t.Session] = ps
-			}
-			ps.Replies++
-			ps.InTokens += t.InTokens
-			ps.OutTokens += t.OutTokens
-			ps.CacheRead += t.CacheRead
-			ps.Tokens += t.InTokens + t.OutTokens + t.CacheRead
-			ps.Cost += t.CostUSD
-			ps.LastTS = max(ps.LastTS, t.TS)
 		}
 
 		if t.TS >= cut7d {
@@ -213,19 +207,7 @@ func (s *Store) Snapshot() Snapshot {
 		m.cost += t.CostUSD
 	}
 	snap.Sessions = len(seen)
-	for _, ps := range perSession {
-		snap.TokensBySession = append(snap.TokensBySession, *ps)
-	}
-	sort.Slice(snap.TokensBySession, func(i, j int) bool {
-		a, b := snap.TokensBySession[i], snap.TokensBySession[j]
-		if a.Tokens != b.Tokens {
-			return a.Tokens > b.Tokens
-		}
-		return a.Session < b.Session
-	})
-	if len(snap.TokensBySession) > tokenSessionRows {
-		snap.TokensBySession = snap.TokensBySession[:tokenSessionRows]
-	}
+	snap.UsageBySession, snap.UsageSinceTS = s.usageBySession(now)
 
 	for _, name := range []string{"low", "medium", "high"} {
 		d := byBucket[name]
@@ -288,6 +270,61 @@ func (s *Store) Snapshot() Snapshot {
 		})
 	}
 	return snap
+}
+
+// usageBySession adds the slots up per session over the last seven days and the
+// last five hours, and drops slots that have aged out of the week.
+func (s *Store) usageBySession(now int64) ([]SessionUsage, int64) {
+	cut7d, cut5h := now-7*24*3600, now-5*3600
+	per := map[string]*SessionUsage{}
+	var total, total5h float64
+	for k, slot := range s.usage {
+		if k+usageSlot <= cut7d {
+			delete(s.usage, k)
+			continue
+		}
+		recent := k+usageSlot > cut5h
+		for id, u := range slot {
+			if u.LastTS < cut7d {
+				continue
+			}
+			x := per[id]
+			if x == nil {
+				x = &SessionUsage{Session: id, SessionName: s.names[id]}
+				per[id] = x
+			}
+			x.Replies += u.Replies
+			x.Tokens += u.Tokens
+			x.Cost += u.Cost
+			total += u.Cost
+			x.LastTS = max(x.LastTS, u.LastTS)
+			if recent {
+				x.Cost5h += u.Cost
+				total5h += u.Cost
+			}
+		}
+	}
+	out := make([]SessionUsage, 0, len(per))
+	for _, x := range per {
+		if total > 0 {
+			x.Share = x.Cost / total
+		}
+		if total5h > 0 {
+			x.Share5h = x.Cost5h / total5h
+		}
+		out = append(out, *x)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Cost != b.Cost {
+			return a.Cost > b.Cost
+		}
+		return a.Session < b.Session
+	})
+	if len(out) > usageSessionRows {
+		out = out[:usageSessionRows]
+	}
+	return out, max(s.usageFrom, cut7d)
 }
 
 func sum(d []float64) float64 {

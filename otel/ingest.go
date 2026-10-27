@@ -148,7 +148,24 @@ type Store struct {
 	limits Limits            // real rate-limit quota, refreshed by RunLimits
 	hdr    Limits            // the last header probe on its own, which RunLimits merges usage reads onto
 	names  map[string]string // session id -> the name it was given, from the session controller
+	// usage is each session's consumption in usageSlot-long slots, keyed by the
+	// slot's start. The turn window above holds well under a day at a busy pace,
+	// so "which sessions used the week's limit" needs its own running totals.
+	usage     map[int64]map[string]*slotUse
+	usageFrom int64 // the oldest reply ever added, so the page can say when a short archive starts
 }
+
+// slotUse is one session's replies within one slot.
+type slotUse struct {
+	Replies int
+	Tokens  float64
+	Cost    float64
+	LastTS  int64
+}
+
+// usageSlot is how finely the per-session totals are kept: fine enough that the
+// five-hour figure is off by ten minutes at most.
+const usageSlot = 600
 
 // newStore is the in-memory store with no persistence — the seam tests use so
 // they never touch /opt.
@@ -222,6 +239,29 @@ func (s *Store) ingestLogs(p otlpLogs) {
 
 func (s *Store) addTurn(t Turn) {
 	s.turns = appendCapped(s.turns, t, turnWindow)
+	if t.Session != "" {
+		if s.usage == nil {
+			s.usage = map[int64]map[string]*slotUse{}
+		}
+		if s.usageFrom == 0 || t.TS < s.usageFrom {
+			s.usageFrom = t.TS
+		}
+		k := t.TS - t.TS%usageSlot
+		slot := s.usage[k]
+		if slot == nil {
+			slot = map[string]*slotUse{}
+			s.usage[k] = slot
+		}
+		u := slot[t.Session]
+		if u == nil {
+			u = &slotUse{}
+			slot[t.Session] = u
+		}
+		u.Replies++
+		u.Tokens += t.InTokens + t.OutTokens + t.CacheRead
+		u.Cost += t.CostUSD
+		u.LastTS = max(u.LastTS, t.TS)
+	}
 	// The distinct-session count is derived from the retained window at Snapshot() time,
 	// not tracked here -- that keeps it bounded and consistent with the window.
 }
@@ -281,20 +321,20 @@ func readBody(r *http.Request) []byte {
 
 // ---- persistence ----
 
-// archive size caps. The archive is append-only (one line per turn) but only the
-// last replayTail (512 KB) is ever read back, so anything older is dead weight that
-// would otherwise grow without bound. Roll it to its tail once it passes the max.
+// archive size caps. The archive is append-only (one line per turn) and is read
+// back whole at start-up for the per-session week totals, so what it keeps must
+// cover seven days: a busy day is ~5,000 replies at ~300 bytes, about 1.5 MB, so
+// 16 MB is ten days of that. Roll it to its tail once it passes the max.
 const (
-	archiveMaxBytes  = 8 << 20 // roll when the file grows past 8 MB
-	archiveKeepBytes = 2 << 20 // keep the last 2 MB (>> the 512 KB replay tail)
+	archiveMaxBytes  = 32 << 20 // roll when the file grows past 32 MB
+	archiveKeepBytes = 16 << 20 // keep the last 16 MB, comfortably over a week
 )
 
 // rollArchive caps claude-telemetry.jsonl so it can't grow unbounded: past
 // archiveMaxBytes, rewrite it keeping only its last archiveKeepBytes, trimmed to a
 // whole-line boundary. Called from open() at startup — and since vps-health
 // redeploys often, that enforces the cap regularly with no background job. Losing
-// the older lines is safe: replay() only ever seeds from the last 512 KB, and the
-// live /claude windows are already capped in memory.
+// the older lines is safe: what is kept still covers the week the page totals.
 func rollArchive(path string) {
 	fi, err := os.Stat(path)
 	if err != nil || fi.Size() <= archiveMaxBytes {
@@ -344,24 +384,21 @@ func (s *Store) archive(t Turn) {
 	}
 }
 
-// replay seeds the window and the session set from the tail of the archive, so a
-// redeploy — vps-health ships itself often — does not blank the page.
+// replay seeds the window and the per-session totals from the whole archive, so
+// a redeploy — vps-health ships itself often — does not blank the page. rollArchive
+// keeps the file to a size that reads back in well under a second.
 func (s *Store) replay() {
 	f, err := os.Open(archiveFile)
 	if err != nil {
 		return
 	}
 	defer f.Close()
-	const tail = 512 * 1024
-	if fi, err := f.Stat(); err == nil && fi.Size() > tail {
-		f.Seek(-tail, io.SeekEnd)
-	}
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
 	for sc.Scan() {
 		var t Turn
 		if json.Unmarshal(sc.Bytes(), &t) == nil && t.TS > 0 {
-			s.addTurn(t) // a mid-row from the seek fails to parse and is skipped
+			s.addTurn(t) // a torn last row fails to parse and is skipped
 		}
 	}
 }

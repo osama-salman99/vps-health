@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -173,23 +174,33 @@ func TestSnapshotCountsDistinctSessionsFromWindow(t *testing.T) {
 	}
 }
 
-// Tokens add up per session, biggest first, named where the controller knows
-// the session, and replies with no session id stay out of the table.
-func TestTokensAddUpPerSession(t *testing.T) {
+// Sessions rank by what they cost over the week — not by raw tokens, which a
+// long chat inflates with cache reads — with the last five hours beside it,
+// replies older than a week left out, and replies with no session id ignored.
+func TestUsageRanksSessionsByCost(t *testing.T) {
+	now := time.Now().Unix()
 	s := newStore()
 	s.names = map[string]string{"a": "Health"}
-	s.addTurn(Turn{TS: 10, Session: "a", InTokens: 5, OutTokens: 100, CacheRead: 1000, CostUSD: 0.5})
-	s.addTurn(Turn{TS: 30, Session: "b", InTokens: 1, OutTokens: 9000, CacheRead: 50000, CostUSD: 2})
-	s.addTurn(Turn{TS: 20, Session: "a", InTokens: 5, OutTokens: 200, CacheRead: 2000, CostUSD: 0.25})
-	s.addTurn(Turn{TS: 40, OutTokens: 1e9})
-	got := s.Snapshot().TokensBySession
+	s.addTurn(Turn{TS: now - 8*24*3600, Session: "old", CostUSD: 100})             // aged out
+	s.addTurn(Turn{TS: now - 2*24*3600, Session: "a", CacheRead: 1e6, CostUSD: 1}) // big, cheap
+	s.addTurn(Turn{TS: now - 3600, Session: "a", OutTokens: 500, CostUSD: 0.5})
+	s.addTurn(Turn{TS: now - 2*3600, Session: "b", OutTokens: 9000, CostUSD: 4.5})
+	s.addTurn(Turn{TS: now - 60, CostUSD: 50})
+	snap := s.Snapshot()
+	got := snap.UsageBySession
 	if len(got) != 2 || got[0].Session != "b" || got[1].Session != "a" {
-		t.Fatalf("sessions = %+v, want b then a, blank left out", got)
+		t.Fatalf("sessions = %+v, want b then a; old and blank left out", got)
 	}
 	a := got[1]
-	if a.SessionName != "Health" || a.Replies != 2 || a.InTokens != 10 || a.OutTokens != 300 ||
-		a.CacheRead != 3000 || a.Tokens != 3310 || a.Cost != 0.75 || a.LastTS != 20 {
-		t.Fatalf("session a = %+v, want Health, 2 replies, 10/300/3000 = 3310 tokens, $0.75, last 20", a)
+	if a.SessionName != "Health" || a.Replies != 2 || a.Tokens != 1000500 || a.Cost != 1.5 ||
+		math.Abs(a.Share-0.25) > 1e-9 || a.Cost5h != 0.5 || math.Abs(a.Share5h-0.1) > 1e-9 {
+		t.Fatalf("session a = %+v, want Health, 2 replies, 1000500 tokens, $1.5 = 25%%, $0.5 = 10%% of 5 h", a)
+	}
+	if snap.UsageSinceTS != now-7*24*3600 {
+		t.Fatalf("since = %d, want a week ago (%d)", snap.UsageSinceTS, now-7*24*3600)
+	}
+	if len(s.usage) != 3 {
+		t.Fatalf("%d slots kept, want 3 (the week-old one dropped)", len(s.usage))
 	}
 }
 

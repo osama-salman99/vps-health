@@ -70,7 +70,7 @@
     table.rq th, table.rq td { padding-left:8px; padding-right:8px; }
     table.rs tr > *:nth-child(2), table.rs tr > *:nth-child(3) { display:none; }
     table.rs th, table.rs td { padding-left:8px; padding-right:8px; }
-    table.ts tr > *:nth-child(2), table.ts tr > *:nth-child(3), table.ts tr > *:nth-child(7) { display:none; }
+    table.ts tr > *:nth-child(5), table.ts tr > *:nth-child(6) { display:none; }
     table.ts th, table.ts td { padding-left:8px; padding-right:8px; }
   }
 
@@ -734,18 +734,20 @@ function render(d) {
       setAttr(tr, 'title', x.session ? 'Session ' + x.session : '');
     });
 
-  // Where the tokens went: each session's replies added up, the bar its share of
-  // the biggest session. Cache reads are most of every total — they are the
-  // conversation re-read on each reply — so they get their own column.
-  const TS = d.tokens_by_session || [];
-  const maxTok = Math.max(1, ...TS.map(x => x.tokens));
-  setStyle($('tok-sessions'), 'display', TS.length ? '' : 'none');
-  setText($('tok-count'), d.since_ts ? 'since ' + stamp(d.since_ts).replace(/,.*/, '') : '');
-  syncList($('tok-by-session'), TS.map(x => ({ key: x.session, x })), row(true, 7),
+  // Which sessions used the limits: each one's share of the week's consumption,
+  // weighed by API price — model and token mix, so a long chat's cache reads
+  // count for what they cost rather than for their raw count. The bar is the
+  // share itself, so the sessions eating the limit show at a glance.
+  const US = d.usage_by_session || [];
+  const pct = v => !v ? '—' : v < 0.001 ? '<0.1%' : (100*v).toFixed(v < 0.1 ? 1 : 0) + '%';
+  setStyle($('use-sessions'), 'display', US.length ? '' : 'none');
+  setText($('use-count'), d.usage_since_ts > Date.now()/1000 - 7*86400 + 3600
+    ? 'since ' + stamp(d.usage_since_ts) : 'last 7 days');
+  syncList($('use-by-session'), US.map(x => ({ key: x.session, x })), row(true, 6),
     (tr, { x }) => {
-      fillBar(tr, x.session_name ? '' : 'model', 100*x.tokens/maxTok, sessionLabel(x));
-      fillCells(tr, 1, [[String(x.replies), 'mut'], [tok(x.in_tokens), 'mut'], [tok(x.out_tokens)],
-                        [tok(x.cache_read), 'mut'], [tok(x.tokens)], [usd(x.cost), 'mut']]);
+      fillBar(tr, x.session_name ? '' : 'model', 100*x.share, sessionLabel(x));
+      fillCells(tr, 1, [[pct(x.share)], [pct(x.share_5h), 'mut'], [usd(x.cost), 'mut'],
+                        [x.replies.toLocaleString(), 'mut'], [tok(x.tokens), 'mut']]);
       setAttr(tr, 'title', 'Session ' + x.session + ' — last reply ' + ago(x.last_ts));
     });
 }
@@ -764,11 +766,11 @@ const SKELETON = `
       <div class="since" id="k-since"></div></div>
   </div>
 
-  <div id="tok-sessions">
-  <h2 title="Each session's replies added up, over the replies still held.">Tokens by session<span class="hcount" id="tok-count"></span></h2>
+  <div id="use-sessions">
+  <h2 title="Each session's share of what all sessions used, weighed by API price.">Usage by session<span class="hcount" id="use-count"></span></h2>
   <div class="wrap"><table class="ts">
-    <thead><tr><th>Session</th><th>Replies</th><th title="New input, not read from the cache.">Input</th><th>Output</th><th title="The conversation so far, re-read from the cache on each reply.">Cache</th><th>Total</th><th>Cost</th></tr></thead>
-    <tbody id="tok-by-session"></tbody></table></div>
+    <thead><tr><th>Session</th><th title="Share of everything used in the last 7 days — the weekly limit's window.">7 days</th><th title="Share of everything used in the last 5 hours — the short limit's window.">5 hours</th><th title="What the week's replies would cost at API prices — the weight the shares use.">Cost</th><th>Replies</th><th title="Input, output and cache reads, last 7 days.">Tokens</th></tr></thead>
+    <tbody id="use-by-session"></tbody></table></div>
   </div>
 
   <h2 title="Grouped by output size — bigger tasks take longer.">Speed by output size</h2>
