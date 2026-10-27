@@ -19,8 +19,11 @@ type Snapshot struct {
 	Tools     []ToolStat          `json:"tools"`
 	Recent    []RecentReply       `json:"recent"`
 	Windows   []ConsumptionWindow `json:"windows"`
-	Limits    Limits              `json:"limits"` // real remaining quota from the rate-limit headers
-	Updated   int64               `json:"updated"`
+	// TokensBySession is where the tokens went: each session's replies added up,
+	// most tokens first, over the same retained window as the totals above.
+	TokensBySession []SessionTokens `json:"tokens_by_session"`
+	Limits          Limits          `json:"limits"` // real remaining quota from the rate-limit headers
+	Updated         int64           `json:"updated"`
 	// SinceTS is when the oldest call we still hold happened. Turns, Sessions,
 	// TotalCost and TotalOut are all sums over that retained window rather than
 	// over all time, so the page has to be able to say how far back it reaches.
@@ -65,6 +68,22 @@ type LoadBucket struct {
 	// only at high load = a real regression to chase.
 	TokPerSec float64 `json:"tok_per_sec"`
 }
+
+// SessionTokens is one session's replies, added up.
+type SessionTokens struct {
+	Session     string  `json:"session"`
+	SessionName string  `json:"session_name,omitempty"`
+	Replies     int     `json:"replies"`
+	InTokens    float64 `json:"in_tokens"`
+	OutTokens   float64 `json:"out_tokens"`
+	CacheRead   float64 `json:"cache_read"`
+	Tokens      float64 `json:"tokens"` // in + out + cache_read, as in the windows
+	Cost        float64 `json:"cost"`
+	LastTS      int64   `json:"last_ts"`
+}
+
+// tokenSessionRows is how many sessions the tokens table lists.
+const tokenSessionRows = 10
 
 type ModelStat struct {
 	Model  string  `json:"model"`
@@ -137,6 +156,7 @@ func (s *Store) Snapshot() Snapshot {
 	// a process-lifetime map, so the "sessions seen" count matches the 2000-turn window it's
 	// shown beside (it used to keep climbing past the window) and can't grow without bound.
 	seen := map[string]struct{}{}
+	perSession := map[string]*SessionTokens{}
 
 	// Rolling consumption windows: accumulate any turn newer than each cutoff.
 	now := time.Now().Unix()
@@ -158,6 +178,18 @@ func (s *Store) Snapshot() Snapshot {
 		snap.TotalOut += t.OutTokens
 		if t.Session != "" {
 			seen[t.Session] = struct{}{}
+			ps := perSession[t.Session]
+			if ps == nil {
+				ps = &SessionTokens{Session: t.Session, SessionName: s.names[t.Session]}
+				perSession[t.Session] = ps
+			}
+			ps.Replies++
+			ps.InTokens += t.InTokens
+			ps.OutTokens += t.OutTokens
+			ps.CacheRead += t.CacheRead
+			ps.Tokens += t.InTokens + t.OutTokens + t.CacheRead
+			ps.Cost += t.CostUSD
+			ps.LastTS = max(ps.LastTS, t.TS)
 		}
 
 		if t.TS >= cut7d {
@@ -181,6 +213,19 @@ func (s *Store) Snapshot() Snapshot {
 		m.cost += t.CostUSD
 	}
 	snap.Sessions = len(seen)
+	for _, ps := range perSession {
+		snap.TokensBySession = append(snap.TokensBySession, *ps)
+	}
+	sort.Slice(snap.TokensBySession, func(i, j int) bool {
+		a, b := snap.TokensBySession[i], snap.TokensBySession[j]
+		if a.Tokens != b.Tokens {
+			return a.Tokens > b.Tokens
+		}
+		return a.Session < b.Session
+	})
+	if len(snap.TokensBySession) > tokenSessionRows {
+		snap.TokensBySession = snap.TokensBySession[:tokenSessionRows]
+	}
 
 	for _, name := range []string{"low", "medium", "high"} {
 		d := byBucket[name]
