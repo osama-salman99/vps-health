@@ -199,8 +199,8 @@ func TestUsageRanksSessionsByCost(t *testing.T) {
 	if snap.UsageSinceTS != now-7*24*3600 {
 		t.Fatalf("since = %d, want a week ago (%d)", snap.UsageSinceTS, now-7*24*3600)
 	}
-	if len(s.usage) != 3 {
-		t.Fatalf("%d slots kept, want 3 (the week-old one dropped)", len(s.usage))
+	if len(s.usage) != 4 {
+		t.Fatalf("%d slots kept, want 4 (the week-old one dropped; the no-session reply kept for the totals)", len(s.usage))
 	}
 }
 
@@ -223,10 +223,17 @@ func TestBucketOf(t *testing.T) {
 func TestConsumptionWindows(t *testing.T) {
 	s := newStore()
 	now := time.Now().Unix()
-	s.turns = []Turn{
+	for _, t := range []Turn{
 		{TS: now - 60, InTokens: 100, OutTokens: 50, CacheRead: 10, CostUSD: 0.01},       // in both windows
 		{TS: now - 6*3600, InTokens: 200, OutTokens: 80, CacheRead: 20, CostUSD: 0.02},   // 7d only (older than 5h)
 		{TS: now - 8*24*3600, InTokens: 999, OutTokens: 999, CacheRead: 999, CostUSD: 9}, // outside both
+	} {
+		s.addTurn(t)
+	}
+	// More replies than the turn window holds, three days back: the 7-day card
+	// must still count every one of them, not just what the window kept.
+	for i := 0; i < turnWindow; i++ {
+		s.addTurn(Turn{TS: now - 3*24*3600, Session: "busy", OutTokens: 1})
 	}
 	w := map[string]ConsumptionWindow{}
 	for _, x := range s.Snapshot().Windows {
@@ -235,8 +242,8 @@ func TestConsumptionWindows(t *testing.T) {
 	if w["5h"].Turns != 1 || w["5h"].Tokens != 160 || w["5h"].Cost != 0.01 {
 		t.Errorf("5h window = %+v, want 1 turn, 160 tokens, $0.01", w["5h"])
 	}
-	if w["7d"].Turns != 2 || w["7d"].Tokens != 460 {
-		t.Errorf("7d window = %+v, want 2 turns, 460 tokens", w["7d"])
+	if w["7d"].Turns != 2+turnWindow || w["7d"].Tokens != 460+turnWindow {
+		t.Errorf("7d window = %+v, want %d turns, %d tokens", w["7d"], 2+turnWindow, 460+turnWindow)
 	}
 }
 

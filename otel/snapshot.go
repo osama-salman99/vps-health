@@ -164,33 +164,13 @@ func (s *Store) Snapshot() Snapshot {
 	// shown beside (it used to keep climbing past the window) and can't grow without bound.
 	seen := map[string]struct{}{}
 
-	// Rolling consumption windows: accumulate any turn newer than each cutoff.
 	now := time.Now().Unix()
-	win5h := &ConsumptionWindow{Label: "5h"}
-	win7d := &ConsumptionWindow{Label: "7d"}
-	cut5h := now - 5*3600
-	cut7d := now - 7*24*3600
-	acc := func(w *ConsumptionWindow, t Turn) {
-		w.Turns++
-		w.InTokens += t.InTokens
-		w.OutTokens += t.OutTokens
-		w.CacheRead += t.CacheRead
-		w.Tokens += t.InTokens + t.OutTokens + t.CacheRead
-		w.Cost += t.CostUSD
-	}
 
 	for _, t := range s.turns {
 		snap.TotalCost += t.CostUSD
 		snap.TotalOut += t.OutTokens
 		if t.Session != "" {
 			seen[t.Session] = struct{}{}
-		}
-
-		if t.TS >= cut7d {
-			acc(win7d, t)
-			if t.TS >= cut5h {
-				acc(win5h, t)
-			}
 		}
 
 		b := bucketOf(t.OutTokens)
@@ -207,7 +187,7 @@ func (s *Store) Snapshot() Snapshot {
 		m.cost += t.CostUSD
 	}
 	snap.Sessions = len(seen)
-	snap.UsageBySession, snap.UsageSinceTS = s.usageBySession(now)
+	snap.UsageBySession, snap.Windows, snap.UsageSinceTS = s.usageBySession(now)
 
 	for _, name := range []string{"low", "medium", "high"} {
 		d := byBucket[name]
@@ -259,7 +239,6 @@ func (s *Store) Snapshot() Snapshot {
 
 	snap.Requests = requestStats(s.turns, s.names, now)
 
-	snap.Windows = []ConsumptionWindow{*win5h, *win7d}
 	snap.Limits = s.limits
 
 	// Recent replies, newest first, each carrying its session's name if we know it.
@@ -272,12 +251,24 @@ func (s *Store) Snapshot() Snapshot {
 	return snap
 }
 
-// usageBySession adds the slots up per session over the last seven days and the
-// last five hours, and drops slots that have aged out of the week.
-func (s *Store) usageBySession(now int64) ([]SessionUsage, int64) {
+// usageBySession adds the slots up per session and in total over the last seven
+// days and the last five hours, and drops slots that have aged out of the week.
+// The totals come from the slots rather than the turn window, which at a busy
+// pace holds well under a day — a "7d" card summed from it covered ten hours.
+func (s *Store) usageBySession(now int64) ([]SessionUsage, []ConsumptionWindow, int64) {
 	cut7d, cut5h := now-7*24*3600, now-5*3600
 	per := map[string]*SessionUsage{}
 	var total, total5h float64
+	win5h := ConsumptionWindow{Label: "5h"}
+	win7d := ConsumptionWindow{Label: "7d"}
+	acc := func(w *ConsumptionWindow, u *slotUse) {
+		w.Turns += u.Replies
+		w.InTokens += u.In
+		w.OutTokens += u.Out
+		w.CacheRead += u.Cache
+		w.Tokens += u.In + u.Out + u.Cache
+		w.Cost += u.Cost
+	}
 	for k, slot := range s.usage {
 		if k+usageSlot <= cut7d {
 			delete(s.usage, k)
@@ -288,13 +279,20 @@ func (s *Store) usageBySession(now int64) ([]SessionUsage, int64) {
 			if u.LastTS < cut7d {
 				continue
 			}
+			acc(&win7d, u)
+			if recent {
+				acc(&win5h, u)
+			}
+			if id == "" {
+				continue
+			}
 			x := per[id]
 			if x == nil {
 				x = &SessionUsage{Session: id, SessionName: s.names[id]}
 				per[id] = x
 			}
 			x.Replies += u.Replies
-			x.Tokens += u.Tokens
+			x.Tokens += u.In + u.Out + u.Cache
 			x.Cost += u.Cost
 			total += u.Cost
 			x.LastTS = max(x.LastTS, u.LastTS)
@@ -324,7 +322,7 @@ func (s *Store) usageBySession(now int64) ([]SessionUsage, int64) {
 	if len(out) > usageSessionRows {
 		out = out[:usageSessionRows]
 	}
-	return out, max(s.usageFrom, cut7d)
+	return out, []ConsumptionWindow{win5h, win7d}, max(s.usageFrom, cut7d)
 }
 
 func sum(d []float64) float64 {

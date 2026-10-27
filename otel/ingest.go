@@ -155,10 +155,13 @@ type Store struct {
 	usageFrom int64 // the oldest reply ever added, so the page can say when a short archive starts
 }
 
-// slotUse is one session's replies within one slot.
+// slotUse is one session's replies within one slot. Replies with no session id
+// get a slot entry too, under "", so the 5-hour and 7-day totals count them.
 type slotUse struct {
 	Replies int
-	Tokens  float64
+	In      float64
+	Out     float64
+	Cache   float64
 	Cost    float64
 	LastTS  int64
 }
@@ -239,29 +242,29 @@ func (s *Store) ingestLogs(p otlpLogs) {
 
 func (s *Store) addTurn(t Turn) {
 	s.turns = appendCapped(s.turns, t, turnWindow)
-	if t.Session != "" {
-		if s.usage == nil {
-			s.usage = map[int64]map[string]*slotUse{}
-		}
-		if s.usageFrom == 0 || t.TS < s.usageFrom {
-			s.usageFrom = t.TS
-		}
-		k := t.TS - t.TS%usageSlot
-		slot := s.usage[k]
-		if slot == nil {
-			slot = map[string]*slotUse{}
-			s.usage[k] = slot
-		}
-		u := slot[t.Session]
-		if u == nil {
-			u = &slotUse{}
-			slot[t.Session] = u
-		}
-		u.Replies++
-		u.Tokens += t.InTokens + t.OutTokens + t.CacheRead
-		u.Cost += t.CostUSD
-		u.LastTS = max(u.LastTS, t.TS)
+	if s.usage == nil {
+		s.usage = map[int64]map[string]*slotUse{}
 	}
+	if s.usageFrom == 0 || t.TS < s.usageFrom {
+		s.usageFrom = t.TS
+	}
+	k := t.TS - t.TS%usageSlot
+	slot := s.usage[k]
+	if slot == nil {
+		slot = map[string]*slotUse{}
+		s.usage[k] = slot
+	}
+	u := slot[t.Session]
+	if u == nil {
+		u = &slotUse{}
+		slot[t.Session] = u
+	}
+	u.Replies++
+	u.In += t.InTokens
+	u.Out += t.OutTokens
+	u.Cache += t.CacheRead
+	u.Cost += t.CostUSD
+	u.LastTS = max(u.LastTS, t.TS)
 	// The distinct-session count is derived from the retained window at Snapshot() time,
 	// not tracked here -- that keeps it bounded and consistent with the window.
 }
