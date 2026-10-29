@@ -29,8 +29,10 @@ import (
 // ports apart, so +5 never lands on a neighbour.
 const slotOffset = 5
 
-// Where the deployer writes each slotted service's Caddy upstream. The site block
-// in the Caddyfile imports "slots/<name>.caddy" in place of its reverse_proxy line.
+// Where the deployer writes each slotted service's Caddy upstream, as a single
+// "to <address>" line. The Caddyfile imports "slots/<name>.caddy" inside every
+// reverse_proxy or forward_auth block that reaches the service, so one file moves
+// them all (the login service is reached both ways).
 var slotsDir = "/etc/caddy/slots"
 
 // How long the old copy keeps its port after Caddy has moved on, so requests
@@ -124,7 +126,7 @@ func writeUpstream(s Service, slot string) error {
 	if err := os.MkdirAll(slotsDir, 0o755); err != nil {
 		return err
 	}
-	body := fmt.Sprintf("# Written by the vps-health deployer: %s is served by copy %s. Edits are overwritten.\nreverse_proxy %s\n",
+	body := fmt.Sprintf("# Written by the vps-health deployer: %s is served by copy %s. Edits are overwritten.\nto %s\n",
 		s.Name, slot, shiftPort(s.Upstream, slot))
 	p := filepath.Join(slotsDir, s.Name+".caddy")
 	tmp := p + ".tmp"

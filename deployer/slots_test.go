@@ -85,7 +85,7 @@ func TestSwitchSlotsMovesTrafficOnceHealthy(t *testing.T) {
 		t.Error("copy b should now be recorded as serving")
 	}
 	up, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.caddy"))
-	if !strings.Contains(string(up), "reverse_proxy 127.0.0.1:8245\n") {
+	if !strings.Contains(string(up), "to 127.0.0.1:8245\n") {
 		t.Errorf("caddy upstream = %q, want copy b's port", up)
 	}
 	if b, _ := os.ReadFile(slotJar(s, "b")); string(b) != "PK new release" {
@@ -118,7 +118,7 @@ func TestSwitchSlotsUndoesTheUpstreamWhenCaddyRefuses(t *testing.T) {
 		t.Fatal("a refused reload must fail the deploy")
 	}
 	up, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.caddy"))
-	if !strings.Contains(string(up), "reverse_proxy 127.0.0.1:8240\n") || activeSlot(s) != "a" {
+	if !strings.Contains(string(up), "to 127.0.0.1:8240\n") || activeSlot(s) != "a" {
 		t.Fatalf("upstream %q / slot %s, want copy a kept", up, activeSlot(s))
 	}
 	if last := (*calls)[len(*calls)-1]; last != "stop media-app@b.service" {
@@ -147,7 +147,7 @@ func TestSwitchSlotsBackToA(t *testing.T) {
 		t.Fatalf("calls %q, want copy a started and recorded", *calls)
 	}
 	up, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.caddy"))
-	if !strings.Contains(string(up), "reverse_proxy 127.0.0.1:8240\n") {
+	if !strings.Contains(string(up), "to 127.0.0.1:8240\n") {
 		t.Errorf("caddy upstream = %q, want copy a's port", up)
 	}
 }
