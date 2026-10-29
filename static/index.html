@@ -333,29 +333,44 @@
     text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
     display: inline-flex; align-items: center; gap: 5px;
   }
-  .load::before {
-    content: "mem"; font-size: 0.86em; font-weight: 700; opacity: .55;
-    letter-spacing: 0; margin-right: 1px;
-  }
   .load.calm   { color: var(--ink-faint); background: var(--panel-2); }
   .load.light  { color: var(--blue);  background: var(--blue-bg); }
   .load.medium { color: var(--amber); background: var(--amber-bg); }
   .load.heavy  { color: var(--red);   background: var(--red-bg); }
 
+  /* The card's facts sit in one inset panel, each as a small label over its value,
+     so they read as a block of figures rather than loose words wrapping down the card. */
   /* An infrastructure row's CPU figure, spaced off its memory figure. */
   .irow .cpu:not(:empty) { margin-left: .6em; }
   .card-meta {
-    margin-top: 9px; display: flex; flex-wrap: wrap; gap: 4px 9px;
-    font-size: 0.78rem; color: var(--ink-faint);
+    margin-top: 10px; padding: 8px 11px; border-radius: 10px;
+    background: var(--panel-2); border: 1px solid var(--line-soft);
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px 12px;
   }
-  .card-meta > span { white-space: nowrap; }   /* never split "health ok" across lines */
-  .card-meta .sep { width: 6px; }   /* a wider gap between groups, no glyph */
+  .card-meta:empty { display: none; }
+  .card-meta .mi { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .card-meta .mi-mem { grid-column: span 2; }
+  .card-meta .mi small {
+    font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--ink-faint); white-space: nowrap;
+  }
+  .card-meta .mi .v {
+    font-size: 0.84rem; font-weight: 600; color: var(--ink-soft); white-space: nowrap;
+    font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 5px;
+  }
+  /* Inside the panel the load level is a value like the others, coloured by level. */
+  .card-meta .mi .v .load { background: none; padding: 0; font-size: inherit; font-weight: 600;
+    letter-spacing: 0; text-transform: capitalize; }
+  .card-meta .mi .v .load.calm { color: var(--ink-soft); }
+  .card-meta .mi .v .cap { font-weight: 500; margin-left: -2px; }
   .card-meta b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
   /* A memory figure only means something next to the ceiling it dies at. */
   .card-meta b.warn { color: var(--amber); }
   .card-meta b.bad  { color: var(--red); }
   .card-meta .cap   { color: var(--ink-faint); }
-  .card-ver { margin-top: 7px; font-size: 0.74rem; font-family: var(--mono); color: var(--ink-faint); }
+  /* The running version as a tag, the way a release is labelled. */
+  .card-ver { margin-top: 8px; align-self: flex-start; font-size: 0.72rem; font-family: var(--mono); color: var(--ink-faint);
+    padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); width: max-content; max-width: 100%; }
   .card-ver .old { color: var(--amber); }
   .card-ver .new { color: var(--blue); }
 
@@ -939,7 +954,7 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
     .card-fold, .card-fold-in, .card-top::after { transition:none; }
   }
 
-  .apps .card:not(.expanded) .card-ver:not([hidden]) { display:block; margin-top:auto;
+  .apps .card:not(.expanded) .card-ver:not([hidden]) { display:block; margin-top:auto; padding:0; border:0;
     font-size:.74rem; color:#4f6f9c; }
   .apps .card:not(.expanded) .card-up { display:block; font-size:.74rem; font-weight:600;
     color:var(--green); }
@@ -2010,97 +2025,91 @@ function renderSplit(el, s) {
 // Starting hidden and revealing on load means a missing icon leaves no broken
 // image and no gap where one used to be.
 
-// The memory-load pill, shown on every card that has a cgroup to read so the
-// current level is always visible — calm included, just styled quiet. Absent only
-// when there is no pressure to read at all (a static site, or a kernel without
-// per-cgroup PSI). The word is graded on the server (calm/light/medium/heavy);
-// the tooltip carries the PSI numbers it was graded from.
+// The facts on a service card, in reading order. Memory load is shown on every card
+// that has a cgroup to read so the current level is always visible — calm included,
+// just styled quiet. Absent only when there is no pressure to read at all (a static
+// site, or a kernel without per-cgroup PSI). The word is graded on the server
+// (calm/light/medium/heavy); the tooltip carries the PSI numbers it was graded from.
 function metaItems(s) {
   const items = [];
   const p = s.mem_pressure;
-  if (p) {
-    items.push({ key: 'load', kind: 'load', level: p.level,
-      title: p.level === 'calm'
-        ? 'memory load calm — not waiting on memory'
-        : `memory load — stalled ${p.some.toFixed(0)}% of the last 60s` +
-          (p.full >= 1 ? ` (fully ${p.full.toFixed(0)}%)` : '') });
-  }
-  if (s.uptime_sec) items.push({ key: 'up', kind: 'up', val: fmtDuration(s.uptime_sec) });
   if (s.mem_mb) {
     // Against its own limit, when it has one: 400 MB is roomy for one service and
     // the edge of a throttle-and-thrash for the next. This is the number that was
     // missing when feed-c sat above its MemoryHigh for days.
     const pct = s.mem_max_mb ? 100 * s.mem_mb / s.mem_max_mb : 0;
-    items.push({ key: 'mem', kind: 'mem',
+    items.push({ key: 'mem', kind: 'mem', label: 'Memory',
       cls: pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '',
       colour: colourFor(s.name),
       val: fmtBytesMB(s.mem_mb),
       cap: s.mem_max_mb ? ` of ${fmtBytesMB(s.mem_max_mb)}` : '' });
-    // CPU sits on the same rows as memory, for the same reason: both come from the
-    // cgroup, so a row with one has the other. Shown even at 0%, rather than
-    // appearing only when busy — an item that comes and goes shifts everything
-    // beside it every ten seconds, and "this service is idle" is worth stating.
+  }
+  if (p) {
+    items.push({ key: 'load', kind: 'load', label: 'Memory load', level: p.level,
+      title: p.level === 'calm'
+        ? 'memory load calm — not waiting on memory'
+        : `memory load — stalled ${p.some.toFixed(0)}% of the last 60s` +
+          (p.full >= 1 ? ` (fully ${p.full.toFixed(0)}%)` : '') });
+  }
+  if (s.mem_mb) {
+    // CPU sits beside memory for the same reason: both come from the cgroup, so a
+    // card with one has the other. Shown even at 0%, rather than appearing only
+    // when busy — a fact that comes and goes shifts everything beside it every ten
+    // seconds, and "this service is idle" is worth stating.
     //
     // Deliberately not colour-graded. A service using CPU is a service doing work,
     // not a fault, and the workspace sits near 40% of the VPS all day by design;
     // painting that red would cry wolf on the normal state of this machine. The
     // alarm belongs to the overall figure at the top of the page.
-    items.push({ key: 'cpu', kind: 'cpu', val: fmtPct(s.cpu_pct),
+    items.push({ key: 'cpu', kind: 'cpu', label: 'CPU', val: fmtPct(s.cpu_pct),
       title: `${(s.cpu_pct || 0).toFixed(1)}% of the whole VPS, all cores together` });
   }
-  if (s.oom_kills)  items.push({ key: 'oom', html: `<b class="bad">${s.oom_kills}</b> OOM ${s.oom_kills === 1 ? 'kill' : 'kills'}` });
-  if (s.restarts)   items.push({ key: 'restarts', html: `<b>${s.restarts}</b> restarts` });
-  if (isStaticSite(s)) items.push({ key: 'static', html: 'static site' });
-  if (isOff(s))     items.push({ key: 'off', html: 'auto-start <b>disabled</b>' });
+  if (s.uptime_sec) items.push({ key: 'up', kind: 'up', label: 'Up for', val: fmtDuration(s.uptime_sec) });
   // Mid-deploy the health check fails because the unit is stopped on purpose;
   // reporting that as "health failing" states a symptom of nothing.
-  if (s.has_health && !isDeploying(s)) items.push({ key: 'health', html: s.http_ok ? 'health <b>ok</b>' : 'health <b>failing</b>' });
+  if (s.has_health && !isDeploying(s)) items.push({ key: 'health', label: 'Health', html: s.http_ok ? 'ok' : '<b class="bad">failing</b>' });
+  if (s.oom_kills)  items.push({ key: 'oom', label: s.oom_kills === 1 ? 'OOM kill' : 'OOM kills', html: `<b class="bad">${s.oom_kills}</b>` });
+  if (s.restarts)   items.push({ key: 'restarts', label: 'Restarts', html: String(s.restarts) });
+  if (isStaticSite(s)) items.push({ key: 'static', label: 'Kind', html: 'Static site' });
+  if (isOff(s))     items.push({ key: 'off', label: 'Auto-start', html: '<b class="warn">disabled</b>' });
   return items;
 }
 
-/* The meta line under a card name. Uptime and the memory figure move on every
-   frame while the rest of the line does not, so each item owns its element and
-   only the ticking numbers get written. The separators between items are keyed
-   too, so adding or dropping an item does not disturb the ones around it. */
+/* The facts panel under a card name: one labelled cell per fact, inside an inset
+   panel, so the figures read as one block instead of loose words wrapping down the
+   card. Uptime and the memory figure move on every frame while the rest does not,
+   so each cell owns its element and only the ticking numbers get written. */
 function syncMeta(host, s) {
-  // Separators are elements, not a CSS ::before: as their own flex items they
-  // wrap the way they always did, instead of a dot being dragged to the start of
-  // a wrapped line. Keying each one to the item it precedes keeps them stable.
-  const items = [];
-  for (const it of metaItems(s)) {
-    if (it.kind !== 'load' && items.length && items[items.length - 1].kind !== 'load') {
-      items.push({ key: 'sep:' + it.key, sep: true });
-    }
-    items.push(it);
-  }
-  syncList(host, items,
+  syncList(host, metaItems(s),
     (it) => {
-      if (it.sep) return h('span', 'sep');
-      if (it.kind === 'load') return h('span');
-      const el = h('span', 'mi');
-      if (it.kind === 'up') el.append(document.createTextNode('up '), h('b'));
-      else if (it.kind === 'mem') el.append(h('i', 'sw'), document.createTextNode(' '), h('b'), h('span', 'cap'));
-      else if (it.kind === 'cpu') el.append(h('b'), document.createTextNode(' cpu'));
+      const el = h('span', 'mi mi-' + (it.kind || it.key));
+      const label = h('small');
+      label.textContent = it.label;
+      const v = h('span', 'v');
+      if (it.kind === 'mem') v.append(h('i', 'sw'), h('b'), h('span', 'cap'));
+      else if (it.kind) v.append(h('b'));
+      el.append(label, v);
       return el;
     },
     (el, it) => {
-      if (it.sep) return;
+      setText(el.children[0], it.label);
+      const v = el.children[1];
       if (it.kind === 'load') {
-        setClass(el, 'load ' + it.level);
+        setClass(v.children[0], 'load ' + it.level);
         setAttr(el, 'title', it.title);
-        setText(el, it.level);
+        setText(v.children[0], it.level);
       } else if (it.kind === 'up') {
-        setText(el.children[0], it.val);
+        setText(v.children[0], it.val);
       } else if (it.kind === 'cpu') {
-        setText(el.children[0], it.val);
+        setText(v.children[0], it.val);
         setAttr(el, 'title', it.title);
       } else if (it.kind === 'mem') {
-        setStyle(el.children[0], 'background', it.colour);
-        setClass(el.children[1], it.cls);
-        setText(el.children[1], it.val);
-        setText(el.children[2], it.cap);
+        setStyle(v.children[0], 'background', it.colour);
+        setClass(v.children[1], it.cls);
+        setText(v.children[1], it.val);
+        setText(v.children[2], it.cap);
       } else {
-        setHTML(el, it.html);
+        setHTML(v, it.html);
       }
     });
 }
