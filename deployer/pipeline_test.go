@@ -55,3 +55,17 @@ func TestPipelineFollowsAPushToLive(t *testing.T) {
 		t.Errorf("typical build = %v, want 40", p.TypicalBuildSec)
 	}
 }
+
+func TestSessionLinkFromCommitMessage(t *testing.T) {
+	cases := map[string]string{
+		"Fix it\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01ExampleTrailerId": "session_01ExampleTrailerId",
+		"Fix it\n\nClaude-Session: https://claude.ai/code/session_01A\n\nClaude-Session: https://claude.ai/code/session_01B\n":              "session_01B",
+		"Fix it by hand": "",
+		"See Claude-Session: https://claude.ai/code/session_01X in the text": "",
+	}
+	for msg, want := range cases {
+		if got := sessionLink(msg); got != want {
+			t.Errorf("sessionLink(%q) = %q, want %q", msg, got, want)
+		}
+	}
+}

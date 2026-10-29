@@ -23,6 +23,7 @@ type sessionListing struct {
 	Sessions []struct {
 		Title     string `json:"title"`
 		SessionID string `json:"session_id"`
+		BridgeID  string `json:"bridge_id"` // the id in its claude.ai link, which commits name
 	} `json:"sessions"`
 }
 
@@ -35,7 +36,7 @@ func (s *Store) RunSessionNames(interval time.Duration) {
 	client := &http.Client{Timeout: 4 * time.Second}
 	var lastErr string
 	fetch := func() {
-		names, err := fetchSessionNames(client, url)
+		names, links, err := fetchSessionNames(client, url)
 		if err != nil {
 			// Log a change of state only — the poll is frequent and a controller
 			// restart would otherwise fill the journal with the same line.
@@ -46,7 +47,7 @@ func (s *Store) RunSessionNames(interval time.Duration) {
 			return
 		}
 		lastErr = ""
-		s.mergeNames(names)
+		s.mergeNames(names, links)
 	}
 	fetch()
 	for range time.Tick(interval) {
@@ -60,7 +61,7 @@ func (s *Store) RunSessionNames(interval time.Duration) {
 // name we already learned for it. A rename still wins — the fresh listing is
 // written over the old entry. The reset is only a backstop so the map cannot
 // grow forever.
-func (s *Store) mergeNames(names map[string]string) {
+func (s *Store) mergeNames(names, links map[string]string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.names == nil || len(s.names) > 1000 {
@@ -69,23 +70,43 @@ func (s *Store) mergeNames(names map[string]string) {
 	for id, name := range names {
 		s.names[id] = name
 	}
+	if s.links == nil || len(s.links) > 1000 {
+		s.links = make(map[string]string, len(links))
+	}
+	for id, name := range links {
+		s.links[id] = name
+	}
 }
 
-func fetchSessionNames(client *http.Client, url string) (map[string]string, error) {
+// NameForLink is the name of the session whose claude.ai link carries this id
+// ("session_01…"), or "" when no session we have seen had it. Every commit a
+// session makes ends with that link, which is how a deploy is traced back to
+// the session that pushed it.
+func (s *Store) NameForLink(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.links[id]
+}
+
+func fetchSessionNames(client *http.Client, url string) (map[string]string, map[string]string, error) {
 	resp, err := client.Get(url)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer resp.Body.Close()
 	var listing sessionListing
 	if err := json.NewDecoder(resp.Body).Decode(&listing); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	names := make(map[string]string, len(listing.Sessions))
+	links := make(map[string]string, len(listing.Sessions))
 	for _, sess := range listing.Sessions {
 		if sess.SessionID != "" && sess.Title != "" {
 			names[sess.SessionID] = sess.Title
+			if sess.BridgeID != "" {
+				links[sess.BridgeID] = sess.Title
+			}
 		}
 	}
-	return names, nil
+	return names, links, nil
 }

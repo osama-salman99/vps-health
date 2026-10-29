@@ -103,19 +103,22 @@ func TestRecentCarriesTheSessionName(t *testing.T) {
 // and entries missing either are no use to the page.
 func TestSessionNamesFromController(t *testing.T) {
 	body := `{"ok":true,"sessions":[
-	  {"title":"Health","session_id":"aaa","live":true},
+	  {"title":"Health","session_id":"aaa","bridge_id":"session_01abc","live":true},
 	  {"title":"","session_id":"bbb"},
 	  {"title":"VPS","session_id":""}]}`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, body)
 	}))
 	defer srv.Close()
-	names, err := fetchSessionNames(srv.Client(), srv.URL)
+	names, links, err := fetchSessionNames(srv.Client(), srv.URL)
 	if err != nil {
 		t.Fatalf("fetch: %v", err)
 	}
 	if len(names) != 1 || names["aaa"] != "Health" {
 		t.Errorf("got %v, want just aaa->Health", names)
+	}
+	if len(links) != 1 || links["session_01abc"] != "Health" {
+		t.Errorf("got links %v, want just session_01abc->Health", links)
 	}
 }
 
@@ -124,8 +127,11 @@ func TestSessionNamesFromController(t *testing.T) {
 // listing that does mention it still takes effect.
 func TestSessionNamesSurviveDroppingOffTheListing(t *testing.T) {
 	s := newStore()
-	s.mergeNames(map[string]string{"old": "Health", "cur": "Sessions"})
-	s.mergeNames(map[string]string{"cur": "Deploy"})
+	s.mergeNames(map[string]string{"old": "Health", "cur": "Sessions"}, map[string]string{"session_01old": "Health"})
+	s.mergeNames(map[string]string{"cur": "Deploy"}, nil)
+	if s.NameForLink("session_01old") != "Health" {
+		t.Errorf("dropped session lost its link name: %v", s.links)
+	}
 	if s.names["old"] != "Health" {
 		t.Errorf("dropped session lost its name: %v", s.names)
 	}

@@ -148,6 +148,7 @@ type Store struct {
 	limits Limits            // real rate-limit quota, refreshed by RunLimits
 	hdr    Limits            // the last header probe on its own, which RunLimits merges usage reads onto
 	names  map[string]string // session id -> the name it was given, from the session controller
+	links  map[string]string // the id in a session's claude.ai link -> that same name
 	// usage is each session's consumption in usageSlot-long slots, keyed by the
 	// slot's start. The turn window above holds well under a day at a busy pace,
 	// so "which sessions used the week's limit" needs its own running totals.

@@ -109,6 +109,7 @@ func main() {
 	// Ask the session controller what each session is called, so the Claude page
 	// can list "Health" rather than a piece of a random id.
 	go telemetry.RunSessionNames(time.Minute)
+	deployer.SessionName = telemetry.NameForLink
 
 	// Watch the portal APIs' published OpenAPI specs and page on a contract change
 	// (e.g. a newly-required parameter) before it breaks a live application.

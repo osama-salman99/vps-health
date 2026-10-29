@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -20,9 +21,10 @@ import (
 // Pipeline is one push on its way to being live, as the Overview shows it.
 type Pipeline struct {
 	Name  string `json:"name"`
-	SHA   string `json:"sha"`   // short commit id
-	Title string `json:"title"` // first line of the commit message
-	URL   string `json:"url"`   // the build on GitHub
+	SHA   string `json:"sha"`          // short commit id
+	Title string `json:"title"`        // first line of the commit message
+	By    string `json:"by,omitempty"` // the Claude session that made the commit, by name
+	URL   string `json:"url"`          // the build on GitHub
 	// Stage is queued / building / releasing / waiting (released, deploy not
 	// started) / deploying / live / build_failed / deploy_failed.
 	Stage       string `json:"stage"`
@@ -406,6 +408,24 @@ func typicalBuild(runs []ghRun, jobSec map[int64]float64) float64 {
 
 // Pipelines lists every push still on its way, plus ones that just landed or
 // failed, newest first.
+// SessionName turns the id in a session's claude.ai link into the name that
+// session goes by; main wires it to the telemetry store, which learns both from
+// the session controller. Unset, or for a link it has never seen, it says "".
+var SessionName = func(link string) string { return "" }
+
+// Every commit a Claude session makes ends with a line linking back to it.
+var sessionLine = regexp.MustCompile(`(?m)^Claude-Session: https://claude\.ai/code/(session_[A-Za-z0-9]+)\s*$`)
+
+// sessionLink is the id in a commit message's Claude-Session line, or "" for a
+// commit made by hand. The last such line wins, as a rebase can stack them.
+func sessionLink(msg string) string {
+	m := sessionLine.FindAllStringSubmatch(msg, -1)
+	if len(m) == 0 {
+		return ""
+	}
+	return m[len(m)-1][1]
+}
+
 func Pipelines() []Pipeline {
 	now := time.Now().Unix()
 	out := []Pipeline{}
@@ -422,6 +442,9 @@ func Pipelines() []Pipeline {
 		}
 		buildsMu.Unlock()
 		if p, show := pipelineFor(s.Name, copyRB, ds, now); show {
+			if link := sessionLink(copyRB.runs[0].HeadCommit.Message); link != "" {
+				p.By = SessionName(link)
+			}
 			// The recorded pushes are the estimate wherever there are any; GitHub's
 			// job times and the last deploy only fill in until there are.
 			if b, d := Estimates(s.Name); b > 0 || d > 0 {

@@ -2718,8 +2718,10 @@ function setConn(live, text) {
       // title keeps the link's own slower tooltip from popping up on top.
       const hint = legsHint(p, now);
       for (const el of [bar, t]) { setAttr(el, 'data-tip', hint); setAttr(el, 'title', hint ? '' : null); }
-      const at = a.children[5], started = p.started ? 'Started ' + exact(p.started) : null;
-      setText(at, p.started ? 'started ' + since(p.started, now) : '');
+      // Which Claude session pushed it, when the commit says so and the name is known.
+      const by = p.by ? ' by ' + p.by : '';
+      const at = a.children[5], started = p.started ? 'Started ' + exact(p.started) + (p.by ? ' by the ' + p.by + ' session' : '') : null;
+      setText(at, p.started ? 'started ' + since(p.started, now) + by : '');
       setAttr(at, 'data-tip', started); setAttr(at, 'title', started ? '' : null);
     });
   };
