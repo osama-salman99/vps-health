@@ -572,7 +572,10 @@ function render(d) {
         setAttr(pbar, 'span', String(spanOf[key] || ''));
         pbar.update(lim);
         setText(spent.children[0].firstChild, used.toFixed(0)+'%');
-        setText(spent.children[1], 'resets in ' + until(lim.reset));
+        // A model's limit is read less reliably than the shared ones and can be
+        // left over from before a restart, so an old one says how old it is.
+        const stale = lim.checked && Date.now()/1000 - lim.checked > 300;
+        setText(spent.children[1], 'resets in ' + until(lim.reset) + (stale ? ', checked ' + ago(lim.checked) : ''));
       } else {
         setText(err, L.err || 'probe pending…');
       }

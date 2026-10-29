@@ -144,7 +144,11 @@ func withUsage(hdr Limits, u usageReading) Limits {
 	out.OK, out.Err, out.Fetched = true, "", u.Fetched
 	out.FiveH = mergeWindow(hdr.FiveH, u.FiveH)
 	out.SevenD = mergeWindow(hdr.SevenD, u.SevenD)
-	out.Models = u.Models
+	out.Models = make([]ModelLimit, len(u.Models))
+	for i, m := range u.Models {
+		m.Checked = u.Fetched
+		out.Models[i] = m
+	}
 
 	switch {
 	case out.FiveH.Status == "rejected" || out.SevenD.Status == "rejected":

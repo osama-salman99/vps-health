@@ -35,7 +35,8 @@ type Limits struct {
 
 // ModelLimit is a weekly limit that counts only one model's use.
 type ModelLimit struct {
-	Name string `json:"name"` // the model's display name, e.g. "Fable"
+	Name    string `json:"name"`              // the model's display name, e.g. "Fable"
+	Checked int64  `json:"checked,omitempty"` // unix secs it was read; may predate a restart
 	LimitWindow
 }
 
@@ -64,6 +65,9 @@ func (s *Store) RunLimits(container string, usageEvery, probeEvery time.Duration
 		return
 	}
 	var lastProbe, usagePausedUntil time.Time
+	s.mu.Lock()
+	s.limits.Models = loadModelLimits(modelLimitsFile, time.Now())
+	s.mu.Unlock()
 	tick := func() {
 		now := time.Now()
 		probed, probeOK := false, false
@@ -93,6 +97,9 @@ func (s *Store) RunLimits(container string, usageEvery, probeEvery time.Duration
 			if uerr != nil {
 				log.Printf("claude usage read failed: %v", uerr)
 			}
+		}
+		if uerr == nil && len(u.Models) > 0 {
+			saveModelLimits(modelLimitsFile, withUsage(Limits{}, u).Models)
 		}
 
 		s.mu.Lock()
