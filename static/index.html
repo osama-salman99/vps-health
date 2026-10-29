@@ -343,7 +343,7 @@
   /* The card's facts: two bars with their figures, then icon chips. */
   .card-meta { margin-top: 10px; display: flex; flex-direction: column; gap: 7px; }
   .card-meta:empty { display: none; }
-  .card-meta svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor;
+  .card-meta svg, .pipe svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor;
     stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .card-meta .gauge { display: flex; align-items: center; gap: 9px; color: var(--ink-faint); }
   .card-meta .track { flex: 1; min-width: 0; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
@@ -355,9 +355,9 @@
   .card-meta .gauge.warn .num b { color: var(--amber); }
   .card-meta .gauge.bad  .num b { color: var(--red); }
   .card-meta .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-  .card-meta .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 6px; border-radius: 999px;
+  .card-meta .chip, .pipe .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 6px; border-radius: 999px;
     font-size: 0.76rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-soft); background: var(--panel-2); }
-  .card-meta .chip svg { width: 13px; height: 13px; }
+  .card-meta .chip svg, .pipe .chip svg { width: 13px; height: 13px; }
   .card-meta .chip.fresh { color: var(--blue); background: var(--blue-bg); }
   .card-meta .chip.warn  { color: var(--amber); background: var(--amber-bg); }
   .card-meta .chip.bad   { color: var(--red); background: var(--red-bg); }
@@ -722,7 +722,8 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .pipe .ps { grid-area:stage; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pipe .pe { grid-area:time; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .pipe .pe b { color:var(--ink); font-weight:650; }
-.pipe .pt { grid-area:at; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pipe .pt { grid-area:at; display:flex; gap:6px; justify-content:flex-end; white-space:nowrap; }
+.pipe .pe { display:inline-flex; align-items:center; justify-content:flex-end; gap:5px; }
 .pipe .pbar { grid-area:bar; display:flex; gap:2px; }
 .pipe .pbar > span { height:6px; border-radius:3px; background:var(--line-soft); overflow:hidden; min-width:12px; }
 .pipe .pbar i { display:block; height:100%; width:0; border-radius:3px; background:var(--blue);
@@ -730,6 +731,7 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .pipe.live .pbar i { background:var(--green-solid); }
 .pipe.fail .pbar i { background:var(--red-solid); }
 .pipe.fail .ps { color:var(--red); }
+.pipe.live .ps { font-family:var(--mono, ui-monospace, monospace); }
 /* Instant hover line on the bar and the time — the browser's own tooltip waits ~1 s. */
 .pipe .pbar, .pipe .pe, .pipe .pt { position:relative; }
 .pipe [data-tip]::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 6px); right:0;
@@ -2036,6 +2038,8 @@ const ICON = {
   wait: '<path d="M4.5 2h7M4.5 14h7M5.5 2c0 3.5 5 3.5 5 6s-5 2.5-5 6M10.5 2c0 3.5-5 3.5-5 6"/>',
   off: '<path d="M8 2v5.5M4.6 4.4a5 5 0 1 0 6.8 0"/>',
   file: '<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>',
+  timer: '<circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 2h3M12.2 4.8l1-1"/>',
+  claude: '<path d="M8 2v12M2.8 5l10.4 6M2.8 11l10.4-6"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[k]}</svg>`;
 const times = (n) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
@@ -2633,7 +2637,7 @@ function setConn(live, text) {
     releasing: 'Publishing release',
     waiting: 'Released and waiting to deploy',
     deploying: 'Deploying ' + (p.tag || ''),
-    live: p.tag ? 'Live as ' + p.tag : 'Live',
+    live: p.tag || 'Live',
     build_failed: p.step === 'cancelled' ? 'Build cancelled' : 'Build failed',
     deploy_failed: p.retrying ? 'Deploy failed and will retry' : 'Deploy failed',
   })[p.stage] || p.stage;
@@ -2706,17 +2710,18 @@ function setConn(live, text) {
       setStyle(bar.children[0].firstChild, 'width', (100*b).toFixed(1) + '%');
       setStyle(bar.children[1].firstChild, 'width', (100*d).toFixed(1) + '%');
       const t = a.children[4];
-      if (running(p)) setHTML(t, `<b>${dur(now - p.started)}</b> of ~${approx(B + D)}`);
-      else if (p.stage === 'live') setHTML(t, `took <b>${dur((p.live_at || now) - p.started)}</b>`);
-      else setHTML(t, `${dur(now - (p.built_at || p.started))} ago`);
+      if (running(p)) setHTML(t, `${icon('timer')}<span><b>${dur(now - p.started)}</b> / ~${approx(B + D)}</span>`);
+      else if (p.stage === 'live') setHTML(t, `${icon('timer')}<b>${dur((p.live_at || now) - p.started)}</b>`);
+      else setHTML(t, `${icon('clock')}<span>${dur(now - (p.built_at || p.started))}</span>`);
       // Hovering the bar or the time shows each leg's duration; the empty
       // title keeps the link's own slower tooltip from popping up on top.
       const hint = legsHint(p, now);
       for (const el of [bar, t]) { setAttr(el, 'data-tip', hint); setAttr(el, 'title', hint ? '' : null); }
       // Which Claude session pushed it, when the commit says so and the name is known.
-      const by = p.by ? ' by ' + p.by : '';
       const at = a.children[5], started = p.started ? 'Started ' + exact(p.started) + (p.by ? ' by the ' + p.by + ' session' : '') : null;
-      setText(at, p.started ? 'started ' + since(p.started, now) + by : '');
+      const ago = p.started ? since(p.started, now).replace(' ago', '').replace('just now', 'now') : '';
+      setHTML(at, (ago ? `<span class="chip">${icon('clock')}${ago}</span>` : '')
+        + (p.by ? `<span class="chip">${icon('claude')}${esc(p.by)}</span>` : ''));
       setAttr(at, 'data-tip', started); setAttr(at, 'title', started ? '' : null);
     });
   };
