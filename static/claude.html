@@ -512,7 +512,13 @@ function render(d) {
      rest of a window card does not, so each card keeps its elements and only
      those two figures get rewritten. It is also what lets the usage bar animate:
      a bar that is rebuilt starts at its new width and slides nowhere. */
-  syncList($('windows'), (d.windows||[]).map(w => ({ key: w.label, w })),
+  // A plan that also limits one model by itself
+  // gets a card per such limit after the shared ones. Use isn't kept per model,
+  // so those cards show the quota without the replies-and-cost line.
+  const models = L.models || [];
+  models.forEach(m => { const k = 'm:' + m.name; winLabel[k] = m.name + ' weekly limit'; limOf[k] = m; spanOf[k] = 7*86400; });
+  syncList($('windows'), (d.windows||[]).map(w => ({ key: w.label, w }))
+      .concat(models.map(m => ({ key: 'm:' + m.name, w: null }))),
     () => {
       const el = h('div', 'win');
       const head = h('div', 'h');
@@ -571,6 +577,8 @@ function render(d) {
         setText(err, L.err || 'probe pending…');
       }
 
+      setStyle(brk, 'display', w ? '' : 'none');
+      if (!w) return;
       const cells = [[w.turns+' replies', null], ['in ', tok(w.in_tokens)], ['out ', tok(w.out_tokens)],
                      ['cache ', tok(w.cache_read)], ['cost ', usd(w.cost)]];
       cells.forEach(([txt, bold], i) => {

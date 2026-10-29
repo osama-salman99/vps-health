@@ -27,6 +27,16 @@ type Limits struct {
 	Representative string      `json:"representative"` // binding window: five_hour | seven_day
 	FiveH          LimitWindow `json:"five_h"`
 	SevenD         LimitWindow `json:"seven_d"`
+	// Models are the weekly limits the plan sets on one model by itself,
+	// on top of the shared weekly one. Only the usage address reports them,
+	// so they are empty until its first read, and absent on a plan without one.
+	Models []ModelLimit `json:"models,omitempty"`
+}
+
+// ModelLimit is a weekly limit that counts only one model's use.
+type ModelLimit struct {
+	Name string `json:"name"` // the model's display name, e.g. "Fable"
+	LimitWindow
 }
 
 // LimitWindow is one rate-limit window: how much of it is used and when it resets.
@@ -91,7 +101,11 @@ func (s *Store) RunLimits(container string, usageEvery, probeEvery time.Duration
 		case uerr == nil:
 			s.limits = withUsage(s.hdr, u)
 		case probeOK:
+			// The probe's headers carry no per-model limits, so the last ones
+			// read stay up until the usage address answers again.
+			models := s.limits.Models
 			s.limits = s.hdr
+			s.limits.Models = models
 		case probed:
 			// Both sources failed this round: keep the numbers, flag them stale.
 			s.limits.OK = false

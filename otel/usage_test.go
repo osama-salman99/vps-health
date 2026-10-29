@@ -112,3 +112,35 @@ func TestWithUsageWithoutProbe(t *testing.T) {
 		t.Errorf("usage-only reading incomplete: %+v", got)
 	}
 }
+
+// A plan with a limit on one model lists it in "limits" with the model's name;
+// the shared session and weekly entries in the same list are not repeated.
+func TestParseUsageModelLimit(t *testing.T) {
+	body := `{"five_hour":{"utilization":10.0,"resets_at":null},"seven_day":{"utilization":26.0,"resets_at":null},
+"limits":[{"kind":"session","percent":10,"severity":"normal","resets_at":null,"scope":null},
+{"kind":"weekly_all","percent":26,"severity":"normal","resets_at":null,"scope":null},
+{"kind":"weekly_scoped","percent":40,"severity":"normal","resets_at":"2030-01-07T00:00:00.000000+00:00",
+ "scope":{"model":{"id":null,"display_name":"Fable"},"surface":null}},
+{"kind":"weekly_scoped","percent":100,"severity":"critical","resets_at":null,"scope":{"model":{"display_name":"Other"}}},
+{"kind":"weekly_scoped","percent":10,"severity":"normal","resets_at":null,"scope":{"model":null,"surface":"cowork"}}]}`
+	u, err := parseUsage([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(u.Models) != 2 {
+		t.Fatalf("models = %+v, want Fable and Other", u.Models)
+	}
+	f := u.Models[0]
+	if f.Name != "Fable" || f.Utilization != 0.40 || f.Reset != 1893974400 || f.Status != "allowed" {
+		t.Errorf("Fable = %+v", f)
+	}
+	if u.Models[1].Status != "rejected" {
+		t.Errorf("a full model limit should read as over limit: %+v", u.Models[1])
+	}
+	if got := withUsage(probeAt("allowed", 1000), u); len(got.Models) != 2 {
+		t.Errorf("withUsage dropped the model limits: %+v", got.Models)
+	}
+	if u, _ := parseUsage([]byte(usageReply)); len(u.Models) != 0 {
+		t.Errorf("a plan without model limits should report none: %+v", u.Models)
+	}
+}

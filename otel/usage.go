@@ -27,6 +27,7 @@ type usageReading struct {
 	Fetched int64
 	FiveH   usageWindow
 	SevenD  usageWindow
+	Models  []ModelLimit
 }
 
 type usageWindow struct {
@@ -77,6 +78,19 @@ func parseUsage(body []byte) (usageReading, error) {
 	var r struct {
 		FiveHour *window `json:"five_hour"`
 		SevenDay *window `json:"seven_day"`
+		// The same windows again as a list, which also holds the limits scoped
+		// to one model — the only place the reply names them.
+		Limits []struct {
+			Kind     string   `json:"kind"`
+			Percent  *float64 `json:"percent"`
+			Severity string   `json:"severity"`
+			ResetsAt *string  `json:"resets_at"`
+			Scope    *struct {
+				Model *struct {
+					DisplayName string `json:"display_name"`
+				} `json:"model"`
+			} `json:"scope"`
+		} `json:"limits"`
 	}
 	if err := json.Unmarshal(body, &r); err != nil {
 		return usageReading{}, fmt.Errorf("parse usage: %w", err)
@@ -98,7 +112,24 @@ func parseUsage(body []byte) (usageReading, error) {
 	if !ok5 || !ok7 {
 		return usageReading{}, errors.New("usage reply has no 5-hour or weekly figure")
 	}
-	return usageReading{Fetched: time.Now().Unix(), FiveH: five, SevenD: seven}, nil
+	out := usageReading{Fetched: time.Now().Unix(), FiveH: five, SevenD: seven}
+	for _, l := range r.Limits {
+		if l.Kind != "weekly_scoped" || l.Percent == nil || l.Scope == nil || l.Scope.Model == nil ||
+			l.Scope.Model.DisplayName == "" {
+			continue
+		}
+		w, _ := conv(&window{Utilization: l.Percent, ResetsAt: l.ResetsAt})
+		// No header names these, so the reply's own severity is the only label.
+		w2 := LimitWindow{Utilization: w.Utilization, Reset: w.Reset, Status: "allowed"}
+		switch {
+		case w.Utilization >= 1:
+			w2.Status = "rejected"
+		case l.Severity != "" && l.Severity != "normal":
+			w2.Status = "allowed_warning"
+		}
+		out.Models = append(out.Models, ModelLimit{Name: l.Scope.Model.DisplayName, LimitWindow: w2})
+	}
+	return out, nil
 }
 
 // withUsage lays a fresh usage reading over the last header probe. The numbers
@@ -113,6 +144,7 @@ func withUsage(hdr Limits, u usageReading) Limits {
 	out.OK, out.Err, out.Fetched = true, "", u.Fetched
 	out.FiveH = mergeWindow(hdr.FiveH, u.FiveH)
 	out.SevenD = mergeWindow(hdr.SevenD, u.SevenD)
+	out.Models = u.Models
 
 	switch {
 	case out.FiveH.Status == "rejected" || out.SevenD.Status == "rejected":
