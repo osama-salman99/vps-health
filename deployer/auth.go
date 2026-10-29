@@ -52,6 +52,9 @@ func sameOriginOnly(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+// SameOriginOnly is sameOriginOnly for other packages' mutating routes.
+func SameOriginOnly(w http.ResponseWriter, r *http.Request) bool { return sameOriginOnly(w, r) }
+
 func RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if authenticated(r) {

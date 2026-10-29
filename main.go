@@ -116,6 +116,8 @@ func main() {
 
 	// Read the Raspberry Pi at home over its tunnel every 30 seconds, for the Pi tab.
 	go pi.Run()
+	// And every 3 hours, have it test the home internet's speed (see pi/speed.go).
+	go pi.RunSpeed()
 
 	// Alerts go straight to the Health home-screen app once a phone has signed up.
 	ntfy.Push = push.Send
@@ -199,6 +201,7 @@ func main() {
 	mux.HandleFunc("/pi", deployer.RequireAuth(serveStaticFile("static/pi.html", "text/html; charset=utf-8")))
 	mux.HandleFunc("/api/pi", deployer.RequireAuth(pi.Handle))
 	mux.HandleFunc("/api/pi/live", deployer.RequireAuth(pi.HandleLive))
+	mux.HandleFunc("/api/pi/speed", deployer.RequireAuth(pi.HandleSpeed))
 
 	// Builds tab: every recorded push, from commit to live.
 	mux.HandleFunc("/builds", deployer.RequireAuth(serveStaticFile("static/builds.html", "text/html; charset=utf-8")))
