@@ -231,7 +231,7 @@
   /* An unstacked, ranked read of the same bar: one row per slice, biggest first,
      each with a mini proportion bar (scaled to the largest slice) so the order is
      legible at a glance and the row uses its width instead of stranding the value
-     far to the right. Four fixed columns — swatch · label · bar · value — keep
+     far to the right. Four fixed columns — swatch, label, bar, value — keep
      everything aligned like a small horizontal bar chart; inline-grid keeps the
      whole block only as wide as it needs rather than stretching across the page. */
   .mem-legend { display: inline-grid;
@@ -342,12 +342,14 @@
   .load.medium { color: var(--amber); background: var(--amber-bg); }
   .load.heavy  { color: var(--red);   background: var(--red-bg); }
 
+  /* An infrastructure row's CPU figure, spaced off its memory figure. */
+  .irow .cpu:not(:empty) { margin-left: .6em; }
   .card-meta {
     margin-top: 9px; display: flex; flex-wrap: wrap; gap: 4px 9px;
     font-size: 0.78rem; color: var(--ink-faint);
   }
   .card-meta > span { white-space: nowrap; }   /* never split "health ok" across lines */
-  .card-meta .sep { color: var(--line); }
+  .card-meta .sep { width: 6px; }   /* a wider gap between groups, no glyph */
   .card-meta b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
   /* A memory figure only means something next to the ceiling it dies at. */
   .card-meta b.warn { color: var(--amber); }
@@ -411,6 +413,7 @@
   /* A qualifier after a panel's name — how often the numbers underneath are
      actually read. Written as ordinary words rather than in the title's small
      capitals, so it reads as a note and not as part of the name. */
+  .panel-head .t .tname + small { margin-left: .45em; }
   .panel-head .t small { text-transform: none; letter-spacing: 0; font-weight: 500; opacity: .85; white-space: nowrap; }
   /* On a phone the name and its qualifier need two lines; break between them
      rather than through the middle of the name. */
@@ -1228,7 +1231,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 
       <div class="panel">
         <div class="panel-head">
-          <span class="t"><span class="tname">CPU by service</span><small> · 10-second average</small></span>
+          <span class="t"><span class="tname">CPU by service</span><small>10-second average</small></span>
           <span class="v num" title="All services added up, same scale as CPU — a 10-second average, so it lags a spike."><span id="svccpu-val">—</span><small>%</small></span>
         </div>
         <div class="chart"><canvas id="svccpu-chart"></canvas></div>
@@ -2072,7 +2075,7 @@ function syncMeta(host, s) {
   }
   syncList(host, items,
     (it) => {
-      if (it.sep) { const e = h('span', 'sep'); e.textContent = '·'; return e; }
+      if (it.sep) return h('span', 'sep');
       if (it.kind === 'load') return h('span');
       const el = h('span', 'mi');
       if (it.kind === 'up') el.append(document.createTextNode('up '), h('b'));
@@ -2322,7 +2325,8 @@ function renderInfra(services) {
       p.note.textContent = '';
       p.note._sw = h('i', 'sw');
       p.note._txt = document.createTextNode('');
-      p.note.append(p.note._sw, p.note._txt);
+      p.note._cpu = h('span', 'cpu');
+      p.note.append(p.note._sw, p.note._txt, p.note._cpu);
     }
     setHidden(p.note._sw, !s.mem_mb);
     if (s.mem_mb) setStyle(p.note._sw, 'background', colourFor(s.name));
@@ -2331,16 +2335,17 @@ function renderInfra(services) {
     // permanent "0% cpu" on four rows would be four rows of noise — but the build
     // watchdog starts a Claude session when master breaks, and that is exactly the
     // spike worth seeing without opening anything.
-    const cpuTxt = s.cpu_pct >= 1 ? ` · ${fmtPct(s.cpu_pct)} cpu` : '';
+    const cpuTxt = s.cpu_pct >= 1 ? `${fmtPct(s.cpu_pct)} cpu` : '';
     const noteTxt = (s.mem_mb ? ' ' + fmtBytesMB(s.mem_mb)
       : isDown(s) ? 'down'
       : isOff(s) ? 'off'
       : isUnknown(s) ? 'unknown'
       : s.note ? s.note
       : s.uptime_sec ? fmtDuration(s.uptime_sec)
-      : '—') + cpuTxt;
+      : '—');
     if (p.note._txt.nodeValue !== noteTxt) p.note._txt.nodeValue = noteTxt;
-    setClass(row, noteTxt.length > 24 ? 'irow long' : 'irow');
+    setText(p.note._cpu, cpuTxt);
+    setClass(row, noteTxt.length + cpuTxt.length > 22 ? 'irow long' : 'irow');
     return row;
   });
   place($('infra'), rows, infraRows);
@@ -2366,7 +2371,7 @@ function renderVerdict(d) {
     // let the cards below carry the rest.
     const named = broken.slice(0, 3).map(s => `${s.name} — ${isDown(s) ? (s.state || 'down') : 'not answering'}`);
     if (broken.length > named.length) named.push(`and ${broken.length - named.length} more`);
-    sub = named.join(' · ');
+    sub = named.join(', ');
   } else if (unknown.length) {
     cls = 'warn'; glyph = '?';
     title = `Cannot read ${unknown.length} service${unknown.length > 1 ? 's' : ''}`;
@@ -2375,14 +2380,14 @@ function renderVerdict(d) {
     cls = 'warn'; glyph = '!';
     title = 'Running low on room';
     sub = fullDisk.length
-      ? fullDisk.map(x => `${x.mount} is ${fmt1(x.used_pct)}% full`).join(' · ')
+      ? fullDisk.map(x => `${x.mount} is ${fmt1(x.used_pct)}% full`).join(' and ')
       : `memory is ${fmt1(memPct)}% used`;
   // A deploy is not a warning — but saying "all systems operational" while a
   // service is visibly stopped reads as a dashboard that has not noticed.
   } else if (busy.length) {
     cls = 'busy'; glyph = '↻';
     title = busy.length === 1 ? `Deploying ${busy[0].name}` : `Deploying ${busy.length} services`;
-    sub = busy.map(s => s.deploy_tag ? `${serviceLabel(s.name)} → ${s.deploy_tag}` : serviceLabel(s.name)).join(' · ');
+    sub = busy.map(s => s.deploy_tag ? `${serviceLabel(s.name)} → ${s.deploy_tag}` : serviceLabel(s.name)).join(', ');
   } else {
     cls = 'ok'; glyph = '✓';
     title = 'All systems operational';
@@ -2634,13 +2639,13 @@ function setConn(live, text) {
   const running = p => ['queued','building','releasing','waiting','deploying'].includes(p.stage);
   const stageText = p => ({
     queued: 'Queued on GitHub',
-    building: 'Building' + (p.step ? ' · ' + p.step : ''),
+    building: 'Building' + (p.step ? ': ' + p.step : ''),
     releasing: 'Publishing release',
-    waiting: 'Released · waiting to deploy',
+    waiting: 'Released and waiting to deploy',
     deploying: 'Deploying ' + (p.tag || ''),
-    live: 'Live · ' + (p.tag || ''),
+    live: p.tag ? 'Live as ' + p.tag : 'Live',
     build_failed: p.step === 'cancelled' ? 'Build cancelled' : 'Build failed',
-    deploy_failed: p.retrying ? 'Deploy failed · retrying' : 'Deploy failed',
+    deploy_failed: p.retrying ? 'Deploy failed and will retry' : 'Deploy failed',
   })[p.stage] || p.stage;
   // A finished push's two legs as they really were: the deploy took what the
   // deployer measured, and the build is everything before it (the wait for a
@@ -2656,14 +2661,14 @@ function setConn(live, text) {
     const build = p.built_at ? dur(p.built_at - p.started) : null;
     switch (p.stage) {
       case 'queued': case 'building': case 'releasing': return `Building: ${dur(now - p.started)}`;
-      case 'waiting': return `Build: ${build || '?'} · Waiting: ${dur(now - (p.built_at || now))}`;
-      case 'deploying': return `Build: ${build || '?'} · Deploying: ${dur(now - (p.built_at || p.deploy_since))}`;
+      case 'waiting': return `Built in ${build || '?'}. Waiting for ${dur(now - (p.built_at || now))}.`;
+      case 'deploying': return `Built in ${build || '?'}. Deploying for ${dur(now - (p.built_at || p.deploy_since))}.`;
       case 'live': {
         const l = liveLegs(p);
-        return l ? `Build: ${dur(l.b)} · Deploy: ${dur(l.d)}` : null;
+        return l ? `Built in ${dur(l.b)}, deployed in ${dur(l.d)}.` : null;
       }
       case 'build_failed': return `Build failed: ${dur((p.built_at || now) - p.started)}`;
-      case 'deploy_failed': return `Build: ${build || '?'} · Deploy failed`;
+      case 'deploy_failed': return `Built in ${build || '?'}, then the deploy failed.`;
     }
     return null;
   };

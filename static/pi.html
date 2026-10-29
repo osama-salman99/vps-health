@@ -189,6 +189,8 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   box-shadow:0 3px 11px -2px rgba(52,199,89,.55); animation:navpill-stretch .55s cubic-bezier(.3,0,.3,1); }
 @keyframes navpill-stretch { 0%,100% { scale:1; } 35% { scale:1.08 .88; } }
 ::view-transition-group(nav-overview), ::view-transition-group(nav-claude), ::view-transition-group(nav-deploy), ::view-transition-group(nav-builds), ::view-transition-group(nav-pi) { animation-duration:.25s; }
+/* Two readings side by side (down and up speed), spaced apart rather than split by a glyph. */
+.pair { margin-left: .8em; }
 </style>
 
 <style>
@@ -736,9 +738,9 @@ header.console { flex:none; position:relative; margin-bottom:0; }
       hero('bad', '!', 'Pi last seen ' + ago(seen), d.problem || 'The Pi did not answer the last check.');
     } else if (issues.length) {
       const worst = issues.find(i => i[0] === 'bad') || issues[0];
-      hero(worst[0], '!', worst[1], `Connected · ${fresh() ? 'live' : 'last reading ' + ago(d.lastOK)}`);
+      hero(worst[0], '!', worst[1], `Connected. ${fresh() ? 'Readings are live.' : 'Last reading ' + ago(d.lastOK) + '.'}`);
     } else {
-      hero('ok', '✓', 'Pi is connected', `All well · ${fresh() ? 'live' : 'last reading ' + ago(d.lastOK)}`);
+      hero('ok', '✓', 'Pi is connected', `All well. ${fresh() ? 'Readings are live.' : 'Last reading ' + ago(d.lastOK) + '.'}`);
     }
 
     setHidden($('details'), !p);
@@ -761,7 +763,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     } else { setText($('k-cpu'), '—'); setFill('fill-cpu', 0); }
     const nc = p.cpus || 1;
     setText($('k-cpu-sub'), `${nc} core${nc === 1 ? '' : 's'}`);
-    setText($('f-net'), lv && lv.net ? `↓ ${rate(lv.net.rx_bps || 0)} · ↑ ${rate(lv.net.tx_bps || 0)}` : '—');
+    setHTML($('f-net'), lv && lv.net ? `<span>↓ ${rate(lv.net.rx_bps || 0)}</span><span class="pair">↑ ${rate(lv.net.tx_bps || 0)}</span>` : '—');
 
     // Load: shown against the core count, like Overview's Load tile.
     const cores = p.cpus || 1, l1 = p.load ? p.load[0] : null;
@@ -810,12 +812,12 @@ header.console { flex:none; position:relative; margin-bottom:0; }
         setText(nm, c.name);
         setText(st, c.status || c.state || '');
         const tag = c.version || (c.image || '').split(':').pop();
-        setText(im, c.image ? (c.version && !c.image.endsWith(':' + c.version) ? `${c.image} · ${c.version}` : c.image) : tag);
+        setText(im, c.image ? (c.version && !c.image.endsWith(':' + c.version) ? `${c.image} at ${c.version}` : c.image) : tag);
       });
     }
 
     const z = p.zigbee;
-    setText($('f-zigbee'), z ? (z.bridge || 'unknown') + (z.devices != null ? ` · ${z.devices} device${z.devices === 1 ? '' : 's'}` : '') : 'Not reported');
+    setText($('f-zigbee'), z ? (z.bridge || 'unknown') + (z.devices != null ? ` with ${z.devices} device${z.devices === 1 ? '' : 's'}` : '') : 'Not reported');
     setClass($('f-zlamp'), 'lamp ' + (!z ? '' : z.bridge === 'online' ? 'up' : 'down'));
     setText($('f-model'), p.model || '—');
     setText($('f-os'), p.os || '—');
@@ -883,7 +885,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     else {
       const link = lt.link === 'wifi' ? ', over Wi-Fi' + (lt.wifi_dbm != null ? ` with a ${signal(lt.wifi_dbm)} signal` : '')
         : lt.link === 'cable' ? ', over a cable' : '';
-      sub = `Last test ${ago(lt.time)}${link}` + (sp.next ? ` · next in ${span(Math.max(0, sp.next - now()))}` : '');
+      sub = `Last test ${ago(lt.time)}${link}.` + (sp.next ? ` Next in ${span(Math.max(0, sp.next - now()))}.` : '');
     }
     setText($('sp-sub'), sub);
     const prob = sp.problem && (!lt || sp.problemAt > lt.time) && !sp.running;
@@ -960,7 +962,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     const tip = $('sp-tip');
     if (spHover < 0 || spHover >= tests.length) { setHidden(tip, true); return; }
     const x = tests[spHover];
-    setHTML(tip, `${when(x.time)} · ↓ <b>${mbps(x.down_mbps)}</b> · ↑ <b>${mbps(x.up_mbps)}</b> Mbps` + (x.ping_ms != null ? ` · <b>${Math.round(x.ping_ms)}</b> ms` : ''));
+    setHTML(tip, `<div>${when(x.time)}</div><span>↓ <b>${mbps(x.down_mbps)}</b> Mbps</span><span class="pair">↑ <b>${mbps(x.up_mbps)}</b> Mbps</span>` + (x.ping_ms != null ? `<span class="pair"><b>${Math.round(x.ping_ms)}</b> ms</span>` : ''));
     setHidden(tip, false);
     setStyle(tip, 'left', Math.max(0, Math.min(W - tip.offsetWidth, spPts[spHover] - tip.offsetWidth / 2)) + 'px');
   }

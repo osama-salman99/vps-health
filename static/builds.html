@@ -514,7 +514,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
   function bar(p, max) {
     const over = sum(p) > max, k0 = over ? max / sum(p) : 1;
     return `<div class="track${over ? ' over' : ''}">` + ['q', 'b', 'w', 'd'].map((k, i) => p[i] < 0.5 ? '' :
-      `<i class="seg c-${k}" style="width:${(p[i] * k0 / max * 100).toFixed(2)}%" title="${NAMES[k]} · ${dur(p[i])}"></i>`).join('') + '</div>';
+      `<i class="seg c-${k}" style="width:${(p[i] * k0 / max * 100).toFixed(2)}%" title="${NAMES[k]}: ${dur(p[i])}"></i>`).join('') + '</div>';
   }
   function render(list) {
     if (!list.length) { setHTML(host, '<div class="empty">No pushes yet</div>'); return; }
@@ -532,7 +532,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
       const rows = ms.map(m => {
         const bad = m.outcome !== 'live';
         // A push opens its commit on GitHub, when the app's repo is known.
-        const tip = esc(m.tag || m.sha) + (bad ? ' · ' + esc(m.outcome.replace('_', ' ')) : '') + (m.title ? ' · ' + esc(m.title) : '');
+        const tip = esc(m.tag || m.sha) + (bad ? ' ' + esc(m.outcome.replace('_', ' ')) : '') + (m.title ? ': ' + esc(m.title) : '');
         const link = m.repo && m.sha;
         const tagName = link ? 'a' : 'div';
         const href = link ? ` href="https://github.com/${esc(m.repo)}/commit/${esc(m.sha)}" target="_blank" rel="noopener"` : '';

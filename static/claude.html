@@ -595,10 +595,10 @@ function render(d) {
   const [noteTxt, noteBad] = noteEl.children;
   setAttr(noteEl, 'title', limWhy);
   setText(noteTxt, L.fetched > 0
-    ? `Checked ${ago(L.fetched)}` + (L.ok ? '' : ' · ')
+    ? `Checked ${ago(L.fetched)}.` + (L.ok ? '' : ' ')
     : 'Probing account quota…');
   setHidden(noteBad, !(L.fetched > 0) || !!L.ok);
-  setText(noteBad, 'stale, last probe failed');
+  setText(noteBad, 'The last probe failed, so these figures are stale.');
 
   const maxAvg = Math.max(0.001, ...d.buckets.map(b => b.avg_sec));
   syncList($('buckets'), d.buckets.map(b => ({ key: b.name, b })),
