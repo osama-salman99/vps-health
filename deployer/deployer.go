@@ -56,6 +56,11 @@ type Service struct {
 	// builds Hibernate indexes over a large table — needs longer than 60s.
 	HealthWaitSec int  `json:"health_wait_sec"`
 	Enabled       bool `json:"enabled"`
+	// Slots deploys with no downtime: two copies of a template Unit, switched in
+	// Caddy once the new one is healthy (see slots.go). Upstream is copy a's
+	// address, the one Caddy proxies to.
+	Slots    bool   `json:"slots,omitempty"`
+	Upstream string `json:"upstream,omitempty"`
 }
 
 // Config is the whole deployer configuration, edited from the config tab.
@@ -114,11 +119,27 @@ func Load() {
 	log.Printf("deployer: loaded %d services", len(cfg.Services))
 }
 
-// Get returns a copy of the current config.
+// Get returns a copy of the current config, with each slotted service resolved
+// to the copy that is serving now.
 func Get() Config {
 	mu.RLock()
 	defer mu.RUnlock()
-	return cfg
+	c := cfg
+	c.Services = make([]Service, len(cfg.Services))
+	for i, s := range cfg.Services {
+		c.Services[i] = live(s)
+	}
+	return c
+}
+
+// Stored returns the config as saved, for the editor: what it sends back must
+// be the template, not whichever copy happened to be serving.
+func Stored() Config {
+	mu.RLock()
+	defer mu.RUnlock()
+	c := cfg
+	c.Services = append([]Service(nil), cfg.Services...)
+	return c
 }
 
 // Put replaces the config and persists it. If it cannot be written to disk the
@@ -235,7 +256,7 @@ func findByRepo(repo string) (Service, bool) {
 	defer mu.RUnlock()
 	for _, s := range cfg.Services {
 		if strings.EqualFold(s.Repo, repo) {
-			return s, true
+			return live(s), true
 		}
 	}
 	return Service{}, false
@@ -573,7 +594,9 @@ func Deploy(s Service, tag string) error {
 var deployOnce = func(s Service, tag string) error {
 	// If an earlier run (or attempt) left the target missing, the unit is
 	// restart-looping right now. Put the last good artifact back before anything else.
-	selfHeal(s)
+	if !s.Slots {
+		selfHeal(s)
+	}
 
 	// Stream onto the target's own (disk-backed) filesystem, not tmpfs /tmp: a ~60MB jar
 	// sitting in RAM through install+restart adds memory pressure exactly when the new JVM
@@ -612,6 +635,10 @@ var deployOnce = func(s Service, tag string) error {
 		log.Printf("deployer: %s %s checksum unverified: %v", s.Name, tag, cerr)
 	case st == checksumOK:
 		log.Printf("deployer: %s %s checksum OK", s.Name, tag)
+	}
+
+	if s.Slots {
+		return switchSlots(s, tmp, tag)
 	}
 
 	backup, err := install(s, tmp, tag)

@@ -181,6 +181,9 @@ func describe(t ServiceTarget, props map[string]string, bootUptime float64) Serv
 	}
 	// A unit's cgroup is a file read away, so the kill count and pressure are free.
 	cgroup := filepath.Join("/sys/fs/cgroup/system.slice", t.Unit)
+	if cg := props["ControlGroup"]; strings.HasPrefix(cg, "/") {
+		cgroup = filepath.Join("/sys/fs/cgroup", cg)
+	}
 	s.OOMKills = cgroupOOMKills(cgroup)
 	s.MemPressure = readPressure(cgroup, "memory.pressure")
 
@@ -234,6 +237,9 @@ func showUnits(units []string) map[string]map[string]string {
 		// CPUAccounting property reads back as an empty string, which looks
 		// exactly like "disabled" and is not.
 		"-p", "CPUUsageNSec",
+		// Where the unit's cgroup is. A template copy (media-app@b) sits in its
+		// own slice, not straight under system.slice.
+		"-p", "ControlGroup",
 	)
 
 	out, err := exec.CommandContext(ctx, "systemctl", args...).Output()

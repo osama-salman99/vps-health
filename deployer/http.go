@@ -19,7 +19,7 @@ func HandleConfig(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(Get())
+		json.NewEncoder(w).Encode(Stored())
 
 	case http.MethodPut:
 		// Defense-in-depth: a PUT with a JSON body already forces a CORS preflight
