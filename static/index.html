@@ -340,17 +340,27 @@
 
   /* An infrastructure row's CPU figure, spaced off its memory figure. */
   .irow .cpu:not(:empty) { margin-left: .6em; }
-  /* The card's facts: memory as a filled bar under its figure, then a plain sentence. */
-  .card-meta { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  /* The card's facts: two bars with their figures, then icon chips. */
+  .card-meta { margin-top: 10px; display: flex; flex-direction: column; gap: 7px; }
   .card-meta:empty { display: none; }
-  .card-meta .mem-fig { font-size: 0.84rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-  .card-meta .mem-fig b { color: var(--ink); font-weight: 650; }
-  .card-meta .mem-bar { margin-top: 5px; height: 5px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
-  .card-meta .mem-bar i { display: block; height: 100%; border-radius: 3px; transition: width .6s ease; }
-  .card-meta .says { margin: 0; font-size: 0.82rem; line-height: 1.45; color: var(--ink-soft); text-wrap: pretty; }
-  .card-meta b { font-weight: 600; }
-  .card-meta b.warn { color: var(--amber); }
-  .card-meta b.bad  { color: var(--red); }
+  .card-meta svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor;
+    stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .card-meta .gauge { display: flex; align-items: center; gap: 9px; color: var(--ink-faint); }
+  .card-meta .track { flex: 1; min-width: 0; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+  .card-meta .track i { display: block; height: 100%; border-radius: 3px; transform-origin: left; transform: scaleX(0);
+    transition: transform .6s ease; }
+  .card-meta .m-cpu .track i { background: var(--ink-faint); }
+  .card-meta .num { flex: none; width: 7.4em; text-align: right; font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .card-meta .num b { color: var(--ink); font-weight: 650; }
+  .card-meta .gauge.warn .num b { color: var(--amber); }
+  .card-meta .gauge.bad  .num b { color: var(--red); }
+  .card-meta .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+  .card-meta .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 6px; border-radius: 999px;
+    font-size: 0.76rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-soft); background: var(--panel-2); }
+  .card-meta .chip svg { width: 13px; height: 13px; }
+  .card-meta .chip.fresh { color: var(--blue); background: var(--blue-bg); }
+  .card-meta .chip.warn  { color: var(--amber); background: var(--amber-bg); }
+  .card-meta .chip.bad   { color: var(--red); background: var(--red-bg); }
   /* The running version as a tag, the way a release is labelled. */
   .card-ver { margin-top: 8px; align-self: flex-start; font-size: 0.72rem; font-family: var(--mono); color: var(--ink-faint);
     padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); width: max-content; max-width: 100%; }
@@ -794,7 +804,7 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
    levels all updating each second that was ~50 layouts a second, and it made
    scrolling stutter. Easing comes back a moment after scrolling stops. */
 body.scrolling .memseg, body.scrolling .split-bar i, body.scrolling .core-bar i,
-body.scrolling .meter i, body.scrolling .kpi .liquid { transition:none; }
+body.scrolling .meter i, body.scrolling .card-meta .track i, body.scrolling .kpi .liquid { transition:none; }
 
 /* ---- section headers ---- */
 .sec-head { margin-bottom:13px; align-items:center; }
@@ -2013,70 +2023,76 @@ function renderSplit(el, s) {
 // just styled quiet. Absent only when there is no pressure to read at all (a static
 // site, or a kernel without per-cgroup PSI). The word is graded on the server
 // (calm/light/medium/heavy); the tooltip carries the PSI numbers it was graded from.
-/* What a card says about a service, the way a person would tell you: its memory as
-   a bar filled against the ceiling it dies at, then one or two plain sentences.
-   Only what is worth knowing gets said: "Healthy" and the uptime always, the CPU
-   only as "barely" or a figure, and memory stalls, restarts, out-of-memory kills
-   and a disabled auto-start only when they happen. */
-function humanDuration(sec) {
-  if (!sec || sec < 60) return 'under a minute';
-  const n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'}`;
-  if (sec < 3600) return n(Math.floor(sec / 60), 'minute');
-  if (sec < 86400) return n(Math.floor(sec / 3600), 'hour');
-  return n(Math.floor(sec / 86400), 'day');
-}
-const times = (n) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
-const LOAD_SAYS = {
-  light: 'It sometimes waits on memory.',
-  medium: '<b class="warn">It often waits on memory.</b>',
-  heavy: '<b class="bad">It is stalling on memory.</b>',
+/* A card's facts, readable at a glance rather than read: memory and CPU as two bars
+   with their figures, how long it has been up as a clock chip, and a coloured icon
+   chip for each problem, only while there is one. Normal states say nothing: the
+   badge above already says up or failing. */
+const ICON = {
+  mem: '<path d="M2 5h12v6H2zM5 11v2M8 11v2M11 11v2M5 7.5v1M8 7.5v1M11 7.5v1"/>',
+  cpu: '<path d="M4.5 4.5h7v7h-7zM6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/>',
+  clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>',
+  restart: '<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/>',
+  oom: '<path d="M2 5h12v6H2zM6 6.5l4 3M10 6.5l-4 3"/>',
+  wait: '<path d="M4.5 2h7M4.5 14h7M5.5 2c0 3.5 5 3.5 5 6s-5 2.5-5 6M10.5 2c0 3.5-5 3.5-5 6"/>',
+  off: '<path d="M8 2v5.5M4.6 4.4a5 5 0 1 0 6.8 0"/>',
+  file: '<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>',
 };
+const icon = (k) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[k]}</svg>`;
+const times = (n) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
+const sameUnit = (a, b) => a.split(' ')[1] === b.split(' ')[1] ? a.split(' ')[0] : a;
 
-function metaSentence(s) {
+function metaChips(s) {
   const out = [];
-  if (isStaticSite(s)) out.push('A static site, served straight from disk.');
-  // Mid-deploy the health check fails because the unit is stopped on purpose;
-  // reporting that as failing states a symptom of nothing.
-  const checked = s.has_health && !isDeploying(s);
-  if (checked && !s.http_ok) out.push('<b class="bad">It is not answering its health check.</b>');
-  if (s.uptime_sec) {
-    // CPU is deliberately not alarming: a service using CPU is doing work, and the
-    // alarm for the whole VPS lives at the top of the page.
-    const cpu = s.mem_mb == null ? ''
-      : (s.cpu_pct || 0) < 1 ? ' and barely using the CPU'
-      : ` and using ${fmtPct(s.cpu_pct)} of the CPU`;
-    out.push(`${checked && s.http_ok ? 'Healthy, running' : 'Running'} for ${humanDuration(s.uptime_sec)}${cpu}.`);
-  } else if (checked && s.http_ok) {
-    out.push('Healthy.');
-  }
+  if (isStaticSite(s)) out.push({ k: 'file', cls: '', txt: 'Static', tip: 'A static site, served straight from disk' });
+  if (s.uptime_sec) out.push({ k: 'clock', cls: s.uptime_sec < 600 ? 'fresh' : '', txt: fmtDuration(s.uptime_sec),
+    tip: 'Up since its last start or deploy' });
   const p = s.mem_pressure;
-  if (p && LOAD_SAYS[p.level]) out.push(LOAD_SAYS[p.level]);
-  if (s.oom_kills) out.push(`<b class="bad">It ran out of memory ${times(s.oom_kills)}.</b>`);
-  if (s.restarts) out.push(`It has restarted ${times(s.restarts)}.`);
-  if (isOff(s)) out.push('<b class="warn">It will not start on its own.</b>');
-  return out.join(' ');
+  if (p && (p.level === 'medium' || p.level === 'heavy')) out.push({ k: 'wait', cls: p.level === 'heavy' ? 'bad' : 'warn',
+    txt: p.some.toFixed(0) + '%', tip: `Stalled on memory ${p.some.toFixed(0)}% of the last minute` });
+  if (s.oom_kills) out.push({ k: 'oom', cls: 'bad', txt: '×' + s.oom_kills, tip: `Ran out of memory ${times(s.oom_kills)}` });
+  if (s.restarts) out.push({ k: 'restart', cls: 'warn', txt: '×' + s.restarts, tip: `Restarted ${times(s.restarts)}` });
+  if (isOff(s)) out.push({ k: 'off', cls: 'warn', txt: 'Off', tip: 'Will not start on its own' });
+  return out.map((o) => ({ key: o.k, ...o }));
+}
+
+function meterHTML(k, tip) {
+  return `<div class="gauge m-${k}" title="${tip}">${icon(k)}<div class="track"><i></i></div><span class="num"></span></div>`;
 }
 
 function syncMeta(host, s) {
   if (!host.firstChild) {
-    host.innerHTML = '<div class="mem" hidden><div class="mem-fig"><b></b><span class="cap"></span></div>' +
-      '<div class="mem-bar"><i></i></div></div><p class="says"></p>';
+    host.innerHTML = meterHTML('mem', 'Memory, against the limit it is stopped at') +
+      meterHTML('cpu', 'CPU, as a share of the whole VPS') + '<div class="chips"></div>';
   }
-  const mem = host.firstChild, fig = mem.firstChild, bar = mem.lastChild, says = host.lastChild;
-  setHidden(mem, !s.mem_mb);
-  if (s.mem_mb) {
+  const [mem, cpu, chips] = host.children;
+  const hasMem = !!s.mem_mb;
+  setHidden(mem, !hasMem);
+  setHidden(cpu, !hasMem);
+  if (hasMem) {
     const pct = s.mem_max_mb ? Math.min(100, 100 * s.mem_mb / s.mem_max_mb) : 0;
-    const cls = pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '';
-    setText(fig.firstChild, fmtBytesMB(s.mem_mb));
-    setText(fig.lastChild, s.mem_max_mb ? ` of ${fmtBytesMB(s.mem_max_mb)} memory` : ' of memory');
-    setClass(fig.firstChild, cls);
-    // Without a ceiling there is nothing to fill against, so no bar.
-    setHidden(bar, !s.mem_max_mb);
-    setStyle(bar.firstChild, 'width', pct.toFixed(1) + '%');
-    setStyle(bar.firstChild, 'background', cls === 'bad' ? 'var(--red)' : cls === 'warn' ? 'var(--amber)' : colourFor(s.name));
+    const lvl = s.mem_pressure && s.mem_pressure.level;
+    const cls = pct >= 90 || lvl === 'heavy' ? 'bad' : pct >= 75 || lvl === 'medium' ? 'warn' : '';
+    const used = fmtBytesMB(s.mem_mb);
+    // Without a ceiling there is nothing to fill against, so the track stays empty.
+    setHTML(mem.lastChild, s.mem_max_mb
+      ? `<b>${sameUnit(used, fmtBytesMB(s.mem_max_mb))}</b> / ${fmtBytesMB(s.mem_max_mb)}` : `<b>${used}</b>`);
+    setClass(mem, 'gauge m-mem ' + cls);
+    setStyle(mem.children[1].firstChild, 'transform', `scaleX(${(pct / 100).toFixed(3)})`);
+    setStyle(mem.children[1].firstChild, 'background', cls === 'bad' ? 'var(--red)' : cls === 'warn' ? 'var(--amber)' : colourFor(s.name));
+    // CPU is never alarm-coloured: a service using CPU is doing work, and the alarm
+    // for the whole VPS lives at the top of the page.
+    const c = Math.min(100, s.cpu_pct || 0);
+    setHTML(cpu.lastChild, `<b>${fmtPct(c)}</b>`);
+    setStyle(cpu.children[1].firstChild, 'transform', `scaleX(${(c / 100).toFixed(3)})`);
   }
-  setHTML(says, metaSentence(s));
-  setHidden(says, !says.innerHTML);
+  syncList(chips, metaChips(s),
+    () => h('span', 'chip'),
+    (el, it) => {
+      setClass(el, 'chip ' + it.k + (it.cls ? ' ' + it.cls : ''));
+      setAttr(el, 'title', it.tip);
+      setHTML(el, icon(it.k) + `<span>${it.txt}</span>`);
+    });
+  setHidden(chips, !chips.children.length);
 }
 
 function svcVer(s) {
