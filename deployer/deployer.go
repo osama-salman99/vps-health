@@ -61,6 +61,11 @@ type Service struct {
 	// address, the one Caddy proxies to.
 	Slots    bool   `json:"slots,omitempty"`
 	Upstream string `json:"upstream,omitempty"`
+	// Handover is for a slotted service whose two copies must never act at once
+	// (home-control: only one may talk to the lights). The new copy starts
+	// waiting; once it is healthy the old one is asked to let go and the new one
+	// to take over, before Caddy moves (see slots.go).
+	Handover bool `json:"handover,omitempty"`
 }
 
 // Config is the whole deployer configuration, edited from the config tab.

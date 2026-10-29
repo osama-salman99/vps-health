@@ -2,6 +2,7 @@ package deployer
 
 import (
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -34,9 +35,13 @@ func slotFixture(t *testing.T, healthy bool) (Service, *[]string) {
 
 	var calls []string
 	oldCtl, oldReload, oldDir, oldDrain := systemctl, reloadCaddy, slotsDir, drainWait
-	oldActive, oldPoll := unitActive, healthPollEvery
+	oldActive, oldPoll, oldHandover := unitActive, healthPollEvery, handover
 	systemctl = func(_ time.Duration, args ...string) error {
 		calls = append(calls, strings.Join(args, " "))
+		return nil
+	}
+	handover = func(s Service, action string) error {
+		calls = append(calls, action+" "+s.Unit)
 		return nil
 	}
 	reloadCaddy = func() error { calls = append(calls, "reload caddy"); return nil }
@@ -44,7 +49,7 @@ func slotFixture(t *testing.T, healthy bool) (Service, *[]string) {
 	unitActive, healthPollEvery = func(string) string { return "active" }, 20*time.Millisecond
 	t.Cleanup(func() {
 		systemctl, reloadCaddy, slotsDir, drainWait = oldCtl, oldReload, oldDir, oldDrain
-		unitActive, healthPollEvery = oldActive, oldPoll
+		unitActive, healthPollEvery, handover = oldActive, oldPoll, oldHandover
 	})
 	return s, &calls
 }
@@ -149,5 +154,78 @@ func TestSwitchSlotsBackToA(t *testing.T) {
 	up, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.caddy"))
 	if !strings.Contains(string(up), "to 127.0.0.1:8240\n") {
 		t.Errorf("caddy upstream = %q, want copy a's port", up)
+	}
+}
+
+// A service whose copies must not both act hands over between them, before Caddy moves.
+func TestSwitchSlotsHandsOverBeforeTrafficMoves(t *testing.T) {
+	s, calls := slotFixture(t, true)
+	s.Handover = true
+	if err := switchSlots(s, newJar(t), "v2"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"restart media-app@b.service", "release media-app@a.service", "take media-app@b.service",
+		"reload caddy", "enable media-app@b.service", "disable media-app@a.service", "stop media-app@a.service"}
+	if strings.Join(*calls, ", ") != strings.Join(want, ", ") {
+		t.Fatalf("calls %q, want %q", *calls, want)
+	}
+}
+
+// A new copy that will not take over gives the house back to the old one, which keeps serving.
+func TestSwitchSlotsHandsBackWhenTheNewCopyWillNotTakeOver(t *testing.T) {
+	s, calls := slotFixture(t, true)
+	s.Handover = true
+	handover = func(sv Service, action string) error {
+		*calls = append(*calls, action+" "+sv.Unit)
+		if action == "take" && sv.Unit == "media-app@b.service" {
+			return errors.New("HTTP 500")
+		}
+		return nil
+	}
+	if err := switchSlots(s, newJar(t), "v2"); err == nil {
+		t.Fatal("a refused take-over must fail the deploy")
+	}
+	want := []string{"restart media-app@b.service", "release media-app@a.service", "take media-app@b.service",
+		"release media-app@b.service", "take media-app@a.service", "stop media-app@b.service"}
+	if strings.Join(*calls, ", ") != strings.Join(want, ", ") {
+		t.Fatalf("calls %q, want %q", *calls, want)
+	}
+	if activeSlot(s) != "a" {
+		t.Error("copy a must still be recorded as serving")
+	}
+}
+
+// If Caddy refuses after the handover, the house goes back to the copy Caddy still sends traffic to.
+func TestSwitchSlotsHandsBackWhenCaddyRefuses(t *testing.T) {
+	s, calls := slotFixture(t, true)
+	s.Handover = true
+	reloadCaddy = func() error { *calls = append(*calls, "reload caddy"); return errors.New("bad config") }
+	if err := switchSlots(s, newJar(t), "v2"); err == nil {
+		t.Fatal("a refused reload must fail the deploy")
+	}
+	want := []string{"restart media-app@b.service", "release media-app@a.service", "take media-app@b.service",
+		"reload caddy", "release media-app@b.service", "take media-app@a.service", "stop media-app@b.service"}
+	if strings.Join(*calls, ", ") != strings.Join(want, ", ") {
+		t.Fatalf("calls %q, want %q", *calls, want)
+	}
+}
+
+// The handover call goes to the copy's management port, beside its health check.
+func TestAskHandoverPostsTheAction(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = r.Method + " " + r.URL.Path + " " + r.Header.Get("Content-Type") + " " + string(b)
+	}))
+	defer srv.Close()
+	if err := askHandover(Service{HealthURL: srv.URL + "/actuator/health"}, "take"); err != nil {
+		t.Fatal(err)
+	}
+	if want := `POST /actuator/handover application/json {"action":"take"}`; got != want {
+		t.Fatalf("sent %q, want %q", got, want)
+	}
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(403) })
+	if err := askHandover(Service{HealthURL: srv.URL + "/actuator/health"}, "take"); err == nil {
+		t.Fatal("a refused handover must be an error")
 	}
 }

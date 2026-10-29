@@ -3,8 +3,10 @@ package deployer
 import (
 	"context"
 	"fmt"
+	"io"
 	"log"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -53,7 +55,31 @@ var (
 		return nil
 	}
 	reloadCaddy = func() error { return systemctl(30*time.Second, "reload", "caddy") }
+	handover    = askHandover
 )
+
+var handoverClient = &http.Client{Timeout: 10 * time.Second}
+
+// handoverURL is a copy's handover endpoint, beside its health check on the
+// management port: .../actuator/health becomes .../actuator/handover.
+func handoverURL(s Service) string {
+	return strings.TrimSuffix(s.HealthURL, "/health") + "/handover"
+}
+
+// askHandover tells one copy to "release" the house or "take" it, and waits until it has.
+func askHandover(s Service, action string) error {
+	resp, err := handoverClient.Post(handoverURL(s), "application/json",
+		strings.NewReader(`{"action":"`+action+`"}`))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	io.Copy(io.Discard, resp.Body)
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("%s: HTTP %d", action, resp.StatusCode)
+	}
+	return nil
+}
 
 func activeSlotPath(s Service) string { return filepath.Join(stateDir(s), ".active-slot") }
 
@@ -174,7 +200,34 @@ func switchSlots(s Service, tmp, tag string) error {
 		return abandon("unhealthy", err)
 	}
 
+	// The old copy lets go before the new one takes over, so the two never act at
+	// once. Until Caddy has switched, any failure hands it back. Should that fail
+	// too, the old copy takes it back itself once the new one has stopped.
+	o := withSlot(s, old)
+	handBack := func() {
+		if !s.Handover {
+			return
+		}
+		if err := handover(n, "release"); err != nil {
+			log.Printf("deployer: %s: copy %s did not let go: %v", s.Name, next, err)
+		}
+		if err := handover(o, "take"); err != nil {
+			log.Printf("deployer: %s: copy %s did not take back over: %v", s.Name, old, err)
+		}
+	}
+	if s.Handover {
+		if err := handover(o, "release"); err != nil {
+			// A copy that does not answer cannot be acting either; the new one goes ahead.
+			log.Printf("deployer: %s: copy %s did not let go (%v); handing over anyway", s.Name, old, err)
+		}
+		if err := handover(n, "take"); err != nil {
+			handBack()
+			return abandon("handover", err)
+		}
+	}
+
 	if err := writeUpstream(s, next); err != nil {
+		handBack()
 		return abandon("caddy upstream", err)
 	}
 	if err := reloadCaddy(); err != nil {
@@ -183,6 +236,7 @@ func switchSlots(s Service, tmp, tag string) error {
 		if werr := writeUpstream(s, old); werr != nil {
 			log.Printf("deployer: %s: could not restore the caddy upstream: %v", s.Name, werr)
 		}
+		handBack()
 		return abandon("caddy reload", err)
 	}
 
