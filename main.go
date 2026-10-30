@@ -38,11 +38,12 @@ var sharedScripts = []string{"spa.js", "dom.js", "nav.js", "usage.js", "sw.js"}
 // badge, so a stale cached tab shows red against the running build.
 var version = "dev"
 
-// versionBadge is injected before </body> of every served HTML page. The
+// versionBadge is injected before </body> of every served HTML page, with the
+// shared script that stops lists scrolling when they fit on the screen. The
 // version literal rides in the (tab-cached) HTML; the script compares it to the
 // uncached /version and goes red when this tab is behind the running build.
 func versionBadge() []byte {
-	const tmpl = `<div id="osmosis-ver">%s</div><script src="https://example.test/osmosis-badge.js"></script>`
+	const tmpl = `<div id="osmosis-ver">%s</div><script src="https://example.test/osmosis-badge.js"></script><script src="https://example.test/osmosis-fit.js" defer></script>`
 	return []byte(fmt.Sprintf(tmpl, version))
 }
 
