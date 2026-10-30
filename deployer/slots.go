@@ -2,6 +2,7 @@ package deployer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -31,14 +32,18 @@ import (
 // ports apart, so +5 never lands on a neighbour.
 const slotOffset = 5
 
-// Where the deployer writes each slotted service's Caddy upstream, as a single
-// "to <address>" line. The Caddyfile imports "slots/<name>.caddy" inside every
-// reverse_proxy or forward_auth block that reaches the service, so one file moves
-// them all (the login service is reached both ways).
+// Where the deployer keeps each slotted service's Caddy upstream. The Caddyfile
+// imports "slots/<name>.caddy" inside every reverse_proxy or forward_auth block
+// that reaches the service, so one file moves them all (the login service is
+// reached both ways). That import stays the same: it has Caddy read the serving
+// copy's port from "slots/<name>.port" on every request, so a switch is a single
+// file write and Caddy is not reloaded for it. A reload restarts Caddy's servers,
+// and a TLS handshake caught in that moment fails on any site, not only the one
+// switching (one did during an 11-app deploy on 2026-10-30).
 var slotsDir = "/etc/caddy/slots"
 
 // How long the old copy keeps its port after Caddy has moved on, so requests
-// Caddy sent it just before the reload are not cut off; Spring's own graceful
+// Caddy sent it just before the switch are not cut off; Spring's own graceful
 // shutdown then waits for whatever is still running.
 var drainWait = 2 * time.Second
 
@@ -147,19 +152,62 @@ func live(s Service) Service {
 	return withSlot(s, activeSlot(s))
 }
 
-// writeUpstream points the service's Caddy import at one copy.
-func writeUpstream(s Service, slot string) error {
-	if err := os.MkdirAll(slotsDir, 0o755); err != nil {
-		return err
-	}
-	body := fmt.Sprintf("# Written by the vps-health deployer: %s is served by copy %s. Edits are overwritten.\nto %s\n",
-		s.Name, slot, shiftPort(s.Upstream, slot))
-	p := filepath.Join(slotsDir, s.Name+".caddy")
+// importBody is a service's Caddy import: the serving copy's port, looked up on
+// every request.
+func importBody(s Service) string {
+	host, _, _ := net.SplitHostPort(s.Upstream)
+	return fmt.Sprintf("# Written by the vps-health deployer: %s is served by the copy whose port is in %s.port,\n"+
+		"# read on every request, so switching copies needs no Caddy reload. Edits are overwritten.\n"+
+		"dynamic a %s {file.%s} {\n\tversions ipv4\n}\n",
+		s.Name, s.Name, host, filepath.Join(slotsDir, s.Name+".port"))
+}
+
+func writeAtomic(p, body string) error {
 	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, []byte(body), 0o644); err != nil {
 		return err
 	}
 	return os.Rename(tmp, p)
+}
+
+// writePort points Caddy at one copy, from its next request on.
+func writePort(s Service, slot string) error {
+	if err := os.MkdirAll(slotsDir, 0o755); err != nil {
+		return err
+	}
+	_, port, err := net.SplitHostPort(shiftPort(s.Upstream, slot))
+	if err != nil {
+		return err
+	}
+	return writeAtomic(filepath.Join(slotsDir, s.Name+".port"), port+"\n")
+}
+
+// ensureImport writes the service's import when it is missing or out of date (a
+// service new to two copies) and reloads Caddy for it, the only reload a switch
+// can cause. A refused reload puts the old import back: Caddy kept the config it
+// was running, and the file must say the same, or the next switch would skip the
+// reload and never reach Caddy.
+func ensureImport(s Service) error {
+	p := filepath.Join(slotsDir, s.Name+".caddy")
+	prev, readErr := os.ReadFile(p)
+	if readErr == nil && string(prev) == importBody(s) {
+		return nil
+	}
+	if err := os.MkdirAll(slotsDir, 0o755); err != nil {
+		return err
+	}
+	if err := writeAtomic(p, importBody(s)); err != nil {
+		return err
+	}
+	if err := reloadCaddy(); err != nil {
+		if readErr == nil {
+			err = errors.Join(err, writeAtomic(p, string(prev)))
+		} else {
+			err = errors.Join(err, os.Remove(p))
+		}
+		return err
+	}
+	return nil
 }
 
 // switchSlots installs tmp into the copy that is not serving, brings it up, moves
@@ -226,14 +274,14 @@ func switchSlots(s Service, tmp, tag string) error {
 		}
 	}
 
-	if err := writeUpstream(s, next); err != nil {
+	if err := writePort(s, next); err != nil {
 		handBack()
 		return abandon("caddy upstream", err)
 	}
-	if err := reloadCaddy(); err != nil {
+	if err := ensureImport(s); err != nil {
 		// Caddy kept its running config, so it still points at the old copy;
-		// put the file back to match before giving up.
-		if werr := writeUpstream(s, old); werr != nil {
+		// put the port back to match before giving up.
+		if werr := writePort(s, old); werr != nil {
 			log.Printf("deployer: %s: could not restore the caddy upstream: %v", s.Name, werr)
 		}
 		handBack()

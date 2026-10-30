@@ -89,12 +89,35 @@ func TestSwitchSlotsMovesTrafficOnceHealthy(t *testing.T) {
 	if activeSlot(s) != "b" {
 		t.Error("copy b should now be recorded as serving")
 	}
-	up, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.caddy"))
-	if !strings.Contains(string(up), "to 127.0.0.1:8245\n") {
-		t.Errorf("caddy upstream = %q, want copy b's port", up)
+	if port, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.port")); string(port) != "8245\n" {
+		t.Errorf("caddy port = %q, want copy b's", port)
+	}
+	imp, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.caddy"))
+	if want := "dynamic a 127.0.0.1 {file." + filepath.Join(slotsDir, "media-app.port") + "}"; !strings.Contains(string(imp), want) {
+		t.Errorf("caddy import = %q, want it to read the port file", imp)
 	}
 	if b, _ := os.ReadFile(slotJar(s, "b")); string(b) != "PK new release" {
 		t.Errorf("copy b runs %q, want the new jar", b)
+	}
+}
+
+// Once the import is in place, a switch only rewrites the port: Caddy is not reloaded.
+func TestSwitchSlotsDoesNotReloadCaddyOnceSetUp(t *testing.T) {
+	s, calls := slotFixture(t, true)
+	if err := ensureImport(s); err != nil {
+		t.Fatal(err)
+	}
+	*calls = nil
+	if err := switchSlots(s, newJar(t), "v2"); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range *calls {
+		if c == "reload caddy" {
+			t.Fatalf("calls %q, want no reload", *calls)
+		}
+	}
+	if port, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.port")); string(port) != "8245\n" {
+		t.Errorf("caddy port = %q, want copy b's", port)
 	}
 }
 
@@ -110,21 +133,26 @@ func TestSwitchSlotsLeavesTheOldCopyServingWhenUnhealthy(t *testing.T) {
 	if activeSlot(s) != "a" {
 		t.Error("copy a must still be recorded as serving")
 	}
-	if _, err := os.Stat(filepath.Join(slotsDir, "media-app.caddy")); err == nil {
-		t.Error("caddy must not have been pointed anywhere")
+	for _, f := range []string{"media-app.caddy", "media-app.port"} {
+		if _, err := os.Stat(filepath.Join(slotsDir, f)); err == nil {
+			t.Errorf("caddy must not have been pointed anywhere, but %s exists", f)
+		}
 	}
 }
 
-// If Caddy will not take the new config, it keeps serving the old copy, and so must the file.
+// If Caddy will not take the new import, it keeps serving the old copy, and so must the files.
 func TestSwitchSlotsUndoesTheUpstreamWhenCaddyRefuses(t *testing.T) {
 	s, calls := slotFixture(t, true)
 	reloadCaddy = func() error { *calls = append(*calls, "reload caddy"); return errors.New("bad config") }
 	if err := switchSlots(s, newJar(t), "v2"); err == nil {
 		t.Fatal("a refused reload must fail the deploy")
 	}
-	up, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.caddy"))
-	if !strings.Contains(string(up), "to 127.0.0.1:8240\n") || activeSlot(s) != "a" {
-		t.Fatalf("upstream %q / slot %s, want copy a kept", up, activeSlot(s))
+	port, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.port"))
+	if string(port) != "8240\n" || activeSlot(s) != "a" {
+		t.Fatalf("port %q / slot %s, want copy a kept", port, activeSlot(s))
+	}
+	if _, err := os.Stat(filepath.Join(slotsDir, "media-app.caddy")); err == nil {
+		t.Error("the refused import must be taken away, so the next switch tries the reload again")
 	}
 	if last := (*calls)[len(*calls)-1]; last != "stop media-app@b.service" {
 		t.Errorf("last call %q, want the new copy stopped", last)
@@ -151,9 +179,8 @@ func TestSwitchSlotsBackToA(t *testing.T) {
 	if (*calls)[0] != "restart media-app@a.service" || activeSlot(s) != "a" {
 		t.Fatalf("calls %q, want copy a started and recorded", *calls)
 	}
-	up, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.caddy"))
-	if !strings.Contains(string(up), "to 127.0.0.1:8240\n") {
-		t.Errorf("caddy upstream = %q, want copy a's port", up)
+	if port, _ := os.ReadFile(filepath.Join(slotsDir, "media-app.port")); string(port) != "8240\n" {
+		t.Errorf("caddy port = %q, want copy a's", port)
 	}
 }
 
