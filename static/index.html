@@ -678,6 +678,13 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .kpi .s { font-size:.75rem; color:var(--ink-faint); margin-top:1px; }
 .kpi.warn { border-color:#f0dcb0; } .kpi.warn .v { color:var(--amber); }
 .kpi.bad  { border-color:#f3cdc7; } .kpi.bad .v { color:var(--red); }
+/* The tiles flow into as many 150px columns as fit (gap 12px), so Uptime, the fifth, can end up
+   with empty space beside it. It stretches over the rest of its row instead: alone on its row at
+   two or four columns, beside Load at three. At five it shares the row and keeps one column. */
+.kpis { container-type:inline-size; }
+@container (max-width:473.98px) { #kpi-up { grid-column:1 / -1; } }
+@container (min-width:474px) and (max-width:635.98px) { #kpi-up { grid-column:span 2; } }
+@container (min-width:636px) and (max-width:797.98px) { #kpi-up { grid-column:1 / -1; } }
 
 /* ---- Claude usage strip ----
    The two quota bars from the Claude tab, shrunk to one slim line under the
