@@ -140,7 +140,8 @@
 :root { view-transition-name:none; }
 :root::view-transition { pointer-events:none; }
 header.console .nav { position:relative; }
-.navpill { position:absolute; left:0; top:0; width:0; height:0; pointer-events:none;
+/* The pill keeps its own layer at rest too: the iPhone flickered moving it onto one for each slide and off again as it landed. */
+.navpill { position:absolute; left:0; top:0; width:0; height:0; pointer-events:none; will-change:transform;
   border-radius:999px; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); }
 .navlink { position:relative; }
 .nav.pilled .navlink.current { color:#fff; background:transparent; box-shadow:none; }
