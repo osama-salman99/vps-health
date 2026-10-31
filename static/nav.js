@@ -112,50 +112,51 @@ function pillGlide(pill, trip) {
   const run = (frames, easing) => { const a = pill.animate(frames, { duration: PILL_SLIDE, easing }); a.currentTime = at; };
   run(PILL_KEYS.map(({ offset, k, sx, sy }) => ({ offset,
     transform: `translate(${(trip.dx * (1 - k)).toFixed(2)}px, ${(trip.dy * (1 - k)).toFixed(2)}px) scale(${sx}, ${sy})` })), 'linear');
+  const ink = pill.querySelector('.navink');
+  if (ink) {
+    const a = ink.animate(PILL_KEYS.map(({ offset, k, sx, sy }) => ({ offset,
+      transform: `scale(${+(1 / sx).toFixed(4)}, ${+(1 / sy).toFixed(4)}) translate(${(-trip.dx * (1 - k)).toFixed(2)}px, ${(-trip.dy * (1 - k)).toFixed(2)}px)` })),
+      { duration: PILL_SLIDE, easing: 'linear' });
+    a.currentTime = at;
+  }
   if (Math.abs(trip.w - pill.offsetWidth) > 0.5) run([{ width: trip.w + 'px' }, { width: pill.offsetWidth + 'px' }], PILL_SPRING);
 }
-// While the pill moves, each tab's icon is tinted by how much of it the pill
-// covers: plain beside the pill, white on it, and in between as the pill's edge
-// passes over it, so the colour travels with the pill. The tint is set on the
-// links themselves each frame and cleared when the pill rests, handing back to
-// the stylesheet, which by then shows the same colours. Runs for `ms` more (or
-// for as long as a drag lasts); a mouse's pale preview pill keeps its own look.
-function pillTint(nav, ms) {
-  nav.tintUntil = Math.max(nav.tintUntil || 0, performance.now() + ms);
-  if (nav.tinting) return;
-  nav.tinting = true;
-  const pill = nav.querySelector('.navpill');
-  const tabs = [...nav.querySelectorAll('.navlink')].filter(a => !a.classList.contains('signout'));
-  const frame = () => {
-    if (!nav.isConnected) return;
-    const live = (performance.now() < nav.tintUntil || nav.classList.contains('dragging')) && !nav.classList.contains('hovering');
-    if (!live) {
-      nav.tinting = false;
-      // The colour first, the transition a frame later, so nothing fades a second time.
-      tabs.forEach(a => { a.style.color = ''; });
-      requestAnimationFrame(() => { if (!nav.tinting) tabs.forEach(a => { a.style.transition = ''; }); });
-      return;
-    }
-    const p = pill.getBoundingClientRect();
-    for (const a of tabs) {
-      const r = a.getBoundingClientRect();
-      const lit = Math.max(0, Math.min(r.right, p.right) - Math.max(r.left, p.left)) / r.width;
-      a.style.transition = 'none';
-      a.style.color = 'color-mix(in srgb, #fff ' + Math.round(Math.min(1, lit) * 100) + '%, var(--ink-soft))';
-    }
-    requestAnimationFrame(frame);
-  };
-  frame();
+// The white icons on the pill: a copy of the tabs' icons inside it, each where its
+// tab's icon is. pillAt() keeps the copy still while the pill moves (offset by the
+// pill's own position), and pillGlide() runs the slide on it backwards, so an icon
+// is white exactly as far as the pill covers it, edge and all. Both run beside the
+// page, which tinting each icon from a script every frame did not on the phone.
+// The inner layer undoes the swell a drag gives the pill.
+function pillInk(nav, pill) {
+  let ink = pill.querySelector('.navink');
+  if (!ink) { ink = document.createElement('div'); ink.className = 'navink'; ink.appendChild(document.createElement('div')); pill.appendChild(ink); }
+  const box = ink.firstElementChild, n = nav.getBoundingClientRect();
+  box.textContent = '';
+  for (const svg of nav.querySelectorAll('.navlink:not(.signout) svg')) {
+    const r = svg.getBoundingClientRect(), c = svg.cloneNode(true);
+    c.style.cssText = 'position:absolute; left:' + (r.left - n.left - nav.clientLeft) + 'px; top:' + (r.top - n.top - nav.clientTop) +
+      'px; width:' + r.width + 'px; height:' + r.height + 'px';
+    box.appendChild(c);
+  }
+}
+// Puts the pill at x, y (within the nav) with its copy of the icons held in place.
+function pillAt(pill, x, y, w, h) {
+  Object.assign(pill.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  const ink = pill.querySelector('.navink');
+  if (!ink) return;
+  ink.style.left = -x + 'px';
+  ink.style.top = -y + 'px';
+  // Both turn about the pill's middle, as the pill does.
+  ink.style.transformOrigin = ink.firstElementChild.style.transformOrigin = (x + w / 2) + 'px ' + (y + h / 2) + 'px';
 }
 // Labels during a slide: all plain (.steer), and the tab being opened white once
-// the pill is under it; pillTint shades them on the way.
+// the pill is under it; the copy inside the pill whitens them on the way.
 function pillLabels(nav, target, trip) {
   nav.classList.add('steer');
   nav.classList.remove('hovering', 'dragging');
   nav.querySelectorAll('.navlink').forEach(t => t.classList.remove('over'));
   const left = PILL_SLIDE - (performance.now() - trip.t0);
   setTimeout(() => target.classList.add('over'), Math.max(0, left - PILL_SLIDE * .55));
-  pillTint(nav, left + 40);
   return left;
 }
 function pillTo(path, held) {
@@ -168,12 +169,10 @@ function pillTo(path, held) {
   const w = parseFloat(getComputedStyle(pill).width) || r.width;
   const x = r.left + r.width / 2 - n.left - w / 2, y = r.top + r.height / 2 - n.top - target.offsetHeight / 2;
   if (held) { pillTrip = { nav, path, held, dx: x - target.offsetLeft, dy: y - target.offsetTop, w }; return; }
-  pill.getAnimations().forEach(a => a.cancel());
+  pill.getAnimations({ subtree: true }).forEach(a => a.cancel());
+  pill.querySelectorAll('*').forEach(e => { if (e.style) e.style.transition = 'none'; });
   pill.style.transition = 'none';
-  pill.style.left = target.offsetLeft + 'px';
-  pill.style.top = target.offsetTop + 'px';
-  pill.style.width = target.offsetWidth + 'px';
-  pill.style.height = target.offsetHeight + 'px';
+  pillAt(pill, target.offsetLeft, target.offsetTop, target.offsetWidth, target.offsetHeight);
   pillTrip = { nav, path, t0: performance.now(), dx: x - target.offsetLeft, dy: y - target.offsetTop, w };
   pillGlide(pill, pillTrip);
   pillLabels(nav, target, pillTrip);
@@ -188,17 +187,13 @@ function navPill() {
   if (cur.getAttribute('href') !== '/hetzner') warmIslands();
   const tabs = [...nav.querySelectorAll('.navlink')].filter(a => !a.classList.contains('signout'));
 
-  const put = (a) => {
-    pill.style.left = a.offsetLeft + 'px';
-    pill.style.top = a.offsetTop + 'px';
-    pill.style.width = a.offsetWidth + 'px';
-    pill.style.height = a.offsetHeight + 'px';
-  };
+  const put = (a) => pillAt(pill, a.offsetLeft, a.offsetTop, a.offsetWidth, a.offsetHeight);
   let drag = null;
   let steering = false; // a drag or hover is in progress or still settling
   let hovering = null;   // the tab under the mouse, while it is over one
   let rest = 0;
   const place = () => { if (!steering) put(cur); };
+  pillInk(nav, pill);
   place();
   nav.classList.add('pilled');
   // Carries on a slide the previous page started (pillTo).
@@ -217,7 +212,7 @@ function navPill() {
   // page (a hover, the mouse leaving) may send it anywhere else.
   const gone = () => pillTrip && pillTrip.nav === nav;
   if (window.ResizeObserver) {
-    const ro = new ResizeObserver(place);
+    const ro = new ResizeObserver(() => { pillInk(nav, pill); place(); });
     ro.observe(nav); tabs.forEach(a => ro.observe(a));
   }
 
@@ -288,7 +283,6 @@ function navPill() {
       drag.moved = steering = true;
       nav.classList.add('steer', 'dragging');
       nav.classList.remove('hovering');
-      pillTint(nav, 0);
       try { nav.setPointerCapture(e.pointerId); } catch (_) {}
     }
     const over = nearest(e.clientX);
@@ -296,8 +290,7 @@ function navPill() {
     const first = tabs[0], last = tabs[tabs.length - 1];
     const min = first.offsetLeft, max = last.offsetLeft + last.offsetWidth - w;
     const x = e.clientX - nav.getBoundingClientRect().left - w / 2;
-    pill.style.left = Math.max(min, Math.min(max, x)) + 'px';
-    pill.style.width = w + 'px';
+    pillAt(pill, Math.max(min, Math.min(max, x)), parseFloat(pill.style.top), w, parseFloat(pill.style.height));
     if (over !== drag.over) { drag.over = over; light(over); }
   });
 
@@ -317,7 +310,6 @@ function navPill() {
     const target = commit ? d.over : cur;
     // Settles onto the tab, through the .steer transition.
     if (target === cur) home(); else visit(target);
-    pillTint(nav, 400);   // the settling slide (.steer)
     swallow = true;
     setTimeout(() => {
       swallow = false;

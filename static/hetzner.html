@@ -146,25 +146,34 @@
 header.console .nav { position:relative; }
 /* The pill keeps its own layer at rest too: the iPhone flickered moving it onto one for each slide and off again as it landed. */
 .navpill { position:absolute; left:0; top:0; width:0; height:0; pointer-events:none; will-change:transform;
-  border-radius:999px; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); }
+  border-radius:999px; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); z-index:1; overflow:hidden; }
+/* The white icons on the pill (nav.js): a copy of the tab icons inside it, held still while the pill moves
+   over them, so an icon turns white exactly as far as the pill covers it. The pill sits above the tabs, so the
+   tabs' own icons stay plain throughout. Each transition below is the pill's own, run the opposite way. */
+.navink, .navink > div { position:absolute; left:0; top:0; color:#fff; }
+.navink svg { display:block; fill:currentColor; }
+.nav.hovering .navink { color:var(--ink); }
+.nav.steer .navink { transition:left .34s cubic-bezier(.3,1.3,.5,1), transform-origin .34s cubic-bezier(.3,1.3,.5,1), color .2s ease; }
+.nav.steer .navink > div { transition:scale .2s ease, transform-origin .34s cubic-bezier(.3,1.3,.5,1); }
+.nav.dragging .navink { transition:color .2s ease; }
+.nav.dragging .navink > div { transition:scale .2s ease; scale:.9346; }
 .navlink { position:relative; }
-.nav.pilled .navlink.current { color:#fff; background:transparent; box-shadow:none; }
+.nav.pilled .navlink.current { color:var(--ink-soft); background:transparent; box-shadow:none; }
 @media (hover: hover) and (pointer: fine) {
-    .nav.pilled .navlink.current:hover { color:#fff; background:transparent; box-shadow:none; }
+    .nav.pilled .navlink.current:hover { color:var(--ink-soft); background:transparent; box-shadow:none; }
 }
 /* Dragging the pill (nav.js): while a finger steers it, the labels go plain
    except the one under the pill, the pill swells a touch and follows the finger
    directly, then springs onto the tab it is let go over. A hovering mouse
    steers it the same way, minus the swell. pan-y keeps vertical
    swipes scrolling the page; only sideways ones move the pill. */
-.nav.pilled .navlink.current:active { color:#fff; background:transparent; box-shadow:none; transition-duration: 60ms; }
+.nav.pilled .navlink.current:active { color:var(--ink-soft); background:transparent; box-shadow:none; transition-duration: 60ms; }
 header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 .nav.pilled.steer .navlink { color:var(--ink-soft); background:transparent; box-shadow:none; }
 @media (hover: hover) and (pointer: fine) {
     .nav.pilled.steer .navlink:hover { color:var(--ink-soft); background:transparent; box-shadow:none; }
 }
 .nav.pilled.steer .navlink:active { color:var(--ink-soft); background:transparent; box-shadow:none; transition-duration: 60ms; }
-.nav.pilled.steer .navlink.over { color:#fff; }
 /* A hovering mouse only previews a tab: the pill goes pale under it and the
    current tab keeps a green label, so it never looks as if you have moved. */
 .nav.hovering .navpill { background:var(--green-bg); box-shadow:none; }
@@ -172,7 +181,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 .nav.pilled.steer.hovering .navlink.current { color:var(--green); }
 .nav.steer .navpill { transition:left .34s cubic-bezier(.3,1.3,.5,1), width .22s ease, scale .2s ease, background .2s ease, box-shadow .2s ease; }
 .nav.dragging .navpill { transition:width .22s ease, scale .2s ease; scale:1.07; }
-@media (prefers-reduced-motion: reduce) { .nav.steer .navpill { transition:none; } }
+@media (prefers-reduced-motion: reduce) { .nav.steer .navpill, .nav.steer .navink, .nav.steer .navink > div { transition:none; } }
 </style>
 
 <style>
