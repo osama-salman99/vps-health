@@ -387,18 +387,20 @@
     padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); width: max-content; max-width: 100%; }
   .card-ver .old { color: var(--amber); }
   .card-ver .new { color: var(--blue); }
-  /* On a wide screen the version tag sits on the chips' line. The fold's wrappers
-     step aside (display: contents), so the card lays out every line itself: each
-     takes the full width except the chips and the tag, which share one. */
+  /* On a wide screen the version tag and the chips share a line: the tag on the
+     left, the chips (uptime first) pushed to the right. The fold's wrappers step
+     aside (display: contents), so the card lays out every line itself: each takes
+     the full width except the tag and the chips. */
   @media (min-width: 561px) {
     .apps .card { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 7px 6px; }
     .apps .card .card-fold, .apps .card .card-fold-in, .apps .card .card-meta { display: contents; }
     .apps .card > *, .apps .card .card-meta > *, .apps .card .split { flex: 0 0 100%; min-width: 0; }
     .apps .card .card-meta > .m-mem { margin-top: 3px; }
     .apps .card .card-meta > .chips, .apps .card > .card-ver { flex: 0 0 auto; }
-    .apps .card > .card-ver { margin-top: 2px; align-self: center; }
-    .apps .card .split { order: 1; margin-top: 2px; }
-    .apps .card > .card-up { order: 2; }
+    .apps .card > .card-ver { order: 1; margin-top: 2px; align-self: center; }
+    .apps .card .card-meta > .chips { order: 2; margin-left: auto; }
+    .apps .card .split { order: 3; margin-top: 2px; }
+    .apps .card > .card-up { order: 4; }
   }
 
   /* ---------- what is inside a container ---------- */
