@@ -141,48 +141,9 @@
   // Switching tabs replaces the current history entry rather than adding one,
   // so Back leaves the dashboard instead of stepping through every tab visited.
   // The fallbacks below replace too, for the same reason.
-  // TEMPORARY (2026-10-31): a readout of how smoothly the page draws through a tab
-  // switch, measured on the phone itself, to find the pill's lag on a 120 Hz screen.
-  // One line per switch, newest on top: the page's frame rate, its longest gap
-  // between frames (and how long after the tap it began), how many frames came late,
-  // when the new tab's page arrived, and when and how long building it held drawing.
-  // Remove once the lag is understood.
-  const probe = (() => {
-    const box = document.createElement('div');
-    box.style.cssText = 'position:fixed; left:8px; right:8px; bottom:calc(env(safe-area-inset-bottom) + 46px); z-index:99999;' +
-      'pointer-events:none; font:600 10px/1.45 ui-monospace,Menlo,monospace; background:rgba(0,0,0,.8); color:#fff; padding:6px 9px;' +
-      'border-radius:10px; white-space:pre;';
-    const rows = [];
-    let run = null;
-    const ms = (v) => v == null ? '-' : Math.round(v);
-    function done(r) {
-      const d = r.frames.slice(1).map((t, i) => t - r.frames[i]);
-      if (!d.length) return;
-      const med = [...d].sort((a, b) => a - b)[d.length >> 1];
-      let max = 0, at = 0;
-      d.forEach((g, i) => { if (g > max) { max = g; at = r.frames[i] - r.t0; } });
-      const late = d.filter((g, i) => g > med * 1.6 && r.frames[i] - r.t0 < 700).length;
-      const m = r.marks;
-      rows.unshift((r.path.slice(1) || 'vps').padEnd(7) + Math.round(1000 / med) + 'fps gap ' + ms(max) + '@' + ms(at) + ' late ' + late +
-        ' page ' + ms(m.page) + ' build ' + ms(m.built - m.build) + '@' + ms(m.build) + ' shown ' + ms(m.shown));
-      rows.length = Math.min(rows.length, 6);
-      box.textContent = rows.join('\n');
-      if (!box.isConnected) document.documentElement.appendChild(box);
-    }
-    return {
-      start(path) {
-        const r = run = { path, t0: performance.now(), frames: [], marks: {} };
-        const f = (t) => { r.frames.push(t); if (t - r.t0 < 1200) requestAnimationFrame(f); else done(r); };
-        requestAnimationFrame(f);
-      },
-      mark(name) { if (run) run.marks[name] = performance.now() - run.t0; },
-    };
-  })();
-
   let navToken = 0;
   async function navigate(url, fromClick) {
     const token = ++navToken;
-    probe.start(new URL(url, location.href).pathname);
     const ready = (ahead.get(url) || {}).text;
     // The tab pill sets off for the new tab now, while the page loads; a page
     // already at hand swaps at once, and the pill sets off once it has (nav.js).
@@ -199,7 +160,6 @@
         text = await res.text();
         ahead.set(url, { text, at: performance.now() });
       }
-      probe.mark('page');
       doc = new DOMParser().parseFromString(text, 'text/html');
       fetchAhead(2000);
     } catch (_) {
@@ -214,7 +174,6 @@
     let wait = false;
     const swap = () => {
       try {
-        probe.mark('build');
         teardown();
         document.title = doc.title;
         // Swap the page-specific <style> blocks; the icon <link>s and this script stay.
@@ -228,7 +187,6 @@
         // The window never scrolls; each page's own #page does, and starts at the top.
         const page = document.getElementById('page');
         if (page) page.scrollTop = 0;
-        probe.mark('built');
       } catch (e) {
         console.error('spa: swap failed', e);
         location.replace(url);
@@ -260,7 +218,7 @@
         window.spaDrawn = new Promise((res) => { drawn = res; });
         const vt = document.startViewTransition(() => { swap(); morphCards(before); });
         vt.finished.finally(() => { txRules.textContent = ''; });
-        vt.ready.then(() => { probe.mark('shown'); requestAnimationFrame(() => drawn()); }, () => drawn());
+        vt.ready.then(() => requestAnimationFrame(() => drawn()), () => drawn());
         return;
       } catch (_) {}
     }
