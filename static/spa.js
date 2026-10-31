@@ -18,6 +18,26 @@
   if (window.__spaBoost) return;
   window.__spaBoost = true;
 
+  // ---- which <style> blocks are the page's own ----
+  // A tab switch swaps only these. The shared scripts add their own to <head> (the
+  // version badge's look, osmosis-fit's rules) and those must stay: dropping them
+  // left the badge unstyled, so gone from the corner, until its script ran again.
+  // The page's own are the ones written in its HTML, which the parser has put in
+  // <head> by the time <body> begins; anything added after is a script's.
+  const PAGE_STYLE = 'data-spa-page';
+  document.head.querySelectorAll('style').forEach((el) => el.setAttribute(PAGE_STYLE, ''));
+  const parsing = new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.target === document.documentElement) {
+        if ([...r.addedNodes].some((n) => n.nodeName === 'BODY')) { parsing.disconnect(); return; }
+        continue;
+      }
+      r.addedNodes.forEach((n) => { if (n.nodeName === 'STYLE' && !n.id.startsWith('spa-tx')) n.setAttribute(PAGE_STYLE, ''); });
+    }
+  });
+  parsing.observe(document.head, { childList: true });
+  parsing.observe(document.documentElement, { childList: true });
+
   // ---- track what each page starts, to tear it down on the way out ----
   const timers = [], sources = [], listeners = [];
   const _setInterval = window.setInterval.bind(window);
@@ -176,9 +196,19 @@
       try {
         teardown();
         document.title = doc.title;
-        // Swap the page-specific <style> blocks; the icon <link>s and this script stay.
-        document.head.querySelectorAll('style:not([id^="spa-tx"])').forEach((el) => el.remove());
-        doc.head.querySelectorAll('style').forEach((el) => document.head.insertBefore(document.importNode(el, true), txStyle));
+        // Swap the page's own <style> blocks; the icon <link>s, this script and the
+        // shared scripts' styles stay. The badge's script runs again for the new
+        // badge and adds its styles once more, so only one copy of each is kept.
+        const kept = new Set();
+        document.head.querySelectorAll('style:not([id^="spa-tx"])').forEach((el) => {
+          if (el.hasAttribute(PAGE_STYLE) || kept.has(el.textContent)) el.remove();
+          else kept.add(el.textContent);
+        });
+        doc.head.querySelectorAll('style').forEach((el) => {
+          const copy = document.importNode(el, true);
+          copy.setAttribute(PAGE_STYLE, '');
+          document.head.insertBefore(copy, txStyle);
+        });
         // Swap the whole body: its header already carries the right current tab and
         // the page's own extras (the live pill on Overview, Sign out on Deploy).
         document.body.replaceWith(document.adoptNode(doc.body));
