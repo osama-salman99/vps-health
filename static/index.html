@@ -289,6 +289,7 @@
   .card.busy { border-color: rgba(88,166,255,.5); background: linear-gradient(var(--blue-bg), var(--blue-bg)), var(--panel); }
 
   .card-top { display: flex; align-items: center; gap: 7px; }
+  .card-chev { display: none; }   /* only phones open a block in place */
   /* Small GitHub mark → the service's repo. It's a button (not a link) because the
      card is already an <a>, and its click is stopped from opening the service. */
   .gh { flex: none; display: inline-flex; align-items: center; justify-content: center;
@@ -889,7 +890,7 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
 .offbar[aria-expanded="true"] .offchev { transform:rotate(90deg); }
 /* Height animation via the grid-rows trick — the inner wrapper clips while the
    0fr→1fr row grows, so the cards below slide instead of snapping. */
-.offfold { display:grid; grid-template-rows:0fr; transition:grid-template-rows .28s ease; }
+.offfold { display:grid; grid-template-rows:0fr; transition:grid-template-rows .32s cubic-bezier(.4,0,.2,1); }
 .offbox.open .offfold { grid-template-rows:1fr; }
 .offfold-in { overflow:hidden; min-height:0; }
 .apps-off { padding:12px 6px 6px; }
@@ -900,7 +901,10 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
 .foldsec .offchev { margin-left:4px; vertical-align:-1px; }
 .foldsec > .sec-head[aria-expanded="true"] .offchev { transform:rotate(90deg); }
 .foldsec.open .offfold { grid-template-rows:1fr; }
-.foldsec:not(.open) > .sec-head { margin-bottom:0; }
+/* The gap under the heading lives inside the fold, so it opens and closes with
+   it instead of snapping in or out on the tap. */
+.foldsec > .sec-head { margin-bottom:0; }
+.foldsec .offfold-in::before { content:""; display:block; height:13px; }
 @media (hover: hover) and (pointer: fine) {
     .foldsec > .sec-head:hover h3 { color:var(--ink-soft); }
 }
@@ -934,8 +938,11 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
      memory, health and container breakdown. */
   .apps { grid-template-columns:1fr 1fr; gap:10px; }
   .card { cursor:pointer; min-width:0; overflow:hidden; }
-  .apps .card:not(.expanded) { display:flex; flex-direction:column;
-    gap:6px; padding:12px 13px; }
+  /* Open or closed, a block has the same padding and the same lines in the same
+     order (top row, name, version, uptime), so opening it only adds the fold
+     below them. */
+  .apps .card { display:flex; flex-direction:column; gap:6px; padding:12px 13px; }
+  .apps .card .card-ver { order:1; } .apps .card .card-up { order:2; } .apps .card .card-fold { order:3; }
   .card-top { gap:6px; min-width:0; }
   /* The logo sits beside the status dot on the top row; the name has its own line. */
   .card .ico { width:22px; height:22px; }
@@ -950,30 +957,35 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
     white-space:normal; overflow:visible; overflow-wrap:break-word;
     line-height:1.2; font-size:.96rem; }
   .card .badge { font-size:.56rem; padding:2px 6px; }
-  .card-top::after { content:"\203A"; padding-left:1px; color:var(--ink-faint);
+  .card-chev { display:inline-block; padding-left:1px; color:var(--ink-faint);
     font-weight:700; font-size:1rem; line-height:1; transition:transform .25s ease; }
-  .card.expanded .card-top::after { transform:rotate(90deg); }
+  .card[aria-expanded="true"] .card-chev { transform:rotate(90deg); }
 
-  /* The details (memory, health, container split) sit in a fold that animates its
-     own height via the grid 0fr↔1fr trick — a genuine height transition, so the
-     cards below slide instead of snapping — and fade in as it opens. */
-  .card-fold { display:grid; grid-template-rows:0fr;
-    transition:grid-template-rows .34s cubic-bezier(.4,0,.2,1); }
+  /* The details (memory, health, container split) sit in a fold that opens at
+     once; the tap handler glides the block and everything around it from the old
+     layout to the new one (glide() in dom.js), and the details fade in. */
+  .card-fold { display:grid; grid-template-rows:0fr; }
   .card-fold-in { overflow:hidden; min-height:0; opacity:0;
     transition:opacity .22s ease .06s; }
   .apps .card:not(.expanded) .card-fold { margin-top:-6px; }  /* absorb the flex gap while closed */
   .card.expanded .card-fold { grid-template-rows:1fr; }
-  .card.expanded .card-fold-in { opacity:1; }
+  .card[aria-expanded="true"] .card-fold-in { opacity:1; }
+  /* Uptime already shows under the name, so its chip would say it twice. */
+  .apps .card-meta .chip.clock { display:none; }
+  .apps .card-meta .chips:not(:has(.chip:not(.clock))) { display:none; }
   @media (prefers-reduced-motion: reduce) {
-    .card-fold, .card-fold-in, .card-top::after { transition:none; }
+    .card-fold-in, .card-chev { transition:none; }
   }
 
-  .apps .card:not(.expanded) .card-ver:not([hidden]) { display:block; margin-top:auto; padding:0; border:0;
+  .apps .card .card-ver:not([hidden]) { display:block; margin-top:auto; padding:0; border:0;
     font-size:.74rem; color:#4f6f9c; }
-  .apps .card:not(.expanded) .card-up { display:block; font-size:.74rem; font-weight:600;
+  .apps .card .card-up { display:block; font-size:.74rem; font-weight:600;
     color:var(--green); }
   .card.expanded { grid-column:1 / -1; }
-  .card.expanded .card-ver:not([hidden]) { display:block; }
+  /* The block that sat beside one being opened takes the next row on its own, at
+     its old width: the blocks after it keep their columns and just slide down,
+     instead of all swapping sides. */
+  .apps .card[data-alone]:not(.expanded) { grid-column:1 / -1; width:calc(50% - 5px); }
 
   /* Memory & Storage are always open — there is no collapsing them.
      On a phone the stacked bar already carries the proportions, so drop the mini
@@ -1013,7 +1025,7 @@ a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); borde
   a.card:hover, a.card:active, .offbar:hover, .offbar:active { border-color:#1f4a34; }
   .card.down { border-color:#55291f; background:linear-gradient(120deg, rgba(240,68,56,.14), var(--panel) 72%); }
   .card.busy { border-color:#22365a; background:linear-gradient(120deg, rgba(59,130,246,.14), var(--panel) 72%); }
-  .apps .card:not(.expanded) .card-ver:not([hidden]) { color:#8fb0dc; }
+  .apps .card .card-ver:not([hidden]) { color:#8fb0dc; }
 }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
 /* The tabs are icons (nav.js draws them). They sit on the left, and Configs
@@ -2189,6 +2201,7 @@ function appCard(s, store) {
       <span class="card-name"></span>
       <span class="badge"></span>
       <button type="button" class="gh" hidden title="View source on GitHub" aria-label="View source on GitHub"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></button>
+      <span class="card-chev" aria-hidden="true">›</span>
     </div>
     <div class="card-fold"><div class="card-fold-in">
       <div class="card-meta"></div>
@@ -2197,8 +2210,8 @@ function appCard(s, store) {
     <div class="card-ver"></div>
     <div class="card-up"></div>`,
     store,
-    { lamp: '.lamp', ico: '.ico', name: '.card-name', badge: '.badge', gh: '.gh', meta: '.card-meta',
-      split: '.split', ver: '.card-ver', up: '.card-up' });
+    { lamp: '.lamp', ico: '.ico', name: '.card-name', badge: '.badge', gh: '.gh', chev: '.card-chev',
+      meta: '.card-meta', split: '.split', ver: '.card-ver', up: '.card-up' });
 }
 
 function infraRow(s) {
@@ -2225,6 +2238,32 @@ function place(parent, els, store) {
 }
 
 // Build and refresh one service card, patching the reused element in `store`.
+// Opening a block on the phone moves the blocks around it (it takes the full
+// width) and everything under the grid. glide() carries each of them from its old
+// place to its new one; the block's own lines move inside it as it goes. Closing
+// keeps the open layout until the glide ends, as a block can't be clipped larger
+// than it is. The chevron turns and the details fade at once, on the tap.
+function toggleCard(card) {
+  const open = !card.classList.contains('expanded');
+  const grid = card.parentElement, sec = grid.closest('section');
+  const after = (el) => { const out = []; for (let n = el && el.nextElementSibling; n; n = n.nextElementSibling) out.push(n); return out; };
+  const p = card._parts;
+  const els = [...grid.children, p.lamp, p.ico, p.name, p.badge, p.gh, p.chev, p.ver, p.up,
+    ...after(grid), ...after(sec)];
+  card.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) {
+    // A block in the left column has a neighbour on its right in the same row.
+    const next = card.nextElementSibling;
+    const mate = next && next.offsetTop === card.offsetTop && next.offsetLeft > card.offsetLeft ? next : null;
+    glide(els, () => { card.classList.add('expanded'); if (mate) { mate.dataset.alone = ''; card._mate = mate; } });
+  } else {
+    const mate = card._mate;
+    const alone = (on) => { if (mate) mate.toggleAttribute('data-alone', on); };
+    glide(els, () => { card.classList.remove('expanded'); alone(false); card._mate = null; },
+      { undo: () => { card.classList.add('expanded'); alone(true); } });
+  }
+}
+
 function fillCard(s, store) {
   const card = appCard(s, store);
   const p = card._parts;
@@ -2236,7 +2275,7 @@ function fillCard(s, store) {
     card.addEventListener('click', (e) => {
       if (!isNarrow()) return;
       e.preventDefault();
-      card.setAttribute('aria-expanded', card.classList.toggle('expanded') ? 'true' : 'false');
+      toggleCard(card);
     });
   }
   const [badgeCls, badgeText] = svcBadge(s);

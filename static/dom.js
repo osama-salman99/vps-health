@@ -114,3 +114,96 @@ function setIcon(img, name) {
   img.onerror = () => { img.hidden = true; };
   img.setAttribute('src', src);
 }
+
+// Glides a layout change instead of letting it snap. Each element in `els` is
+// measured, the change is made, and each is then moved from where it was to
+// where it now is with a transform: the phone animates that without laying the
+// page out again on every frame. An element that grew is revealed from its old
+// size with a clip, so its contents never stretch. An element that sits inside
+// another one in the list moves only by the difference, so the two never fight.
+// Something that shrinks cannot be clipped larger than it is, so with `undo` the
+// old layout stays up while everything glides to its new place, and the change
+// is made for real as the glide ends. A new glide finishes any still running.
+const GLIDE_EASE = 'cubic-bezier(.4,0,.2,1)';
+let glideEnd = null;
+function glide(els, change, { undo = null, ms = 340 } = {}) {
+  if (glideEnd) glideEnd();
+  els = els.filter((el) => el && el.isConnected && !el.hidden);
+  if (!document.body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
+  const measure = () => new Map(els.map((el) => [el, el.getBoundingClientRect()]));
+  const a = measure();
+  change();
+  const b = measure();
+  if (undo) undo();
+  const vh = innerHeight;
+  const delta = new Map();
+  for (const el of els) {
+    const r0 = a.get(el), r1 = b.get(el);
+    delta.set(el, [r1.left - r0.left, r1.top - r0.top]);
+  }
+  const anims = [];
+  for (const el of els) {
+    const r0 = a.get(el), r1 = b.get(el);
+    if (r0.width === 0 && r1.width === 0) continue;
+    if ((r0.top > vh && r1.top > vh) || (r0.bottom < 0 && r1.bottom < 0)) continue;   // never on screen
+    // Move only as far as this element moves inside its nearest listed parent.
+    let [dx, dy] = delta.get(el);
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (delta.has(p)) { dx -= delta.get(p)[0]; dy -= delta.get(p)[1]; break; }
+    }
+    const dw = r1.width - r0.width, dh = r1.height - r0.height;
+    // A clip shows less of an element, never more: it trims the new box to the
+    // old size while opening, and the old box to the new size while closing.
+    const trim = undo ? [-dw, -dh] : [dw, dh];
+    const clip = trim[0] > 1 || trim[1] > 1;
+    // The other way round (a card a row-mate no longer stretches) a clip can't
+    // help, so the height itself eases. Only top-level blocks; it reflows inside.
+    const ease = trim[1] < -1 && ![...delta.keys()].some((p) => p !== el && p.contains(el));
+    if (Math.abs(dx) < .5 && Math.abs(dy) < .5 && !clip && !ease) continue;
+    const rad = clip ? getComputedStyle(el).borderTopLeftRadius : '';
+    const cut = clip ? `inset(0 ${Math.max(0, trim[0])}px ${Math.max(0, trim[1])}px 0 round ${rad})` : null;
+    const full = clip ? `inset(0 0 0 0 round ${rad})` : null;
+    // Opening: start at the old place and size, end at home. Closing: start at
+    // home, end at the new place and size, where the real change takes over.
+    // A matching bottom margin keeps the space it takes as it is, so nothing below shifts.
+    const shown = (undo ? r0 : r1).height, mb = ease ? parseFloat(getComputedStyle(el).marginBottom) || 0 : 0;
+    const size = (h) => (ease ? { height: h + 'px', marginBottom: mb + shown - h + 'px' } : {});
+    const there = { translate: undo ? `${dx}px ${dy}px` : `${-dx}px ${-dy}px`, ...(clip && { clipPath: cut }),
+      ...size(undo ? r1.height : r0.height) };
+    const home = { translate: '0 0', ...(clip && { clipPath: full }), ...size(shown) };
+    anims.push(el.animate(undo ? [home, there] : [there, home],
+      { duration: ms, easing: GLIDE_EASE, fill: undo ? 'forwards' : 'none' }));
+  }
+  let ended = false;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    glideEnd = null;
+    if (undo) change();
+    for (const x of anims) x.cancel();
+  };
+  glideEnd = end;
+  if (!anims.length) { end(); return; }
+  Promise.all(anims.map((x) => x.finished)).then(end, end);
+}
+
+// Makes every <details> under `root` open and close with a glide instead of a
+// snap: the opened box is revealed from its old size, and whatever sits below
+// it in the page moves with it. Delegated, so rows redrawn later work too.
+// While one closes it carries data-shut, so its chevron turns back at once.
+function glideDetails(root) {
+  root.addEventListener('click', (e) => {
+    const sum = e.target.closest('summary');
+    const d = sum && sum.parentElement;
+    if (!d || d.tagName !== 'DETAILS' || e.defaultPrevented || !root.contains(d)) return;
+    e.preventDefault();
+    const els = [d];
+    for (let el = d; el && el !== root.parentElement; el = el.parentElement) {
+      for (let n = el.nextElementSibling; n; n = n.nextElementSibling) els.push(n);
+    }
+    if (!d.open) { glide(els, () => { d.open = true; }); return; }
+    d.setAttribute('data-shut', '');
+    glide(els, () => { d.open = false; d.removeAttribute('data-shut'); },
+      { undo: () => { d.open = true; } });
+  });
+}

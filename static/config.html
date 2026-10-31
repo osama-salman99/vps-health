@@ -214,7 +214,7 @@
   }
   details.settings > summary::-webkit-details-marker { display: none; }
   details.settings > summary::after { content: "▾"; color: var(--ink-faint); transition: transform .15s; }
-  details.settings[open] > summary::after { transform: rotate(180deg); }
+  details.settings[open]:not([data-shut]) > summary::after { transform: rotate(180deg); }
   .settings-body { padding: 4px 17px 18px; border-top: 1px solid var(--line-soft); }
   .set-row { margin-top: 16px; }
   .set-row .hint { font-size: 0.79rem; color: var(--ink-faint); margin-top: 5px; }
@@ -681,6 +681,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 
 <script>
   const $ = (id) => document.getElementById(id);
+  glideDetails(document.querySelector('details.settings').parentElement);   // Settings opens with a glide (dom.js)
 
   let cfg = null;       // live config being edited
   let saved = null;     // last-saved snapshot, for dirty checking

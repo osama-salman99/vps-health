@@ -396,7 +396,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   .row .nm small { display:block; font-weight:500; font-size:.72rem; color:var(--faint); }
   .row .chev { width:7px; height:7px; border-right:2px solid var(--faint); border-bottom:2px solid var(--faint);
     transform:rotate(45deg); margin-top:-4px; transition:transform .2s ease; }
-  .app[open] .row .chev { transform:rotate(225deg); margin-top:3px; }
+  .app[open]:not([data-shut]) .row .chev { transform:rotate(225deg); margin-top:3px; }
   .track { display:flex; height:12px; border-radius:4px; overflow:hidden; }
   .seg { height:100%; min-width:2px; }
   .seg + .seg { margin-left:1px; }
@@ -490,6 +490,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 (() => {
   const host = document.getElementById('apps');
   const open = new Set();
+  glideDetails(host);   // rows open and close with a glide (dom.js)
   host.addEventListener('toggle', (e) => {
     const s = e.target.dataset && e.target.dataset.app;
     if (s) e.target.open ? open.add(s) : open.delete(s);

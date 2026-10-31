@@ -37,6 +37,44 @@
     window.EventSource.prototype = NativeES.prototype;
     for (const k of ['CONNECTING', 'OPEN', 'CLOSED']) window.EventSource[k] = NativeES[k];
   }
+  // ---- the new tab's first data ----
+  // While a new tab waits to be shown, every request it makes and every live
+  // stream it opens is counted until its answer has been read (a stream: its first
+  // message). The tab is shown once they are all in and drawn, so it appears whole
+  // instead of filling in, and jumping, a moment after it appears.
+  let waiting = null;
+  const _fetch = window.fetch && window.fetch.bind(window);
+  const track = () => {
+    const w = waiting;
+    if (!w) return () => {};
+    w.n++;
+    let once = false;
+    return () => { if (once) return; once = true; _setTimeout(() => { w.n--; }, 0); };
+  };
+  if (_fetch) window.fetch = (...a) => {
+    const done = track();
+    return _fetch(...a).then((r) => {
+      if (!r.ok) { done(); return r; }
+      for (const k of ['json', 'text']) {
+        const read = r[k].bind(r);
+        r[k] = () => read().finally(done);
+      }
+      _setTimeout(done, 300);   // a body that is never read must not hold the tab back
+      return r;
+    }, (e) => { done(); throw e; });
+  };
+  if (NativeES) {
+    const Wrapped = window.EventSource;
+    window.EventSource = function (url, cfg) {
+      const es = new Wrapped(url, cfg);
+      const done = track();
+      es.addEventListener('message', done, { once: true });
+      es.addEventListener('error', done, { once: true });
+      return es;
+    };
+    window.EventSource.prototype = NativeES.prototype;
+    for (const k of ['CONNECTING', 'OPEN', 'CLOSED']) window.EventSource[k] = NativeES[k];
+  }
   window.addEventListener = (type, fn, opts) => { _winAdd(type, fn, opts); listeners.push([window, type, fn, opts]); };
   document.addEventListener = (type, fn, opts) => { _docAdd(type, fn, opts); listeners.push([document, type, fn, opts]); };
 
@@ -94,6 +132,7 @@
     // canvas) can leave a still picture in its place before the transition copies the old page.
     document.dispatchEvent(new Event('spa:leave'));
 
+    let wait = false;
     const swap = () => {
       try {
         teardown();
@@ -104,6 +143,7 @@
         // Swap the whole body: its header already carries the right current tab and
         // the page's own extras (the live pill on Overview, Sign out on Deploy).
         document.body.replaceWith(document.adoptNode(doc.body));
+        if (wait) waiting = { n: 0 };
         runScripts(document.body);
         // The window never scrolls; each page's own #page does, and starts at the top.
         const page = document.getElementById('page');
@@ -131,6 +171,7 @@
         const before = cardsOnScreen().map(el => el.getBoundingClientRect());
         if (page) page.style.viewTransitionName = 'tx-page';
         labelStyle(url);
+        wait = true;
         const vt = document.startViewTransition(() => { swap(); morphCards(before); });
         vt.finished.finally(() => { labelRules.textContent = ''; });
         return;
@@ -192,7 +233,8 @@
     walk(page);
     return out;
   }
-  // Waits (at most 300ms) for the new page's cards to be drawn and hold still,
+  // Waits (at most 700ms) for the new page's first data to arrive and its cards
+  // to be drawn and hold still,
   // then moves each one in from the old card at the same place in reading order:
   // it starts at that card's spot, cut down to its size, and opens out into its
   // own place as it lands, so nothing is ever stretched. Cards with no partner
@@ -203,12 +245,13 @@
     const seen = new WeakSet();
     const t0 = performance.now();
     const ease = 'cubic-bezier(.2,.8,.2,1)';
-    let last = -1, still = 0, n = 0, released = false;
+    let last = '', still = 0, n = 0, released = false;
     // The new page stays hidden while it waits, or it would show through the
     // gaps between the old page's cards.
     if (page) page.style.opacity = '0';
     const release = () => {
       released = true;
+      waiting = null;
       if (page) page.style.opacity = '';
       // Swapping the old picture's animation in a style sheet: a script
       // animation on it was dropped by the phone's engine after it ended,
@@ -219,9 +262,11 @@
       if (document.getElementById('page') !== page) return; // already left again
       const cards = cardsOnScreen();
       if (!released) {
-        still = cards.length > 0 && cards.length === last ? still + 1 : 0;
-        last = cards.length;
-        if (still < 2 && performance.now() - t0 < 300) { _setTimeout(tick, 16); return; }
+        // Still = the same cards in the same places, with no answer outstanding.
+        const sig = cards.map((el) => { const r = el.getBoundingClientRect(); return Math.round(r.top) + ',' + Math.round(r.height); }).join(';');
+        still = cards.length > 0 && sig === last && !(waiting && waiting.n > 0) ? still + 1 : 0;
+        last = sig;
+        if (still < 2 && performance.now() - t0 < 700) { _setTimeout(tick, 16); return; }
         release();
       }
       cards.forEach((el) => {
@@ -249,7 +294,7 @@
             { duration: 260, delay, easing: ease, fill: 'backwards' });
         }
       });
-      if (performance.now() - t0 < 600) _setTimeout(tick, 16);
+      if (performance.now() - t0 < 900) _setTimeout(tick, 16);
     };
     tick();
   }
@@ -257,8 +302,8 @@
   const txStyle = document.createElement('style');
   txStyle.id = 'spa-tx';
   txStyle.textContent = `
-    ::view-transition-old(tx-page) { animation: spa-tx-hold 450ms both; }
-    @keyframes spa-tx-hold { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
+    ::view-transition-old(tx-page) { animation: spa-tx-hold 900ms both; }
+    @keyframes spa-tx-hold { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes spa-tx-out { to { opacity: 0; } }
     @keyframes spa-tx-in { from { opacity: 0; } }
     .nav.leaving .navlink { background: transparent !important; box-shadow: none !important; }`;
