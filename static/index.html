@@ -2607,11 +2607,7 @@ function renderCores(cores) {
 }
 
 /* ── stream ─────────────────────────────────────────────── */
-let lastSeen = 0;
-
 function apply(d) {
-  lastSeen = Date.now();
-
   // CPU
   push(cpuData, d.cpu.overall);
   setText($('cpu-val'), fmt1(d.cpu.overall));
@@ -2869,20 +2865,40 @@ function setConn(live, text) {
   document.addEventListener('visibilitychange', load);
 })();
 
+// The server sends a frame every second. A stream can also hang without ever
+// failing: on the phone, after the app sat in the background or the network
+// changed, the request stays open and silent, so no error comes and the page
+// waits for ever on its placeholders. So a stream that has been quiet too long
+// is dropped and opened again, and coming back to the app checks at once.
+let src = null, lastFrame = 0;
+const QUIET_MS = 4000;
 function connect() {
-  const src = new EventSource('/events');
-
+  if (src) src.close();
+  src = new EventSource('/events');
+  lastFrame = Date.now();   // the clock starts at opening: one that never answers counts too
   src.onopen = () => setConn(true, 'live');
   src.onerror = () => {
     setConn(false, 'reconnecting…');
     src.close();
-    setTimeout(connect, 3000);
+    lastFrame = Date.now() - QUIET_MS + 3000;   // the watchdog opens it again in 3 s
   };
   src.onmessage = (e) => {
+    lastFrame = Date.now();
     setConn(true, 'live');
     try { apply(JSON.parse(e.data)); } catch (_) { /* skip a malformed frame */ }
   };
 }
+const revive = () => {
+  if (!document.hidden && Date.now() - lastFrame > QUIET_MS) {
+    if (src && src.readyState !== EventSource.CLOSED) setConn(false, 'reconnecting…');
+    connect();
+  }
+};
+setInterval(revive, 1000);
+document.addEventListener('visibilitychange', () => {
+  // Back on screen: a second without a frame is enough to start over.
+  if (!document.hidden && Date.now() - lastFrame > 2500) connect();
+});
 
 // Release versions are only for whoever can act on them; anonymous visitors get
 // a 401 here and simply see no version line.
@@ -2901,11 +2917,6 @@ loadDeployInfo();
 setInterval(loadDeployInfo, 60000);
 connect();
 
-// If the stream silently stalls (a sleeping laptop, a dropped proxy), say so
-// rather than showing a minute-old reading as if it were current.
-setInterval(() => {
-  if (lastSeen && Date.now() - lastSeen > 8000) setConn(false, 'stalled');
-}, 4000);
 </script>
 </body>
 </html>

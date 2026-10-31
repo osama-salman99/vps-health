@@ -824,9 +824,17 @@ header.console { flex:none; position:relative; margin-bottom:0; }
   function stream() {
     if (es || document.hidden) return;
     es = new EventSource('/api/pi/live');
-    es.onmessage = (e) => { try { live = JSON.parse(e.data); liveAt = Date.now(); render(); } catch (_) {} };
+    esAt = Date.now();
+    es.onmessage = (e) => { esAt = Date.now(); try { live = JSON.parse(e.data); liveAt = Date.now(); render(); } catch (_) {} };
+    es.addEventListener('ping', () => { esAt = Date.now(); });
     es.onerror = () => { if (es && es.readyState === 2) { es = null; setTimeout(stream, 5000); } };
   }
+  // The stream speaks at least every 15 s (a ping when there is no news). One silent for
+  // longer has hung without failing, which a phone does after sleeping, so start it over.
+  let esAt = 0;
+  setInterval(() => {
+    if (es && !document.hidden && Date.now() - esAt > 40000) { es.close(); es = null; stream(); }
+  }, 5000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (es) { es.close(); es = null; } } else stream();
   });

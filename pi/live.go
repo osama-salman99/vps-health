@@ -145,7 +145,9 @@ func HandleLive(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	ch := subscribe()
 	defer unsubscribe(ch)
-	// A comment now and then keeps proxies from closing a quiet stream while the Pi is away.
+	// A ping now and then keeps proxies from closing a quiet stream while the Pi is
+	// away, and tells the page the stream is alive: a comment line would do the
+	// first, but a browser never shows one to the page.
 	ping := time.NewTicker(15 * time.Second)
 	defer ping.Stop()
 	for {
@@ -155,7 +157,7 @@ func HandleLive(w http.ResponseWriter, r *http.Request) {
 		case line := <-ch:
 			fmt.Fprintf(w, "data: %s\n\n", line)
 		case <-ping.C:
-			fmt.Fprint(w, ": ping\n\n")
+			fmt.Fprint(w, "event: ping\ndata: \n\n")
 		}
 		flusher.Flush()
 	}
