@@ -91,14 +91,48 @@ function pillGlide(pill, trip) {
   // A little stretch on the way, as a drop of something would.
   run([{ scale: 1 }, { scale: '1.08 .88', offset: .35 }, { scale: 1 }], 'cubic-bezier(.3,0,.3,1)');
 }
-// Labels during a slide: all plain (.steer), and the tab being opened turns white
-// only once the pill is nearly under it.
+// While the pill moves, each tab's icon is tinted by how much of it the pill
+// covers: plain beside the pill, white on it, and in between as the pill's edge
+// passes over it, so the colour travels with the pill. The tint is set on the
+// links themselves each frame and cleared when the pill rests, handing back to
+// the stylesheet, which by then shows the same colours. Runs for `ms` more (or
+// for as long as a drag lasts); a mouse's pale preview pill keeps its own look.
+function pillTint(nav, ms) {
+  nav.tintUntil = Math.max(nav.tintUntil || 0, performance.now() + ms);
+  if (nav.tinting) return;
+  nav.tinting = true;
+  const pill = nav.querySelector('.navpill');
+  const tabs = [...nav.querySelectorAll('.navlink')].filter(a => !a.classList.contains('signout'));
+  const frame = () => {
+    if (!nav.isConnected) return;
+    const live = (performance.now() < nav.tintUntil || nav.classList.contains('dragging')) && !nav.classList.contains('hovering');
+    if (!live) {
+      nav.tinting = false;
+      // The colour first, the transition a frame later, so nothing fades a second time.
+      tabs.forEach(a => { a.style.color = ''; });
+      requestAnimationFrame(() => { if (!nav.tinting) tabs.forEach(a => { a.style.transition = ''; }); });
+      return;
+    }
+    const p = pill.getBoundingClientRect();
+    for (const a of tabs) {
+      const r = a.getBoundingClientRect();
+      const lit = Math.max(0, Math.min(r.right, p.right) - Math.max(r.left, p.left)) / r.width;
+      a.style.transition = 'none';
+      a.style.color = 'color-mix(in srgb, #fff ' + Math.round(Math.min(1, lit) * 100) + '%, var(--ink-soft))';
+    }
+    requestAnimationFrame(frame);
+  };
+  frame();
+}
+// Labels during a slide: all plain (.steer), and the tab being opened white once
+// the pill is under it; pillTint shades them on the way.
 function pillLabels(nav, target, trip) {
   nav.classList.add('steer');
   nav.classList.remove('hovering', 'dragging');
   nav.querySelectorAll('.navlink').forEach(t => t.classList.remove('over'));
   const left = PILL_SLIDE - (performance.now() - trip.t0);
   setTimeout(() => target.classList.add('over'), Math.max(0, left - PILL_SLIDE * .55));
+  pillTint(nav, left + 40);
   return left;
 }
 function pillTo(path) {
@@ -229,6 +263,7 @@ function navPill() {
       drag.moved = steering = true;
       nav.classList.add('steer', 'dragging');
       nav.classList.remove('hovering');
+      pillTint(nav, 0);
       try { nav.setPointerCapture(e.pointerId); } catch (_) {}
     }
     const over = nearest(e.clientX);
@@ -257,6 +292,7 @@ function navPill() {
     const target = commit ? d.over : cur;
     // Settles onto the tab, through the .steer transition.
     if (target === cur) home(); else visit(target);
+    pillTint(nav, 400);   // the settling slide (.steer)
     swallow = true;
     setTimeout(() => {
       swallow = false;
