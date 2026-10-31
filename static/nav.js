@@ -82,7 +82,8 @@ function warmIslands() {
 // Putting the new page in place stops all drawing for a moment (50-70 ms on a
 // phone), and a slide caught in it visibly halts and jumps. So when the page is
 // already at hand (spa.js fetches the tabs ahead), pillTo() only notes the trip
-// (`held`) and the slide starts on the new page, once that moment is over.
+// (`held`) and the slide starts on the new page, once that moment is over: spa.js
+// says when the transition's first frame, which holds drawing longest, is drawn.
 const PILL_SLIDE = 500;
 const PILL_SPRING = 'linear(0, 0.062, 0.204, 0.377, 0.548, 0.7, 0.822, 0.913, 0.976, 1.016, 1.037, 1.045, 1.045, 1.04, 1.032, 1.024, 1.017, 1.01, 1.006, 1.002, 1)';
 let pillTrip = null;
@@ -199,14 +200,28 @@ function navPill() {
   // Carries on a slide the previous page started (pillTo).
   const trip = pillTrip;
   pillTrip = null;
+  const drawn = window.spaDrawn;
+  window.spaDrawn = null;
   if (trip && trip.held) trip.t0 = performance.now();
   if (trip && trip.path === cur.getAttribute('href') && performance.now() - trip.t0 < PILL_SLIDE &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     pillGlide(pill, trip);
-    rest = setTimeout(() => {
-      nav.classList.remove('steer');
-      cur.classList.remove('over');
-    }, pillLabels(nav, cur, trip));
+    const go = () => {
+      rest = setTimeout(() => {
+        nav.classList.remove('steer');
+        cur.classList.remove('over');
+      }, pillLabels(nav, cur, trip));
+    };
+    if (trip.held && drawn) {
+      // Held at its start until drawing resumes, then the whole slide from there.
+      const anims = pill.getAnimations({ subtree: true });
+      anims.forEach(a => a.pause());
+      Promise.race([drawn, new Promise(res => setTimeout(res, 300))]).then(() => {
+        trip.t0 = performance.now();
+        anims.forEach(a => a.play());
+        go();
+      });
+    } else go();
   }
   // Once a tab has been opened the pill is on its way there: nothing on this
   // page (a hover, the mouse leaving) may send it anywhere else.

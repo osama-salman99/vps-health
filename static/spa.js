@@ -113,23 +113,26 @@
   // A tab whose page is already here switches without waiting on the network, so
   // the moment drawing stops for the swap comes straight after the tap, before the
   // pill moves, rather than in the middle of its slide. Each tab's page is fetched
-  // quietly once the current one has settled, and again after it has been used, so
-  // a copy never outlives the next switch. The pages are only the frame: what they
-  // show is fetched live, so a copy a minute old is as good as a new one.
-  const ahead = new Map();
+  // quietly once the current one has settled, the current tab's own too, and a page
+  // just opened is kept, so going straight back to the tab before is never a wait
+  // (on the phone, switching back and forth fetched every time). The pages are only
+  // the frame: what they show is fetched live, so a copy a minute old is as good as
+  // a new one; older copies are fetched again.
+  const ahead = new Map(); // url -> { text, at }; { at: 0 } while it is on its way
   let aheadTimer = 0;
   function fetchAhead(ms) {
     if (!_fetch) return;
     _clearTimeout(aheadTimer);
     aheadTimer = _setTimeout(() => {
-      for (const a of document.querySelectorAll('header.console a.navlink:not(.current):not(.signout)')) {
+      for (const a of document.querySelectorAll('header.console a.navlink:not(.signout)')) {
         const url = a.getAttribute('href');
-        if (!url || !url.startsWith('/') || url === '/logout' || ahead.has(url)) continue;
-        ahead.set(url, null);
+        const had = ahead.get(url);
+        if (!url || !url.startsWith('/') || url === '/logout' || (had && (!had.text || performance.now() - had.at < 60000))) continue;
+        if (!had) ahead.set(url, { at: 0 });
         _fetch(url, { credentials: 'same-origin' }).then((res) => {
           if (res.redirected || !res.ok || !(res.headers.get('content-type') || '').includes('text/html')) throw 0;
           return res.text();
-        }).then((text) => { if (ahead.has(url)) ahead.set(url, text); }, () => { ahead.delete(url); });
+        }).then((text) => { ahead.set(url, { text, at: performance.now() }); }, () => { if (!(ahead.get(url) || {}).text) ahead.delete(url); });
       }
     }, ms);
   }
@@ -180,8 +183,7 @@
   async function navigate(url, fromClick) {
     const token = ++navToken;
     probe.start(new URL(url, location.href).pathname);
-    const ready = ahead.get(url);
-    ahead.delete(url);
+    const ready = (ahead.get(url) || {}).text;
     // The tab pill sets off for the new tab now, while the page loads; a page
     // already at hand swaps at once, and the pill sets off once it has (nav.js).
     if (window.pillTo) pillTo(new URL(url, location.href).pathname, !!ready);
@@ -195,6 +197,7 @@
         if (res.redirected && new URL(res.url).origin !== location.origin) throw 0;
         if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) throw 0;
         text = await res.text();
+        ahead.set(url, { text, at: performance.now() });
       }
       probe.mark('page');
       doc = new DOMParser().parseFromString(text, 'text/html');
@@ -250,9 +253,14 @@
         if (page) page.style.viewTransitionName = 'tx-page';
         txRules.textContent = '';
         wait = true;
+        // The pill's slide on the new page waits for this (nav.js): the first frame
+        // of the transition holds drawing for 50-80 ms on the phone, and a slide
+        // already running through it jumped half its way at once.
+        let drawn;
+        window.spaDrawn = new Promise((res) => { drawn = res; });
         const vt = document.startViewTransition(() => { swap(); morphCards(before); });
         vt.finished.finally(() => { txRules.textContent = ''; });
-        vt.ready.then(() => probe.mark('shown'), () => {});
+        vt.ready.then(() => { probe.mark('shown'); requestAnimationFrame(() => drawn()); }, () => drawn());
         return;
       } catch (_) {}
     }
