@@ -289,7 +289,21 @@
   .card.busy { border-color: rgba(88,166,255,.5); background: linear-gradient(var(--blue-bg), var(--blue-bg)), var(--panel); }
 
   .card-top { display: flex; align-items: center; gap: 7px; }
-  .card-chev { display: none; }   /* only phones open a block in place */
+  .card-chev { display: none; }   /* phones open any block in place; wide screens only one with more to show */
+  /* On a wide screen the card stays a link to the service; only a card with a
+     memory split gets a chevron button, which opens it to show the split. */
+  @media (min-width: 561px) {
+    .card[data-more] .card-chev { flex: none; display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 24px; margin-right: -4px; border-radius: 7px; cursor: pointer;
+      color: var(--ink-faint); font-weight: 700; font-size: 1rem; line-height: 1;
+      transition: transform .25s ease, color .15s, background-color .15s; }
+    @media (hover: hover) and (pointer: fine) {
+      .card[data-more] .card-chev:hover { color: var(--ink); background: var(--panel-2); }
+    }
+    .card[data-more] .card-chev:active { color: var(--ink); background: var(--panel-2); transition-duration: 60ms; }
+    .card[aria-expanded="true"] .card-chev { transform: rotate(90deg); }
+    .card:not(.expanded) .split { display: none; }
+  }
   /* Small GitHub mark → the service's repo. It's a button (not a link) because the
      card is already an <a>, and its click is stopped from opening the service. */
   .gh { flex: none; display: inline-flex; align-items: center; justify-content: center;
@@ -2201,7 +2215,7 @@ function appCard(s, store) {
       <span class="card-name"></span>
       <span class="badge"></span>
       <button type="button" class="gh" hidden title="View source on GitHub" aria-label="View source on GitHub"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></button>
-      <span class="card-chev" aria-hidden="true">›</span>
+      <span class="card-chev" aria-hidden="true" title="Memory breakdown">›</span>
     </div>
     <div class="card-fold"><div class="card-fold-in">
       <div class="card-meta"></div>
@@ -2253,7 +2267,7 @@ function toggleCard(card) {
   card.setAttribute('aria-expanded', open ? 'true' : 'false');
   if (open) {
     // A block in the left column has a neighbour on its right in the same row.
-    const next = card.nextElementSibling;
+    const next = isNarrow() && card.nextElementSibling;
     const mate = next && next.offsetTop === card.offsetTop && next.offsetLeft > card.offsetLeft ? next : null;
     glide(els, () => { card.classList.add('expanded'); if (mate) { mate.dataset.alone = ''; card._mate = mate; } });
   } else {
@@ -2268,12 +2282,12 @@ function fillCard(s, store) {
   const card = appCard(s, store);
   const p = card._parts;
   // On phones a tap expands the block; bind once (the element is reused across
-  // frames). preventDefault only fires on narrow screens, so on desktop the
-  // card keeps working as a link to the service.
+  // frames). On desktop only the chevron opens it (shown on cards with a memory
+  // split), so the rest of the card keeps working as a link to the service.
   if (!card._tapBound) {
     card._tapBound = true;
     card.addEventListener('click', (e) => {
-      if (!isNarrow()) return;
+      if (!isNarrow() && !e.target.closest('.card-chev')) return;
       e.preventDefault();
       toggleCard(card);
     });
@@ -2306,6 +2320,7 @@ function fillCard(s, store) {
   }
   syncMeta(p.meta, s);
   renderSplit(p.split, s);
+  card.toggleAttribute('data-more', !p.split.hidden);
 
   const verHTML = svcVer(s);
   setHTML(p.ver, verHTML);
