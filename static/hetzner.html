@@ -391,9 +391,10 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   .h3d .labels.measure { visibility:hidden; }
   .h3d .labels span { position:absolute; left:0; top:0; transform:translate(-50%,-50%); white-space:nowrap; font-size:10px; font-weight:600;
     color:var(--faint); text-shadow:0 0 3px var(--panel), 0 0 3px var(--panel), 0 0 8px var(--panel); will-change:transform; }
-  .h3d .labels span.city { color:var(--soft); font-size:10px; opacity:.9; }
-  .h3d .labels span.city small { display:block; font-weight:500; color:var(--faint); font-size:9px; }
+  .h3d .labels span.city { color:var(--soft); font-size:8px; opacity:.9; }
+  .h3d .labels span.city small { display:block; font-weight:500; color:var(--faint); font-size:7px; }
   .h3d .labels span.ours { color:var(--green); font-weight:700; font-size:12px; }
+  .h3d .labels span.city.ours { font-size:8px; }   /* our city: green and bold, but no bigger than the rest */
   .h3d .labels span.hide { display:none; }
   .h3d .tip { position:absolute; left:0; top:0; pointer-events:none; display:none; max-width:calc(100% - 16px);
     padding:7px 11px; border-radius:12px; font-size:12px; line-height:1.4; color:var(--ink);
