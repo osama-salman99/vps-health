@@ -219,6 +219,7 @@ func main() {
 	mux.HandleFunc("/api/pipelines", deployer.RequireAuth(deployer.HandlePipelines))
 	mux.HandleFunc("/api/deploy-metrics", deployer.RequireAuth(deployer.HandleDeployMetrics))
 	mux.HandleFunc("/api/redeploy/", deployer.RequireAuth(deployer.HandleRedeploy))
+	mux.HandleFunc("/api/warnings-seen/", deployer.RequireAuth(collector.HandleWarningsSeen))
 	mux.HandleFunc("/api/decommission/", deployer.RequireAuth(deployer.HandleDecommission))
 
 	// Public, CORS-enabled fleet health for the example.test launcher — one of the

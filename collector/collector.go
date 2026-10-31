@@ -146,7 +146,7 @@ func runServices() {
 		}
 		prevAt = now
 
-		latestServices.Store(statuses)
+		publishServices(statuses)
 	}
 	update()
 	ticker := time.NewTicker(10 * time.Second)

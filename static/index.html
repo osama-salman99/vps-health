@@ -382,6 +382,13 @@
   .card-meta .chip.fresh { color: var(--blue); background: var(--blue-bg); }
   .card-meta .chip.warn  { color: var(--amber); background: var(--amber-bg); }
   .card-meta .chip.bad   { color: var(--red); background: var(--red-bg); }
+  /* A warning chip clears on a tap; it shrinks away rather than blinking out. */
+  .card-meta .chip.seen-able { cursor: pointer; transition: transform .12s ease, opacity .2s ease; }
+  .card-meta .chip.seen-able:active { transform: scale(.92); }
+  .card-meta .chip.going { opacity: 0; transform: scale(.6); pointer-events: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .card-meta .chip.seen-able:hover { filter: brightness(1.1); }
+  }
   /* The running version as a tag, the way a release is labelled. */
   .card-ver { margin-top: 8px; align-self: flex-start; font-size: 0.72rem; font-family: var(--mono); color: var(--ink-faint);
     padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); width: max-content; max-width: 100%; }
@@ -2117,8 +2124,13 @@ function metaChips(s) {
   const p = s.mem_pressure;
   if (p && (p.level === 'medium' || p.level === 'heavy')) out.push({ k: 'wait', cls: p.level === 'heavy' ? 'bad' : 'warn',
     txt: p.some.toFixed(0) + '%', tip: `Stalled on memory ${p.some.toFixed(0)}% of the last minute` });
-  if (s.oom_kills) out.push({ k: 'oom', cls: 'bad', txt: '×' + s.oom_kills, tip: `Ran out of memory ${times(s.oom_kills)}` });
-  if (s.restarts) out.push({ k: 'restart', cls: 'warn', txt: '×' + s.restarts, tip: `Restarted ${times(s.restarts)}` });
+  // Out-of-memory kills and restarts count up from the start, so once someone has
+  // seen them a tap clears them (the server remembers) until the next one happens.
+  const quiet = cleared[s.unit] && cleared[s.unit].until > Date.now() ? cleared[s.unit] : {};
+  if (s.oom_kills > (quiet.oom || 0)) out.push({ k: 'oom', cls: 'bad seen-able', txt: '×' + s.oom_kills,
+    tip: `Ran out of memory ${times(s.oom_kills)}; tap to clear` });
+  if (s.restarts > (quiet.restart || 0)) out.push({ k: 'restart', cls: 'warn seen-able', txt: '×' + s.restarts,
+    tip: `Restarted ${times(s.restarts)}; tap to clear` });
   if (isOff(s)) out.push({ k: 'off', cls: 'warn', txt: 'Off', tip: 'Will not start on its own' });
   return out.map((o) => ({ key: o.k, ...o }));
 }
@@ -2127,12 +2139,36 @@ function meterHTML(k, tip) {
   return `<div class="gauge m-${k}" title="${tip}">${icon(k)}<div class="track"><i></i></div><span class="num"></span></div>`;
 }
 
+// What was just tapped away, held for a few seconds so a frame already on its
+// way, sent before the server heard, does not bring the chip back.
+const cleared = {};
+function clearWarnings(chip, unit, s) {
+  cleared[unit] = { oom: s.oom_kills, restart: s.restarts, until: Date.now() + 5000 };
+  chip.parentNode.querySelectorAll('.seen-able').forEach((c) => c.classList.add('going'));
+  fetch('/api/warnings-seen/' + encodeURIComponent(unit), { method: 'POST' })
+    .then((r) => { if (!r.ok) throw r; })
+    .catch(() => { delete cleared[unit]; chip.parentNode && chip.parentNode.querySelectorAll('.going').forEach((c) => c.classList.remove('going')); });
+}
+
 function syncMeta(host, s) {
+  host._s = s;
   if (!host.firstChild) {
     host.innerHTML = meterHTML('mem', 'Memory, against the limit it is stopped at') +
       meterHTML('cpu', 'CPU, as a share of the whole VPS') + '<div class="chips"></div>';
   }
   const [mem, cpu, chips] = host.children;
+  if (!chips._tapBound) {
+    chips._tapBound = true;
+    chips.addEventListener('touchstart', () => {}, { passive: true });  // lets iOS apply :active
+    chips.addEventListener('click', (e) => {
+      const chip = e.target.closest('.seen-able');
+      if (!chip) return;
+      // Not a tap on the card: neither open it nor follow its link.
+      e.preventDefault();
+      e.stopPropagation();
+      clearWarnings(chip, host._s.unit, host._s);
+    });
+  }
   const hasMem = !!s.mem_mb;
   setHidden(mem, !hasMem);
   setHidden(cpu, !hasMem);
