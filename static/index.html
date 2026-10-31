@@ -10,7 +10,11 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png?v=2">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<!-- What iOS shows while it starts the home-screen app, instead of black: this page's first frame, in the phone's theme. -->
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/startup-light.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/startup-dark.png">
 <script src="/spa.js"></script>
 <script src="/dom.js"></script>
 <script src="/usage.js"></script>
@@ -1044,6 +1048,17 @@ header.console { flex:none; position:relative; margin-bottom:0; }
   mask-image:linear-gradient(to bottom, transparent, #000 14px);
 }
 #page::-webkit-scrollbar{display:none}
+
+
+/* ── Faint shapes where the content will appear, until the first answer, with a soft shine sweeping across ──
+   The same block as every other osmosis app; the shapes sit in the page's real classes, so nothing moves when the content arrives. */
+.ghost { display: contents; pointer-events: none; }
+i.g { display: block; width: var(--w, 100%); height: var(--h, 14px); border-radius: 7px;
+    --g: color-mix(in srgb, currentColor 9%, transparent);
+    background: linear-gradient(100deg, var(--g) 30%, color-mix(in srgb, currentColor 17%, transparent) 50%, var(--g) 70%) var(--g);
+    background-size: 300% 100%; animation: ghost 1.6s linear infinite; }
+@keyframes ghost { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { i.g { animation: none; } }
 </style>
 </head>
 <body>
@@ -1129,46 +1144,47 @@ header.console { flex:none; position:relative; margin-bottom:0; }
   </script>
 
   <div class="verdict idle" id="verdict" role="status" aria-live="polite">
-    <div class="glyph" id="verdict-glyph">•</div>
+    <div class="glyph" id="verdict-glyph"></div>
     <div>
-      <h2 id="verdict-title">Waiting for the first reading…</h2>
-      <p id="verdict-sub">Connecting to the metrics stream.</p>
+      <h2 id="verdict-title"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:150px;--h:16px"></i><br><i class="g" style="display:inline-block;vertical-align:middle;--w:110px;--h:16px"></i></span></h2>
+      <p id="verdict-sub" style="display:none"></p>
     </div>
-    <span class="pill" id="conn"><span class="lamp na"></span><span id="conn-text">connecting…</span></span>
+    <span class="pill" id="conn"><span class="lamp na"></span><span id="conn-text"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:26px;--h:10px;margin:0"></i></span></span></span>
   </div>
 
   <div class="kpis">
     <div class="kpi filled" id="kpi-load">
       <div class="liquid" id="fill-load"></div>
       <div class="l">Load</div>
-      <div class="v num" id="k-load">—</div>
-      <div class="s" id="k-load-sub">—</div>
+      <div class="v num" id="k-load"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:70px;--h:22px;margin:0"></i></span></div>
+      <div class="s" id="k-load-sub"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:90%;--h:10px"></i><br><i class="g" style="display:inline-block;vertical-align:middle;--w:40%;--h:10px"></i></span></div>
     </div>
     <div class="kpi filled" id="kpi-cpu">
       <div class="liquid" id="fill-cpu"></div>
       <div class="l">CPU</div>
-      <div class="v num"><span id="k-cpu">—</span><small>%</small></div>
-      <div class="s" id="k-cpu-sub">—</div>
+      <div class="v num"><span id="k-cpu"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60px;--h:22px;margin:0"></i></span></span><small>%</small></div>
+      <div class="s" id="k-cpu-sub"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60%;--h:10px"></i></span></div>
     </div>
     <div class="kpi filled" id="kpi-disk">
       <div class="liquid" id="fill-disk"></div>
       <div class="l">Disk</div>
-      <div class="v num"><span id="k-disk">—</span><small>%</small></div>
-      <div class="s" id="k-disk-sub">—</div>
+      <div class="v num"><span id="k-disk"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60px;--h:22px;margin:0"></i></span></span><small>%</small></div>
+      <div class="s" id="k-disk-sub"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60%;--h:10px"></i></span></div>
     </div>
     <div class="kpi filled" id="kpi-mem">
       <div class="liquid" id="fill-mem"></div>
       <div class="l">Memory</div>
-      <div class="v num"><span id="k-mem">—</span><small>%</small></div>
-      <div class="s" id="k-mem-sub">—</div>
+      <div class="v num"><span id="k-mem"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60px;--h:22px;margin:0"></i></span></span><small>%</small></div>
+      <div class="s" id="k-mem-sub"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60%;--h:10px"></i></span></div>
     </div>
     <div class="kpi" id="kpi-up">
       <div class="l">Uptime</div>
-      <div class="v num" id="k-up">—</div>
-      <div class="s" id="k-up-sub">—</div>
+      <div class="v num" id="k-up"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:80px;--h:22px;margin:0"></i></span></div>
+      <div class="s" id="k-up-sub"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:45%;--h:10px"></i></span></div>
     </div>
   </div>
 
+  <div class="ghost" id="quotaghost" aria-hidden="true"><div class="quota"><i class="g" style="--w:100px;--h:12px;margin:3.33px 0"></i><i class="g" style="--w:100%;--h:12px;margin:3.33px 0"></i><i class="g" style="--w:100%;--h:12px;margin:3.33px 0"></i></div></div>
   <a class="quota" id="quota" href="/claude" hidden>
     <span class="ql">Claude usage</span>
     <span class="qw" id="q-5h">5-hour <b></b><usage-bar span="18000"></usage-bar><span></span></span>
@@ -2617,6 +2633,7 @@ function setConn(live, text) {
       setAttr(box, 'title', L.ok ? 'Live quota, the same figures as /usage' : 'Last check failed, showing the previous reading');
       box.hidden = false;
     } catch (_) {}
+    finally { const g = $('quotaghost'); if (g) g.remove(); }
   };
   load();
   setInterval(load, 60000);
