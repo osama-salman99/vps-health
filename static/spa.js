@@ -109,22 +109,56 @@
     }
   }
 
+  // ---- the other tabs, fetched ahead ----
+  // A tab whose page is already here switches without waiting on the network, so
+  // the moment drawing stops for the swap comes straight after the tap, before the
+  // pill moves, rather than in the middle of its slide. Each tab's page is fetched
+  // quietly once the current one has settled, and again after it has been used, so
+  // a copy never outlives the next switch. The pages are only the frame: what they
+  // show is fetched live, so a copy a minute old is as good as a new one.
+  const ahead = new Map();
+  let aheadTimer = 0;
+  function fetchAhead(ms) {
+    if (!_fetch) return;
+    _clearTimeout(aheadTimer);
+    aheadTimer = _setTimeout(() => {
+      for (const a of document.querySelectorAll('header.console a.navlink:not(.current):not(.signout)')) {
+        const url = a.getAttribute('href');
+        if (!url || !url.startsWith('/') || url === '/logout' || ahead.has(url)) continue;
+        ahead.set(url, null);
+        _fetch(url, { credentials: 'same-origin' }).then((res) => {
+          if (res.redirected || !res.ok || !(res.headers.get('content-type') || '').includes('text/html')) throw 0;
+          return res.text();
+        }).then((text) => { if (ahead.has(url)) ahead.set(url, text); }, () => { ahead.delete(url); });
+      }
+    }, ms);
+  }
+  fetchAhead(1500);
+
   // Switching tabs replaces the current history entry rather than adding one,
   // so Back leaves the dashboard instead of stepping through every tab visited.
   // The fallbacks below replace too, for the same reason.
   let navToken = 0;
   async function navigate(url, fromClick) {
     const token = ++navToken;
-    // The tab pill sets off for the new tab now, while the page loads (nav.js).
-    if (window.pillTo) pillTo(new URL(url, location.href).pathname);
+    const ready = ahead.get(url);
+    ahead.delete(url);
+    // The tab pill sets off for the new tab now, while the page loads; a page
+    // already at hand swaps at once, and the pill sets off once it has (nav.js).
+    if (window.pillTo) pillTo(new URL(url, location.href).pathname, !!ready);
     let doc;
     try {
-      const res = await fetch(url, { credentials: 'same-origin' });
-      // A session-expiry redirect lands on the login host (cross-origin); let the
-      // browser handle that as a real navigation.
-      if (res.redirected && new URL(res.url).origin !== location.origin) throw 0;
-      if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) throw 0;
-      doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      let text = ready;
+      if (!text) {
+        const res = await fetch(url, { credentials: 'same-origin' });
+        // A session-expiry redirect lands on the login host (cross-origin); let the
+        // browser handle that as a real navigation.
+        if (res.redirected && new URL(res.url).origin !== location.origin) throw 0;
+        if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) throw 0;
+        text = await res.text();
+      }
+      doc = new DOMParser().parseFromString(text, 'text/html');
+      fetchAhead(2000);
     } catch (_) {
       location.replace(url);
       return;

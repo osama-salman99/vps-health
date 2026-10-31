@@ -79,6 +79,10 @@ function warmIslands() {
 // starts the same animation on it, already as far along as the old one had got:
 // to the eye it is one slide. pillTrip is the slide in progress; it lives here
 // because this script is loaded once and outlasts every page swap.
+// Putting the new page in place stops all drawing for a moment (50-70 ms on a
+// phone), and a slide caught in it visibly halts and jumps. So when the page is
+// already at hand (spa.js fetches the tabs ahead), pillTo() only notes the trip
+// (`held`) and the slide starts on the new page, once that moment is over.
 const PILL_SLIDE = 500;
 const PILL_SPRING = 'linear(0, 0.062, 0.204, 0.377, 0.548, 0.7, 0.822, 0.913, 0.976, 1.016, 1.037, 1.045, 1.045, 1.04, 1.032, 1.024, 1.017, 1.01, 1.006, 1.002, 1)';
 let pillTrip = null;
@@ -135,7 +139,7 @@ function pillLabels(nav, target, trip) {
   pillTint(nav, left + 40);
   return left;
 }
-function pillTo(path) {
+function pillTo(path, held) {
   const nav = document.querySelector('header.console .nav');
   const pill = nav && nav.querySelector('.navpill');
   const target = nav && nav.querySelector('.navlink[href="' + path + '"]');
@@ -144,6 +148,7 @@ function pillTo(path) {
   const n = nav.getBoundingClientRect(), r = pill.getBoundingClientRect();
   const w = parseFloat(getComputedStyle(pill).width) || r.width;
   const x = r.left + r.width / 2 - n.left - w / 2, y = r.top + r.height / 2 - n.top - target.offsetHeight / 2;
+  if (held) { pillTrip = { nav, path, held, dx: x - target.offsetLeft, dy: y - target.offsetTop, w }; return; }
   pill.getAnimations().forEach(a => a.cancel());
   pill.style.transition = 'none';
   pill.style.left = target.offsetLeft + 'px';
@@ -180,6 +185,7 @@ function navPill() {
   // Carries on a slide the previous page started (pillTo).
   const trip = pillTrip;
   pillTrip = null;
+  if (trip && trip.held) trip.t0 = performance.now();
   if (trip && trip.path === cur.getAttribute('href') && performance.now() - trip.t0 < PILL_SLIDE &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     pillGlide(pill, trip);
