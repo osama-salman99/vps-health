@@ -537,30 +537,22 @@
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 
-/* Tab pill. Switching tabs runs a view transition (spa.js starts it for its
-   in-place swap; a real page load uses the browser's own) that carries one shared
-   pill from the old tab to the new one, with a little spring and stretch on the
-   way. Only the pill and the three tab labels take part: the page itself is left
-   out (root has no name), so everything else still changes in one paint rather
-   than cross-fading. The pill is its own element behind the links, not the
-   current link's background, so the text never moves or squashes; each label
-   only fades between its plain and selected colour. Browsers without view
-   transitions, and anyone who asks for less motion, just switch. */
+/* Tab pill. The pill is its own element behind the links, not the current
+   link's background, so the text never moves or squashes. On a tab switch it
+   slides from the tapped moment, not once the new page has arrived: nav.js moves
+   it (pillTo, called by spa.js) and the next page's pill carries on the same
+   slide, so it never waits on the network or starts over. Only the page body
+   takes part in spa.js's view transition (root has no name, the header has
+   none), so the shell stays live and still. Anyone who asks for less motion
+   just switches. */
 @view-transition { navigation: auto; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 :root { view-transition-name:none; }
 :root::view-transition { pointer-events:none; }
 header.console .nav { position:relative; }
 .navpill { position:absolute; left:0; top:0; width:0; height:0; pointer-events:none;
-  border-radius:999px; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55);
-  view-transition-name:navpill; }
+  border-radius:999px; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); }
 .navlink { position:relative; }
-.navlink[href="/"] { view-transition-name:nav-overview; }
-.navlink[href="/claude"] { view-transition-name:nav-claude; }
-.navlink[href="/hetzner"] { view-transition-name:nav-hetzner; }
-.navlink[href="/pi"] { view-transition-name:nav-pi; }
-.navlink[href="/config"] { view-transition-name:nav-deploy; }
-.navlink[href="/builds"] { view-transition-name:nav-builds; }
 .nav.pilled .navlink.current { color:#fff; background:transparent; box-shadow:none; }
 @media (hover: hover) and (pointer: fine) {
     .nav.pilled .navlink.current:hover { color:#fff; background:transparent; box-shadow:none; }
@@ -586,15 +578,6 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 .nav.steer .navpill { transition:left .34s cubic-bezier(.3,1.3,.5,1), width .22s ease, scale .2s ease, background .2s ease, box-shadow .2s ease; }
 .nav.dragging .navpill { transition:width .22s ease, scale .2s ease; scale:1.07; }
 @media (prefers-reduced-motion: reduce) { .nav.steer .navpill { transition:none; } }
-::view-transition-group(navpill) { animation-duration:.55s;
-  animation-timing-function:linear(0, 0.062, 0.204, 0.377, 0.548, 0.7, 0.822, 0.913, 0.976, 1.016, 1.037, 1.045, 1.045, 1.04, 1.032, 1.024, 1.017, 1.01, 1.006, 1.002, 1); }
-/* While it moves, the pill is drawn fresh rather than as a stretched picture of
-   the old and new pill, which would warp its round ends and double its edge. */
-::view-transition-old(navpill), ::view-transition-new(navpill) { animation:none; opacity:0; }
-::view-transition-image-pair(navpill) { border-radius:999px; background:var(--green-solid);
-  box-shadow:0 3px 11px -2px rgba(52,199,89,.55); animation:navpill-stretch .55s cubic-bezier(.3,0,.3,1); }
-@keyframes navpill-stretch { 0%,100% { scale:1; } 35% { scale:1.08 .88; } }
-::view-transition-group(nav-overview), ::view-transition-group(nav-claude), ::view-transition-group(nav-deploy), ::view-transition-group(nav-builds), ::view-transition-group(nav-pi) { animation-duration:.25s; }
 </style>
 
 <style>

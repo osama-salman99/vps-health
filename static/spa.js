@@ -115,6 +115,8 @@
   let navToken = 0;
   async function navigate(url, fromClick) {
     const token = ++navToken;
+    // The tab pill sets off for the new tab now, while the page loads (nav.js).
+    if (window.pillTo) pillTo(new URL(url, location.href).pathname);
     let doc;
     try {
       const res = await fetch(url, { credentials: 'same-origin' });
@@ -155,8 +157,8 @@
     };
 
     // Switching tabs runs a view transition. The pages leave their root out of
-    // it (see "Tab pill" in their CSS), so the shell stays still while the tab
-    // pill slides to the new tab. The old page stays up as a still picture until
+    // it (see "Tab pill" in their CSS), so the shell, tab pill included, stays
+    // live and still. The old page stays up as a still picture until
     // the new tab's cards are drawn; then each new card glides from where the
     // card before it in reading order sat, at that card's size, into its own
     // place, while the old picture fades away (see "Card morph" below). The swap
@@ -170,40 +172,19 @@
         const page = document.getElementById('page');
         const before = cardsOnScreen().map(el => el.getBoundingClientRect());
         if (page) page.style.viewTransitionName = 'tx-page';
-        labelStyle(url);
+        txRules.textContent = '';
         wait = true;
         const vt = document.startViewTransition(() => { swap(); morphCards(before); });
-        vt.finished.finally(() => { labelRules.textContent = ''; });
+        vt.finished.finally(() => { txRules.textContent = ''; });
         return;
       } catch (_) {}
     }
     swap();
   }
 
-  // ---- Tab labels ----
-  // Each tab label is its own picture in the transition. The tab being left goes
-  // plain at once, as the pill leaves it; the tab being opened stays plain until
-  // the pill has nearly reached it and only then turns white, so its label is
-  // never white on the bare background. The pressed look of the tapped tab is
-  // dropped before the old picture is taken, or it lingers as a grey ghost.
-  const labelRules = document.createElement('style');
-  labelRules.id = 'spa-tx-labels';
-  function labelStyle(url) {
-    const nav = document.querySelector('header.console .nav');
-    const path = new URL(url, location.href).pathname;
-    const name = (a) => a && getComputedStyle(a).viewTransitionName;
-    const from = name(nav && nav.querySelector('.navlink.current'));
-    const to = name(nav && nav.querySelector(`.navlink[href="${path}"]`));
-    if (nav) nav.classList.add('leaving');
-    let css = '';
-    if (from && from !== 'none') css += `
-    ::view-transition-old(${from}) { animation: spa-tx-out 90ms ease-out both; }
-    ::view-transition-new(${from}) { animation: none; }`;
-    if (to && to !== 'none' && to !== from) css += `
-    ::view-transition-old(${to}) { animation: spa-tx-out 120ms ease-out 190ms both; }
-    ::view-transition-new(${to}) { animation: spa-tx-in 120ms ease-out 190ms both; }`;
-    labelRules.textContent = css;
-  }
+  // Rules for the transition in progress, cleared when it ends.
+  const txRules = document.createElement('style');
+  txRules.id = 'spa-tx-rules';
 
   // ---- Card morph ----
   // A card is anything in the page with rounded corners and a fill, border or
@@ -256,7 +237,7 @@
       // Swapping the old picture's animation in a style sheet: a script
       // animation on it was dropped by the phone's engine after it ended,
       // which brought the old page back for a moment.
-      labelRules.textContent += '::view-transition-old(tx-page) { animation: spa-tx-out 80ms ease-out both; }';
+      txRules.textContent += '::view-transition-old(tx-page) { animation: spa-tx-out 80ms ease-out both; }';
     };
     const tick = () => {
       if (document.getElementById('page') !== page) return; // already left again
@@ -305,9 +286,8 @@
     ::view-transition-old(tx-page) { animation: spa-tx-hold 900ms both; }
     @keyframes spa-tx-hold { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes spa-tx-out { to { opacity: 0; } }
-    @keyframes spa-tx-in { from { opacity: 0; } }
-    .nav.leaving .navlink { background: transparent !important; box-shadow: none !important; }`;
-  document.head.append(txStyle, labelRules);
+  `;
+  document.head.append(txStyle, txRules);
 
   _docAdd('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

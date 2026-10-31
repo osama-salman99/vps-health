@@ -71,6 +71,56 @@ function warmIslands() {
   else setTimeout(go, 3000);   // iPhone: no idle callback, so a pause after the page has settled
 }
 
+// A tab switch slides the pill from the moment of the tap, not once the next page
+// has arrived: spa.js calls pillTo() before it fetches that page, so the slide
+// never waits on the network. The slide is a script animation of the pill's
+// offset (translate, which the browser can run off the page's own work) towards
+// its new resting place. The next page's pill is a fresh element, so navPill()
+// starts the same animation on it, already as far along as the old one had got:
+// to the eye it is one slide. pillTrip is the slide in progress; it lives here
+// because this script is loaded once and outlasts every page swap.
+const PILL_SLIDE = 500;
+const PILL_SPRING = 'linear(0, 0.062, 0.204, 0.377, 0.548, 0.7, 0.822, 0.913, 0.976, 1.016, 1.037, 1.045, 1.045, 1.04, 1.032, 1.024, 1.017, 1.01, 1.006, 1.002, 1)';
+let pillTrip = null;
+function pillGlide(pill, trip) {
+  const at = performance.now() - trip.t0;
+  const from = { translate: trip.dx + 'px ' + trip.dy + 'px' }, to = { translate: '0 0' };
+  if (Math.abs(trip.w - pill.offsetWidth) > 0.5) { from.width = trip.w + 'px'; to.width = pill.offsetWidth + 'px'; }
+  const run = (frames, easing) => { const a = pill.animate(frames, { duration: PILL_SLIDE, easing }); a.currentTime = at; };
+  run([from, to], PILL_SPRING);
+  // A little stretch on the way, as a drop of something would.
+  run([{ scale: 1 }, { scale: '1.08 .88', offset: .35 }, { scale: 1 }], 'cubic-bezier(.3,0,.3,1)');
+}
+// Labels during a slide: all plain (.steer), and the tab being opened turns white
+// only once the pill is nearly under it.
+function pillLabels(nav, target, trip) {
+  nav.classList.add('steer');
+  nav.classList.remove('hovering', 'dragging');
+  nav.querySelectorAll('.navlink').forEach(t => t.classList.remove('over'));
+  const left = PILL_SLIDE - (performance.now() - trip.t0);
+  setTimeout(() => target.classList.add('over'), Math.max(0, left - PILL_SLIDE * .55));
+  return left;
+}
+function pillTo(path) {
+  const nav = document.querySelector('header.console .nav');
+  const pill = nav && nav.querySelector('.navpill');
+  const target = nav && nav.querySelector('.navlink[href="' + path + '"]');
+  if (!pill || !target || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // Where the pill is drawn right now, mid-slide or mid-drag included.
+  const n = nav.getBoundingClientRect(), r = pill.getBoundingClientRect();
+  const w = parseFloat(getComputedStyle(pill).width) || r.width;
+  const x = r.left + r.width / 2 - n.left - w / 2, y = r.top + r.height / 2 - n.top - target.offsetHeight / 2;
+  pill.getAnimations().forEach(a => a.cancel());
+  pill.style.transition = 'none';
+  pill.style.left = target.offsetLeft + 'px';
+  pill.style.top = target.offsetTop + 'px';
+  pill.style.width = target.offsetWidth + 'px';
+  pill.style.height = target.offsetHeight + 'px';
+  pillTrip = { nav, path, t0: performance.now(), dx: x - target.offsetLeft, dy: y - target.offsetTop, w };
+  pillGlide(pill, pillTrip);
+  pillLabels(nav, target, pillTrip);
+}
+
 function navPill() {
   const nav = document.querySelector('header.console .nav');
   if (nav) navIcons(nav);
@@ -93,6 +143,20 @@ function navPill() {
   const place = () => { if (!steering) put(cur); };
   place();
   nav.classList.add('pilled');
+  // Carries on a slide the previous page started (pillTo).
+  const trip = pillTrip;
+  pillTrip = null;
+  if (trip && trip.path === cur.getAttribute('href') && performance.now() - trip.t0 < PILL_SLIDE &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    pillGlide(pill, trip);
+    rest = setTimeout(() => {
+      nav.classList.remove('steer');
+      cur.classList.remove('over');
+    }, pillLabels(nav, cur, trip));
+  }
+  // Once a tab has been opened the pill is on its way there: nothing on this
+  // page (a hover, the mouse leaving) may send it anywhere else.
+  const gone = () => pillTrip && pillTrip.nav === nav;
   if (window.ResizeObserver) {
     const ro = new ResizeObserver(place);
     ro.observe(nav); tabs.forEach(a => ro.observe(a));
@@ -116,6 +180,7 @@ function navPill() {
   };
   // Slides the pill to a tab other than the current one, lit up.
   const visit = (a) => {
+    if (gone()) return;
     clearTimeout(rest);
     steering = true;
     nav.classList.add('steer');
@@ -126,6 +191,7 @@ function navPill() {
   // Slides the pill back under the current tab, then drops the steering look
   // once it has landed.
   const home = () => {
+    if (gone()) return;
     nav.classList.remove('hovering');
     light(cur); put(cur);
     clearTimeout(rest);
@@ -151,7 +217,7 @@ function navPill() {
   });
 
   nav.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !e.isPrimary) return;
+    if (e.button !== 0 || !e.isPrimary || gone()) return;
     drag = { id: e.pointerId, x0: e.clientX, moved: false, over: cur };
   });
 
@@ -194,7 +260,7 @@ function navPill() {
     swallow = true;
     setTimeout(() => {
       swallow = false;
-      if (target !== cur) target.click(); // spa.js takes it from here, pill and all
+      if (target !== cur) target.click(); // spa.js takes it from here (pillTo)
     }, 0);
   };
   nav.addEventListener('pointerup', (e) => end(e, true));
@@ -236,6 +302,6 @@ function navPill() {
     const sel = window.getSelection && window.getSelection();
     if (sel && !sel.isCollapsed) return; // selecting text, not swiping
     const next = tabs[tabs.indexOf(cur) + (dx < 0 ? 1 : -1)];
-    if (next) { visit(next); next.click(); } // spa.js takes it from here, pill and all
+    if (next) next.click(); // spa.js takes it from here (pillTo)
   }, { passive: true });
 }
