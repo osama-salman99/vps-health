@@ -217,7 +217,9 @@
     width: 60px; min-height: 240px; flex: none;        /* fixed width; height stretches to the legend */
     background: var(--line-soft); border-radius: 6px; overflow: hidden;
   }
-  .memseg { width: 100%; min-height: 2px; transition: flex-grow .6s ease; }
+  /* No easing: the stack is re-laid-out on every frame of one, and the values drift by less than a
+     pixel a second anyway. */
+  .memseg { width: 100%; min-height: 2px; }
   .memseg:first-child { border-radius: 6px 6px 0 0; }
   .memseg:last-child  { border-radius: 0 0 6px 6px; }
 
@@ -379,7 +381,7 @@
     display: flex; gap: 2px; height: 8px; margin-bottom: 7px;
     background: var(--line-soft); border-radius: 4px; overflow: hidden;
   }
-  .split-bar i { height: 100%; min-width: 2px; transition: width .6s ease; }
+  .split-bar i { height: 100%; min-width: 2px; }
   .split-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.72rem; color: var(--ink-faint); }
   .split-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .split-legend b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -472,14 +474,18 @@
   .cores { display: flex; gap: 10px; flex: 1; min-width: 0; }
   .core { flex: 1; min-width: 0; }
   .core-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-  .core-bar i { display: block; height: 100%; background: var(--blue); border-radius: 3px; transition: width .5s linear, background-color .5s linear; }
+  /* Bars slide into place with a transform (the fill is full-width and pushed left by what is
+     missing), so easing them never re-lays-out the page; easing their width did, every frame. */
+  .core-bar i { display: block; height: 100%; width: 100%; background: var(--blue); border-radius: 3px;
+    transform: translateX(calc(var(--p, 0%) - 100%)); transition: transform .5s linear, background-color .5s linear; }
   .core-bar i.warn { background: var(--amber); }
   .core-bar i.bad  { background: var(--red); }
   .core-l { font-size: 0.68rem; color: var(--ink-faint); margin-top: 5px; text-align: center; font-variant-numeric: tabular-nums; }
 
   /* meters (memory + disk) */
   .meter { height: 7px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
-  .meter i { display: block; height: 100%; border-radius: 4px; background: var(--green); transition: width .8s ease, background-color .8s ease; }
+  .meter i { display: block; height: 100%; width: 100%; border-radius: 4px; background: var(--green);
+    transform: translateX(calc(var(--p, 0%) - 100%)); transition: transform .8s ease, background-color .8s ease; }
   .meter i.warn { background: var(--amber); }
   .meter i.bad  { background: var(--red); }
 
@@ -737,8 +743,8 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .pipe .pe { display:inline-flex; align-items:center; justify-content:flex-end; gap:5px; }
 .pipe .pbar { grid-area:bar; display:flex; gap:2px; }
 .pipe .pbar > span { height:6px; border-radius:3px; background:var(--line-soft); overflow:hidden; min-width:12px; }
-.pipe .pbar i { display:block; height:100%; width:0; border-radius:3px; background:var(--blue);
-  transition:width 1s linear; }
+.pipe .pbar i { display:block; height:100%; width:100%; border-radius:3px; background:var(--blue);
+  transform:translateX(calc(var(--p, 0%) - 100%)); transition:transform 1s linear; }
 .pipe.live .pbar i { background:var(--green-solid); }
 .pipe.fail .pbar i { background:var(--red-solid); }
 .pipe.fail .ps { color:var(--red); }
@@ -781,11 +787,13 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
    that grew — "26d 12h" after "26d 9h" — came out chopped off halfway. Nothing
    here is lifted onto a layer and nothing moves on its own. */
 .kpi .liquid {
-  position:absolute; left:0; right:0; bottom:0; height:0; z-index:-1; pointer-events:none;
+  position:absolute; left:0; right:0; top:0; bottom:0; z-index:-1; pointer-events:none;
   overflow:hidden; border-radius:0 0 15px 15px;
+  /* Full height, pushed down by what is empty: easing a transform costs no page layout. */
+  transform:translateY(calc(100% - var(--p, 0%)));
   --tint:52,199,89;
   background:linear-gradient(180deg, rgba(var(--tint),.26), rgba(var(--tint),.12));
-  transition:height 1.2s cubic-bezier(.33,.9,.4,1);
+  transition:transform 1.2s cubic-bezier(.33,.9,.4,1);
 }
 .kpi.warn .liquid { --tint:245,165,36; }
 .kpi.bad  .liquid { --tint:240,68,56; }
@@ -1053,12 +1061,15 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 /* ── Faint shapes where the content will appear, until the first answer, with a soft shine sweeping across ──
    The same block as every other osmosis app; the shapes sit in the page's real classes, so nothing moves when the content arrives. */
 .ghost { display: contents; pointer-events: none; }
-i.g { display: block; width: var(--w, 100%); height: var(--h, 14px); border-radius: 7px;
-    --g: color-mix(in srgb, currentColor 9%, transparent);
-    background: linear-gradient(100deg, var(--g) 30%, color-mix(in srgb, currentColor 17%, transparent) 50%, var(--g) 70%) var(--g);
-    background-size: 300% 100%; animation: ghost 1.6s linear infinite; }
-@keyframes ghost { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { i.g { animation: none; } }
+i.g { display: block; position: relative; overflow: hidden; width: var(--w, 100%); height: var(--h, 14px); border-radius: 7px;
+    background: color-mix(in srgb, currentColor 9%, transparent); }
+/* The shine is a sheet three bars wide slid across by a transform, so it runs on the graphics chip
+   and keeps gliding while the page is busy loading. */
+i.g::after { content: ""; position: absolute; top: 0; bottom: 0; left: -200%; width: 300%;
+    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, currentColor 9%, transparent) 50%, transparent 70%);
+    animation: ghost 1.6s linear infinite; }
+@keyframes ghost { to { transform: translateX(66.667%); } }
+@media (prefers-reduced-motion: reduce) { i.g::after { animation: none; } }
 </style>
 </head>
 <body>
@@ -1277,7 +1288,7 @@ i.g { display: block; width: var(--w, 100%); height: var(--h, 14px); border-radi
           <span class="v num"><span id="mem-val">—</span><small id="mem-of"></small></span>
         </div>
         <div class="chart"><canvas id="mem-chart"></canvas></div>
-        <div class="meter" style="margin-top:10px"><i id="mem-bar" style="width:0%"></i></div>
+        <div class="meter" style="margin-top:10px"><i id="mem-bar" style="--p:0%"></i></div>
         <div class="legend">
           <span><i style="background:#f0883e"></i>Used <b id="l-used">—</b></span>
           <span><i style="background:#16a34a"></i>Cached <b id="l-cached">—</b></span>
@@ -1371,7 +1382,13 @@ const level = (pct) => pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '';
 // every second.
 function setFill(id, pct) {
   const el = $(id);
-  if (el) setStyle(el, 'height', Math.max(0, Math.min(100, Math.round(pct))) + '%');
+  if (el) setPct(el, Math.max(0, Math.min(100, Math.round(pct))) + '%');
+}
+
+// How full a bar is, as the --p the CSS slides it by. Written only on a change so an unchanged
+// reading restarts nothing.
+function setPct(el, v) {
+  if (el.style.getPropertyValue('--p') !== v) el.style.setProperty('--p', v);
 }
 
 // Is the machine getting busier or quieter? The one-minute load against the
@@ -2489,13 +2506,13 @@ function renderCores(cores) {
   const el = $('cores');
   if (el.children.length !== cores.length) {
     el.innerHTML = cores.map((_, i) =>
-      `<div class="core"><div class="core-bar"><i id="core-${i}" style="width:0%"></i></div><div class="core-l" id="core-l-${i}">${i}</div></div>`
+      `<div class="core"><div class="core-bar"><i id="core-${i}" style="--p:0%"></i></div><div class="core-l" id="core-l-${i}">${i}</div></div>`
     ).join('');
   }
   cores.forEach((c, i) => {
     const bar = $(`core-${i}`);
     if (!bar) return;
-    bar.style.width = c.toFixed(0) + '%';
+    setPct(bar, c.toFixed(0) + '%');
     setClass(bar, level(c));
     setText($(`core-l-${i}`), Math.round(c) + '%');
   });
@@ -2521,7 +2538,7 @@ function apply(d) {
   setText($('mem-val'), fmtBytesMB(d.mem.used_mb));
   setText($('mem-of'), ` of ${fmtBytesMB(d.mem.total_mb)}`);
   const bar = $('mem-bar');
-  bar.style.width = memPct.toFixed(1) + '%';
+  setPct(bar, memPct.toFixed(1) + '%');
   setClass(bar, level(memPct));
   setText($('l-used'), fmtBytesMB(d.mem.used_mb));
   setText($('l-cached'), fmtBytesMB(d.mem.cached_mb));
@@ -2731,8 +2748,8 @@ function setConn(live, text) {
       const bar = a.children[3];
       setStyle(bar.children[0], 'flex', `${B} 1 0`);
       setStyle(bar.children[1], 'flex', `${D} 1 0`);
-      setStyle(bar.children[0].firstChild, 'width', (100*b).toFixed(1) + '%');
-      setStyle(bar.children[1].firstChild, 'width', (100*d).toFixed(1) + '%');
+      setPct(bar.children[0].firstChild, (100*b).toFixed(1) + '%');
+      setPct(bar.children[1].firstChild, (100*d).toFixed(1) + '%');
       const t = a.children[4];
       if (running(p)) setHTML(t, `${icon('timer')}<span><b>${dur(now - p.started)}</b> / ~${approx(B + D)}</span>`);
       else if (p.stage === 'live') setHTML(t, `${icon('timer')}<b>${dur((p.live_at || now) - p.started)}</b>`);
