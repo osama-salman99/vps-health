@@ -90,6 +90,9 @@
       return;
     }
     if (token !== navToken) return; // superseded by a newer click
+    // The page is about to be swapped away: a tab holding something live (the Hetzner tab's 3D
+    // canvas) can leave a still picture in its place before the transition copies the old page.
+    document.dispatchEvent(new Event('spa:leave'));
 
     const swap = () => {
       try {

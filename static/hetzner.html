@@ -378,18 +378,42 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   header.console { background:#0e1411; }
   .note [title] { border-bottom-color:#4a5850; }
 }
-  /* ---------- Hetzner offers chart ---------- */
-  .h3d { position:relative; margin-top:18px; border:1px solid var(--line); border-radius:16px;
-    background:var(--panel); overflow:hidden; touch-action:none; cursor:grab; aspect-ratio:4/3; max-height:72vh; width:100%; }
+  /* ---------- Hetzner's servers as islands (drawn by /islands.js) ---------- */
+  .isl { margin-top:18px; border:1px solid var(--line); border-radius:16px; background:var(--panel); overflow:hidden; }
+  .h3d { position:relative; width:100%; aspect-ratio:4/3; max-height:72vh; touch-action:none; cursor:grab; overflow:hidden;
+    background:radial-gradient(120% 90% at 50% 25%, var(--panel) 0%, var(--panel2) 100%); }
   .h3d.grabbing { cursor:grabbing; }
   @media (max-width:560px){ .h3d { aspect-ratio:1/1.1; } }
-  .h3d .tip { position:absolute; left:0; top:0; pointer-events:none; display:none; max-width:calc(100% - 16px);
-    padding:5px 9px; border-radius:8px; font-size:12px; line-height:1.35; color:var(--ink);
-    background:var(--panel); border:1px solid var(--line); box-shadow:0 4px 14px rgba(0,0,0,.18); }
-  .h3d .tip b { font-weight:650; }
-  .h3d .tip span { white-space:nowrap; }
-  .h3d .tip span + span { margin-left:.75em; }   /* facts spaced apart, no separator glyph */
   .h3d canvas { display:block; width:100%; height:100%; }
+  /* Labels are plain text laid over the canvas (crisp at any zoom, themed by CSS), moved into place
+     on every frame that is drawn. A hidden copy is used to measure them before the first framing. */
+  .h3d .labels { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .h3d .labels.measure { visibility:hidden; }
+  .h3d .labels span { position:absolute; left:0; top:0; transform:translate(-50%,-50%); white-space:nowrap; font-size:10px; font-weight:600;
+    color:var(--faint); text-shadow:0 0 3px var(--panel), 0 0 3px var(--panel), 0 0 8px var(--panel); will-change:transform; }
+  .h3d .labels span.city { color:var(--soft); font-size:10px; opacity:.9; }
+  .h3d .labels span.city small { display:block; font-weight:500; color:var(--faint); font-size:9px; }
+  .h3d .labels span.ours { color:var(--green); font-weight:700; font-size:12px; }
+  .h3d .labels span.hide { display:none; }
+  .h3d .tip { position:absolute; left:0; top:0; pointer-events:none; display:none; max-width:calc(100% - 16px);
+    padding:7px 11px; border-radius:12px; font-size:12px; line-height:1.4; color:var(--ink);
+    background:color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border:1px solid var(--line); box-shadow:0 6px 18px rgba(0,0,0,.18); }
+  .h3d .tip b { font-weight:650; }
+  .h3d .tip .row { display:flex; flex-wrap:wrap; column-gap:.85em; color:var(--soft); }   /* facts spaced apart, no separator glyph */
+  .h3d .note { position:absolute; inset:0; display:none; place-items:center; padding:20px; text-align:center;
+    background:var(--panel); color:var(--soft); font-size:14px; }
+  .h3d .note.on { display:grid; }
+  .isl .about { padding:12px 14px 14px; display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--line); }
+  .isl .about p { margin:0; font-size:13px; line-height:1.45; color:var(--soft); }
+  .isl .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .isl .chip { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; white-space:nowrap;
+    font-size:.76rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--soft); background:var(--panel2); }
+  .isl .chip i { width:9px; height:9px; border-radius:50%; display:inline-block; flex:none; }
+  .isl .chip i.ours { background:var(--green); }
+  .isl .chip i.zone { border-radius:2px; background:color-mix(in srgb, var(--amber) 25%, transparent); outline:1px solid var(--amber); }
+  .isl .chip svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  .isl .chip[hidden] { display:none; }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
 /* The tabs are icons (nav.js draws them). They sit on the left, and Configs
    alone on the right. */
@@ -447,193 +471,38 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     </div>
   </header>
   <main id="page">
-  <div class="h3d" id="h3d" data-noswipe><div class="tip" id="h3dt"></div><canvas id="h3dc" aria-label="Hetzner offers: price, distance from home and specs, with the zone of better deals shaded"></canvas></div>
+  <section class="isl">
+    <div class="h3d" id="h3d" data-noswipe role="img" aria-label="Hetzner's servers as islands: one island per data centre with the nearest at the front, dearer servers further right, the land rising with the specs">
+      <div class="labels" id="h3dl" aria-hidden="true"></div>
+      <div class="labels measure" id="h3dm" aria-hidden="true"></div>
+      <div class="tip" id="h3dt"></div>
+      <div class="note" id="h3dn"></div>
+    </div>
+    <div class="about">
+      <p>Each island is a data centre, the nearest at the front. Dearer servers lie further right, and the land rises with the specs. The sea sits at our specs: a stronger server stands above it as land, a weaker one lies under it as a shoal. Land inside the amber box, cheaper than ours, would be a better deal.</p>
+      <div class="chips">
+        <span class="chip"><i class="ours"></i>Ours</span>
+        <span class="chip"><i class="zone"></i>Better deal zone</span>
+        <span class="chip">&#8596; price</span>
+        <span class="chip">&#8597; specs</span>
+        <span class="chip">rows = distance</span>
+        <span class="chip">sea = our specs</span>
+        <span class="chip" id="h3dw" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/></svg><span></span></span>
+      </div>
+    </div>
+  </section>
 
 <script>
-// Every server Hetzner sells (same processor kind as ours), as dots in a cube:
-// x = monthly price, y = distance from home, z = specs (ours = 1). All three
-// on log scales, since prices and distances span two orders of magnitude.
-// Ours is the large green dot; a better deal would show in amber, inside the
-// shaded box of cheaper, nearer and bigger-than-ours. Drag to turn.
+// The islands are drawn by /islands.js, a module shared by every tab: the other tabs load it and
+// build the scene in the background (see warmIslands in nav.js, which also loads it here), so
+// swiping to this tab shows the islands in the first frame. One finger turns, two fingers zoom and
+// slide; a tap names the server.
 (() => {
-  const box = document.getElementById('h3d'), cv = document.getElementById('h3dc');
-  const ctx = cv.getContext('2d');
-  let offers = [], yaw = -0.7, pitch = 0.42, drag = null, idleSince = 0, lastT = 0;
-  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-
-  const norm = (vals) => {
-    const lv = vals.map(Math.log), lo = Math.min(...lv), hi = Math.max(...lv), span = (hi - lo) || 1;
-    return (v) => (Math.log(v) - lo) / span * 2 - 1;
-  };
-  // Distance starts at 0 km on the floor, so the closest offer isn't pinned to the bottom.
-  // Square root keeps the European sites apart from the far ones.
-  const fromZero = (vals) => {
-    const hi = Math.sqrt(Math.max(...vals)) || 1;
-    return (v) => Math.sqrt(v) / hi * 2 - 1;
-  };
-  let pts = [], ours = null, shown = [], tip = null; // tip: the dot whose details show
-  function build() {
-    const nx = norm(offers.map(o => o.price)), ny = norm(offers.map(o => o.spec)), nz = fromZero(offers.map(o => o.km));
-    pts = offers.map(o => ({ x: nx(o.price), y: nz(o.km), z: ny(o.spec), ours: o.ours, deal: o.deal, o }));
-    ours = pts.find(p => p.ours) || null;
-  }
-
-  function project(p, w, h) {
-    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-    const x1 = p.x * cy - p.z * sy, z1 = p.x * sy + p.z * cy;
-    const y2 = p.y * cp - z1 * sp, z2 = p.y * sp + z1 * cp;
-    const f = 3.6 / (3.6 + z2), s = Math.min(w, h) * 0.24;
-    return { x: w / 2 + x1 * s * f, y: h / 2 - y2 * s * f, f, d: z2 };
-  }
-
-  function draw() {
-    const dpr = window.devicePixelRatio || 1, w = box.clientWidth, h = box.clientHeight;
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    // The cube's twelve edges, with the three axes from the cheap / small / near
-    // corner drawn stronger.
-    const c = [-1, 1], corners = [];
-    for (const x of c) for (const y of c) for (const z of c) corners.push({ x, y, z });
-    const P = corners.map(q => project(q, w, h));
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = css('--line');
-    for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) {
-      const a = corners[i], b = corners[j];
-      if ((a.x !== b.x) + (a.y !== b.y) + (a.z !== b.z) !== 1) continue;
-      ctx.beginPath(); ctx.moveTo(P[i].x, P[i].y); ctx.lineTo(P[j].x, P[j].y); ctx.stroke();
-    }
-    // The switch zone: cheaper than ours, no farther away, and at least our specs.
-    // A dot that lands inside it is a server we would move to.
-    if (ours) {
-      const X = [-1, ours.x], Y = [-1, ours.y], Z = [ours.z, 1];
-      const v = (i, j, k) => project({ x: X[i], y: Y[j], z: Z[k] }, w, h);
-      const faces = [
-        [v(0,0,0), v(1,0,0), v(1,1,0), v(0,1,0)], [v(0,0,1), v(1,0,1), v(1,1,1), v(0,1,1)],
-        [v(0,0,0), v(0,0,1), v(0,1,1), v(0,1,0)], [v(1,0,0), v(1,0,1), v(1,1,1), v(1,1,0)],
-        [v(0,0,0), v(1,0,0), v(1,0,1), v(0,0,1)], [v(0,1,0), v(1,1,0), v(1,1,1), v(0,1,1)],
-      ];
-      ctx.fillStyle = css('--amber'); ctx.strokeStyle = css('--amber'); ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
-      for (const f of faces) {
-        ctx.beginPath(); f.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
-        ctx.globalAlpha = 0.06; ctx.fill();
-        ctx.globalAlpha = 0.5; ctx.stroke();
-      }
-      ctx.setLineDash([]);
-    }
-    // The three axes from the cheap / small / near corner, each named at its far
-    // end, the label pushed outward from the cube's centre so it clears the line.
-    const o = project({ x: -1, y: -1, z: -1 }, w, h), mid = project({ x: 0, y: 0, z: 0 }, w, h);
-    ctx.font = '600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    [[{ x: 1, y: -1, z: -1 }, '--blue', 'Price'], [{ x: -1, y: 1, z: -1 }, '--amber', 'Distance'],
-     [{ x: -1, y: -1, z: 1 }, '--green', 'Specs']].forEach(([q, col, label]) => {
-      const e = project(q, w, h);
-      ctx.strokeStyle = css(col); ctx.globalAlpha = 0.55; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(e.x, e.y); ctx.stroke();
-      const dx = e.x - mid.x, dy = e.y - mid.y, n = Math.hypot(dx, dy) || 1;
-      ctx.globalAlpha = 1; ctx.fillStyle = css(col);
-      ctx.fillText(label, e.x + dx / n * 22, e.y + dy / n * 16);
-    });
-    ctx.globalAlpha = 1;
-    // Far dots first, so nearer ones sit on top; ours last of all.
-    shown = pts.map(p => ({ p, q: project(p, w, h) }))
-      .sort((a, b) => (a.p.ours - b.p.ours) || (b.q.d - a.q.d));
-    for (const { p, q } of shown) {
-      const r = (p.ours ? 9 : p.deal ? 7 : 4.5) * q.f;
-      ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = css(p.ours ? '--green' : p.deal ? '--amber' : '--faint');
-      ctx.globalAlpha = p.ours || p.deal ? 1 : 0.35 + 0.4 * (q.f - 0.7);
-      ctx.fill();
-      if (p.ours) { ctx.globalAlpha = 0.35; ctx.lineWidth = 3; ctx.strokeStyle = css('--green');
-        ctx.beginPath(); ctx.arc(q.x, q.y, r + 5, 0, Math.PI * 2); ctx.stroke(); }
-      if (p === tip) { ctx.globalAlpha = 1; ctx.lineWidth = 2; ctx.strokeStyle = css('--ink');
-        ctx.beginPath(); ctx.arc(q.x, q.y, r + 3, 0, Math.PI * 2); ctx.stroke(); }
-      q.r = r;
-    }
-    ctx.globalAlpha = 1;
-    placeTip(w, h);
-  }
-
-  // Details for one dot, in a single short line beside it.
-  const tipEl = document.getElementById('h3dt');
-  const esc = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const fmtGB = (g) => g >= 1000 ? (g / 1000).toFixed(g % 1000 ? 1 : 0) + ' TB' : g + ' GB';
-  function setTip(p) {
-    if (p === tip) return;
-    tip = p;
-    if (!p) { tipEl.style.display = 'none'; return; }
-    const o = p.o;
-    const eur = o.price >= 100 ? Math.round(o.price) : o.price.toFixed(2);
-    tipEl.innerHTML = `<span><b>€${eur}</b></span><span>${esc(o.city)}, ${o.km.toLocaleString()} km away</span>`
-      + `<span>${o.cores} CPU</span><span>${o.memory} GB</span><span>${fmtGB(o.disk)}</span>`;
-    tipEl.style.display = 'block';
-  }
-  function placeTip(w, h) {
-    if (!tip) return;
-    const hit = shown.find(s => s.p === tip);
-    if (!hit) return setTip(null);
-    const tw = tipEl.offsetWidth, th = tipEl.offsetHeight, m = 8;
-    let x = hit.q.x - tw / 2, y = hit.q.y - hit.q.r - th - 10;
-    if (y < m) y = hit.q.y + hit.q.r + 10;
-    x = Math.max(m, Math.min(w - tw - m, x));
-    tipEl.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-  }
-  // The topmost dot under a point, with a little slack so small dots are easy to hit.
-  function pick(e) {
-    const b = box.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
-    for (let i = shown.length - 1; i >= 0; i--) {
-      const { p, q } = shown[i];
-      if (Math.hypot(q.x - x, q.y - y) <= q.r + (e.pointerType === 'mouse' ? 4 : 10)) return p;
-    }
-    return null;
-  }
-
-  // Turns slowly on its own; a drag takes over and the spin resumes a few
-  // seconds after letting go. Stops for good once the page is swapped away.
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function frame(t) {
-    if (!cv.isConnected) return;
-    const dt = lastT ? Math.min(t - lastT, 50) : 0; lastT = t;
-    if (!drag && !tip && !reduce && t - idleSince > 2500) yaw += dt * 0.00018;
-    draw();
-    requestAnimationFrame(frame);
-  }
-  box.addEventListener('pointerdown', (e) => {
-    drag = { x: e.clientX, y: e.clientY, yaw, pitch };
-    box.setPointerCapture(e.pointerId); box.classList.add('grabbing');
+  const stage = document.getElementById('h3d'), when = document.getElementById('h3dw');
+  loadIslands().then(m => m.mount(stage, when)).catch(() => {
+    const n = document.getElementById('h3dn');
+    n.textContent = 'The 3D view could not be loaded.'; n.classList.add('on');
   });
-  // A mouse shows details on hover; a finger shows them on a tap, and a tap
-  // anywhere else hides them. The cube holds still while they show.
-  box.addEventListener('pointermove', (e) => {
-    if (!drag) { if (e.pointerType === 'mouse') setTip(pick(e)); return; }
-    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; if (e.pointerType === 'mouse') setTip(null); }
-    yaw = drag.yaw + (e.clientX - drag.x) * 0.008;
-    pitch = Math.max(-1.4, Math.min(1.4, drag.pitch - (e.clientY - drag.y) * 0.008));
-  });
-  box.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !drag) setTip(null); });
-  box.addEventListener('pointerup', (e) => {
-    if (drag && !drag.moved) { setTip(pick(e)); idleSince = performance.now(); }
-  });
-  const release = () => { drag = null; idleSince = performance.now(); box.classList.remove('grabbing'); };
-  box.addEventListener('pointerup', release);
-  box.addEventListener('pointercancel', release);
-
-  async function load() {
-    try {
-      const r = await fetch('/api/hetzner', { cache: 'no-store' });
-      if (!r.ok) return;
-      const d = await r.json();
-      offers = (d.offers || []).filter(o => o.price > 0 && o.km > 0 && o.spec > 0);
-      build();
-    } catch (_) {}
-  }
-  load();
-  setInterval(load, 10 * 60 * 1000);
-  requestAnimationFrame(frame);
 })();
 </script>
 </main>

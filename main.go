@@ -31,7 +31,10 @@ var staticFS embed.FS
 // per-deploy cache-busting query.
 // sw.js is the service worker that shows Health's notifications on the phone. iOS
 // fetches it by itself, so like the rest it is served without the login.
-var sharedScripts = []string{"spa.js", "dom.js", "nav.js", "usage.js", "sw.js"}
+// islands.js draws the Hetzner tab's 3D islands; the other tabs load and build it in the
+// background (nav.js) so the tab shows at once, which is why it is shared too. It holds no
+// data: the offers come from /api/hetzner, behind the login.
+var sharedScripts = []string{"spa.js", "dom.js", "nav.js", "usage.js", "sw.js", "islands.js"}
 
 // Build version, set at link time via -ldflags "-X main.version=v<run>".
 // Served uncached at /version and baked into every HTML page's bottom-left
