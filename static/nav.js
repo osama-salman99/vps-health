@@ -74,7 +74,7 @@ function warmIslands() {
 // A tab switch slides the pill from the moment of the tap, not once the next page
 // has arrived: spa.js calls pillTo() before it fetches that page, so the slide
 // never waits on the network. The slide is a script animation of the pill's
-// offset (translate, which the browser can run off the page's own work) towards
+// offset (a transform, which the browser can run off the page's own work) towards
 // its new resting place. The next page's pill is a fresh element, so navPill()
 // starts the same animation on it, already as far along as the old one had got:
 // to the eye it is one slide. pillTrip is the slide in progress; it lives here
@@ -86,14 +86,33 @@ function warmIslands() {
 const PILL_SLIDE = 500;
 const PILL_SPRING = 'linear(0, 0.062, 0.204, 0.377, 0.548, 0.7, 0.822, 0.913, 0.976, 1.016, 1.037, 1.045, 1.045, 1.04, 1.032, 1.024, 1.017, 1.01, 1.006, 1.002, 1)';
 let pillTrip = null;
+// The slide is one `transform` animation whose spring and stretch are worked out
+// here, as keyframes the browser only has to join with straight lines. That is
+// the kind of animation a phone's browser can hand to the system to run beside
+// the page. The earlier pair (translate on the spring curve, scale on a bezier)
+// halted on the iPhone for 50-130 ms each time the new tab drew its data
+// (in a recording), so it was evidently running with the page's own work.
+const PILL_KEYS = (() => {
+  const pts = PILL_SPRING.slice(7, -1).split(',').map(Number);
+  const spring = (t) => { const i = Math.min(pts.length - 2, Math.floor(t * (pts.length - 1))), f = t * (pts.length - 1) - i; return pts[i] + (pts[i + 1] - pts[i]) * f; };
+  // cubic-bezier(.3,0,.3,1): x(u) and y(u) share a shape, so solve x(u) = t and read y.
+  const bez = (p1, p2, u) => 3 * p1 * u * (1 - u) ** 2 + 3 * p2 * u * u * (1 - u) + u ** 3;
+  const ease = (t) => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (bez(.3, .3, m) < t) lo = m; else hi = m; } return bez(0, 1, (lo + hi) / 2); };
+  // A little stretch on the way, as a drop of something would: 1.08 wide, .88 tall at its peak.
+  const stretch = (p, peak) => 1 + (peak - 1) * (p < .35 ? p / .35 : (1 - p) / .65);
+  const n = 40, out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, p = ease(t);
+    out.push({ offset: t, k: spring(t), sx: +stretch(p, 1.08).toFixed(4), sy: +stretch(p, .88).toFixed(4) });
+  }
+  return out;
+})();
 function pillGlide(pill, trip) {
   const at = performance.now() - trip.t0;
-  const from = { translate: trip.dx + 'px ' + trip.dy + 'px' }, to = { translate: '0 0' };
-  if (Math.abs(trip.w - pill.offsetWidth) > 0.5) { from.width = trip.w + 'px'; to.width = pill.offsetWidth + 'px'; }
   const run = (frames, easing) => { const a = pill.animate(frames, { duration: PILL_SLIDE, easing }); a.currentTime = at; };
-  run([from, to], PILL_SPRING);
-  // A little stretch on the way, as a drop of something would.
-  run([{ scale: 1 }, { scale: '1.08 .88', offset: .35 }, { scale: 1 }], 'cubic-bezier(.3,0,.3,1)');
+  run(PILL_KEYS.map(({ offset, k, sx, sy }) => ({ offset,
+    transform: `translate(${(trip.dx * (1 - k)).toFixed(2)}px, ${(trip.dy * (1 - k)).toFixed(2)}px) scale(${sx}, ${sy})` })), 'linear');
+  if (Math.abs(trip.w - pill.offsetWidth) > 0.5) run([{ width: trip.w + 'px' }, { width: pill.offsetWidth + 'px' }], PILL_SPRING);
 }
 // While the pill moves, each tab's icon is tinted by how much of it the pill
 // covers: plain beside the pill, white on it, and in between as the pill's edge
