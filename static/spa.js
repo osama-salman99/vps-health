@@ -357,6 +357,11 @@
   txStyle.id = 'spa-tx';
   txStyle.textContent = `
     ::view-transition-old(tx-page) { animation: spa-tx-hold 900ms both; }
+    /* The fleet's version badge gets its own layer in the switch: the page's
+       pictures are drawn over everything else, so they covered the badge. */
+    #osmosis-ver { view-transition-name: tx-badge; }
+    ::view-transition-group(tx-badge), ::view-transition-new(tx-badge) { animation: none; }
+    ::view-transition-old(tx-badge) { display: none; }
     @keyframes spa-tx-hold { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes spa-tx-out { to { opacity: 0; } }
   `;
