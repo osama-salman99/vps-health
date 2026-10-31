@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"regexp"
@@ -84,6 +85,16 @@ func main() {
 	// means anything if something reconciles it — at boot, and on every save.
 	deployer.OnSave = func(c deployer.Config) { watchdog.SetBuildWatchdog(c.WatchdogEnabled) }
 	go watchdog.SetBuildWatchdog(deployer.Get().WatchdogEnabled)
+
+	// Open the dashboard's port before anything polls. The first service check runs
+	// at once and includes this service, which would otherwise find nothing listening
+	// yet and show Health as "not answering" for the 10 s after each of its own
+	// deploys (it has no second copy to stand in). A request that arrives before
+	// Serve starts waits in the listen queue.
+	ln, err := net.Listen("tcp", "127.0.0.1:8200")
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	go collector.Run()
 	go watchdog.Run()
@@ -241,7 +252,7 @@ func main() {
 	// service never needs a public interface. ufw already blocks the port; this
 	// makes the bind match that intent.
 	log.Println("vps-health listening on 127.0.0.1:8200")
-	log.Fatal(http.ListenAndServe("127.0.0.1:8200", mux))
+	log.Fatal(http.Serve(ln, mux))
 }
 
 // startNotifyInbox serves the local inbox the host's watcher scripts post their
