@@ -757,8 +757,8 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .pipes { margin:-14px 0 26px; padding:6px 16px; background:var(--panel); border:1px solid var(--line);
   border-radius:16px; box-shadow:var(--shadow); font-size:.78rem; color:var(--ink-faint); }
 .pipes[hidden] { display:none; }
-.pipe { display:grid; grid-template-columns:9px minmax(0,1.3fr) minmax(0,1fr) auto minmax(90px,1.1fr) 9.4em;
-  grid-template-areas:"lamp name stage at bar time"; align-items:center; gap:6px 12px; padding:8px 0;
+.pipe { display:grid; grid-template-columns:9px minmax(0,1.3fr) minmax(0,1fr) 7.5em minmax(90px,1.1fr) 9.4em 4.8em;
+  grid-template-areas:"lamp name stage at bar time age"; align-items:center; gap:6px 12px; padding:8px 0;
   color:inherit; text-decoration:none; }
 .pipe + .pipe { border-top:1px solid var(--line-soft); }
 .pipe .lamp { grid-area:lamp; }
@@ -769,7 +769,12 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .pipe .ps { grid-area:stage; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pipe .pe { grid-area:time; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .pipe .pe b { color:var(--ink); font-weight:650; }
-.pipe .pt { grid-area:at; display:flex; gap:6px; justify-content:flex-end; white-space:nowrap; }
+/* The session and age chips sit in columns of fixed width, so a longer name or
+   a two-digit age never pushes one row's bar out of line with the others. */
+.pipe .pt { grid-area:at; display:flex; justify-content:flex-end; min-width:0; white-space:nowrap; }
+.pipe .pt .chip { max-width:100%; }
+.pipe .pt .chip span { overflow:hidden; text-overflow:ellipsis; }
+.pipe .pa { grid-area:age; display:flex; justify-content:flex-end; white-space:nowrap; }
 .pipe .pe { display:inline-flex; align-items:center; justify-content:flex-end; gap:5px; }
 .pipe .pbar { grid-area:bar; display:flex; gap:2px; }
 .pipe .pbar > span { height:6px; border-radius:3px; background:var(--line-soft); overflow:hidden; min-width:12px; }
@@ -780,7 +785,7 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .pipe.fail .ps { color:var(--red); }
 .pipe.live .ps { font-family:var(--mono, ui-monospace, monospace); }
 /* Instant hover line on the bar and the time — the browser's own tooltip waits ~1 s. */
-.pipe .pbar, .pipe .pe, .pipe .pt { position:relative; }
+.pipe .pbar, .pipe .pe, .pipe .pt, .pipe .pa { position:relative; }
 .pipe [data-tip]::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 6px); right:0;
   padding:4px 8px; border-radius:6px; background:var(--panel-2); border:1px solid var(--line);
   color:var(--ink); font-size:0.75rem; font-weight:550; white-space:nowrap; pointer-events:none;
@@ -790,9 +795,9 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 }
 @media (prefers-reduced-motion: reduce) { .pipe .pbar i { transition:none; } }
 @media (max-width:560px) {
-  .pipe { grid-template-columns:9px minmax(0,1fr) auto;
-    grid-template-areas:"lamp name time" ". stage at" ". bar bar"; }
-  .pipe .pt { text-align:right; }
+  .pipe { grid-template-columns:9px minmax(0,1fr) auto 4.8em;
+    grid-template-areas:"lamp name time time" ". stage at age" ". bar bar bar"; }
+  .pipe .pt { text-align:right; max-width:9em; }
 }
 
 /* ---- the level in the glass ----
@@ -2812,7 +2817,7 @@ function setConn(live, text) {
       const bar = h('span', 'pbar');
       bar.append(h('span'), h('span'));
       bar.children[0].append(h('i')); bar.children[1].append(h('i'));
-      a.append(h('span', 'lamp'), h('span', 'pn'), h('span', 'ps'), bar, h('span', 'pe'), h('span', 'pt'));
+      a.append(h('span', 'lamp'), h('span', 'pn'), h('span', 'ps'), bar, h('span', 'pe'), h('span', 'pt'), h('span', 'pa'));
       const ico = h('img', 'ico'); ico.alt = ''; ico.hidden = true;
       a.children[1].append(ico, h('b'), h('span'));
       return a;
@@ -2853,11 +2858,13 @@ function setConn(live, text) {
       const hint = legsHint(p, now);
       for (const el of [bar, t]) { setAttr(el, 'data-tip', hint); setAttr(el, 'title', hint ? '' : null); }
       // Which Claude session pushed it, when the commit says so and the name is known.
-      const at = a.children[5], started = p.started ? 'Started ' + exact(p.started) + (p.by ? ' by the ' + p.by + ' session' : '') : null;
-      const ago = p.started ? since(p.started, now).replace(' ago', '').replace('just now', 'now') : '';
-      setHTML(at, (ago ? `<span class="chip">${icon('clock')}${ago}</span>` : '')
-        + (p.by ? `<span class="chip">${icon('claude')}${esc(p.by)}</span>` : ''));
-      setAttr(at, 'data-tip', started); setAttr(at, 'title', started ? '' : null);
+      const at = a.children[5], age = a.children[6], started = p.started ? 'Started ' + exact(p.started) + (p.by ? ' by the ' + p.by + ' session' : '') : null;
+      // Past a few days since() gives a date, too wide for the age column: count days instead.
+      let ago = p.started ? since(p.started, now).replace(' ago', '').replace('just now', 'now') : '';
+      if (ago.includes(' ')) ago = Math.floor((now - p.started) / 86400) + 'd';
+      setHTML(at, p.by ? `<span class="chip">${icon('claude')}<span>${esc(p.by)}</span></span>` : '');
+      setHTML(age, ago ? `<span class="chip">${icon('clock')}${ago}</span>` : '');
+      for (const el of [at, age]) { setAttr(el, 'data-tip', started); setAttr(el, 'title', started ? '' : null); }
     });
   };
   const load = async () => {
