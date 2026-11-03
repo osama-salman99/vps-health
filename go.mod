@@ -1,3 +1,3 @@
 module github.com/osama-salman99/vps-health
 
-go 1.27.2
+go 1.27.3
