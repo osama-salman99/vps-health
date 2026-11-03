@@ -1437,17 +1437,6 @@ function setPct(el, v) {
   if (el.style.getPropertyValue('--p') !== v) el.style.setProperty('--p', v);
 }
 
-// Is the machine getting busier or quieter? The one-minute load against the
-// fifteen-minute one answers that; the deadband and the floor keep an idle VPS
-// from flapping between "climbing" and "easing off" on a rounding difference.
-function loadTrend(load1, load15) {
-  const base = Math.max(load15, 0.25);
-  const change = (load1 - load15) / base;
-  if (change > 0.35) return 'climbing';
-  if (change < -0.35) return 'easing off';
-  return 'steady';
-}
-
 /* ── writing to the DOM ─────────────────────────────────────
    setText, setClass, setHidden, setHTML, setStyle, setAttr, h and syncList all
    live in /dom.js now, shared with the Claude and Deploy tabs, which repaint on
@@ -2592,8 +2581,7 @@ function renderKPIs(d) {
   // longer printed as numbers at all: their only real job is to say whether the
   // machine is getting busier or quieter, and that is now said in a word. The
   // figures themselves are one hover away.
-  const trend = loadTrend(d.host.load1, d.host.load15);
-  setText($('k-load-sub'), `${Math.round(loadPct)}% of capacity, ${trend}`);
+  setText($('k-load-sub'), `${Math.round(loadPct)}% of capacity`);
   setAttr($('kpi-load'), 'title',
     `Jobs waiting on a core, over ${cores}: now ${fmt1(d.host.load1)}, `
     + `5 min ${fmt1(d.host.load5)}, 15 min ${fmt1(d.host.load15)}.`);
