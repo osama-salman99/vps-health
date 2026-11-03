@@ -1,9 +1,11 @@
 package deployer
 
 import (
+	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 )
 
 // The shared SSO cookie signing key (random, from /root/.secrets/admin-auth.env). This service no
@@ -42,14 +44,34 @@ func isTLS(r *http.Request) bool {
 // ignored) triggers no CORS preflight, so Lax alone does not protect it. The config
 // page's own fetches are Sec-Fetch-Site: same-origin and non-browser callers send no
 // such header — both still pass; only a browser same-site/cross-site request is refused.
+// An older browser that leaves Sec-Fetch-Site out still names its page in Origin, so a
+// foreign (or "null") Origin is refused too.
 // (Applied to mutating routes only, never to GET: same-site top-level navigations —
 // clicking through to health.example.test from the launcher — are legitimate.)
 func sameOriginOnly(w http.ResponseWriter, r *http.Request) bool {
-	if sfs := r.Header.Get("Sec-Fetch-Site"); sfs != "" && sfs != "same-origin" {
+	sfs := r.Header.Get("Sec-Fetch-Site")
+	if (sfs != "" && sfs != "same-origin") || (sfs == "" && foreignOrigin(r)) {
 		http.Error(w, "cross-origin request refused", http.StatusForbidden)
 		return false
 	}
 	return true
+}
+
+// foreignOrigin reports whether the request names a page on another host as its origin.
+func foreignOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return false
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Hostname() == "" {
+		return true
+	}
+	host := r.Host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return !strings.EqualFold(u.Hostname(), host)
 }
 
 // SameOriginOnly is sameOriginOnly for other packages' mutating routes.
