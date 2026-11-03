@@ -41,6 +41,12 @@ func Send(logPrefix, title, message, tag, priority string) {
 	if logPrefix == "deployer" {
 		link = "/config"
 	}
+	SendLink(logPrefix, title, message, tag, priority, link)
+}
+
+// SendLink is Send with the page a tap on the alert opens, for an alert whose
+// fix lives on another page (a Health path, or a full https address).
+func SendLink(logPrefix, title, message, tag, priority, link string) {
 	if Push != nil && Push(title, message, link) {
 		return
 	}
@@ -51,6 +57,9 @@ func Send(logPrefix, title, message, tag, priority string) {
 	}
 	req.Header.Set("Title", asciiHeader(title))
 	req.Header.Set("Tags", tag)
+	if strings.HasPrefix(link, "https://") {
+		req.Header.Set("Click", link)
+	}
 	req.Header.Set("Priority", priority)
 	resp, err := client.Do(req)
 	if err != nil {

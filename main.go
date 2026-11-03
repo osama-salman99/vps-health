@@ -120,6 +120,9 @@ func main() {
 		container = "workspace-container"
 	}
 	go telemetry.RunLimits(container, time.Minute, 5*time.Minute)
+	// And warn before Claude's sign-in runs out (about monthly), then again if it
+	// has: every session and scheduled Claude job stops until someone signs in.
+	go otel.RunSignInWatch(container, 10*time.Minute)
 
 	// Ask the session controller what each session is called, so the Claude page
 	// can list "Health" rather than a piece of a random id.
