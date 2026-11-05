@@ -2875,7 +2875,7 @@ function setConn(live, text) {
 // changed, the request stays open and silent, so no error comes and the page
 // waits for ever on its placeholders. So a stream that has been quiet too long
 // is dropped and opened again, and coming back to the app checks at once.
-let src = null, lastFrame = 0;
+let src = null, lastFrame = 0, lastData = Date.now(), stuckMs = 0;
 const QUIET_MS = 4000;
 function connect() {
   if (src) src.close();
@@ -2888,22 +2888,44 @@ function connect() {
     lastFrame = Date.now() - QUIET_MS + 3000;   // the watchdog opens it again in 3 s
   };
   src.onmessage = (e) => {
-    lastFrame = Date.now();
+    lastFrame = lastData = Date.now();
+    stuckMs = 0;
     setConn(true, 'live');
     try { apply(JSON.parse(e.data)); } catch (_) { /* skip a malformed frame */ }
   };
 }
+// Reopening the home-screen app after a long while could leave it on
+// "reconnecting…" for good, with hour-old figures (2026-11-05). Two ways out:
+// the phone can go on calling the page hidden without ever saying it is back,
+// so "hidden" only slows the retries to every 30 s, never stops them; and a
+// dead connection the phone keeps reusing never heals, so after 20 s of failed
+// retries on screen the page reloads itself (at most once every 2 minutes).
+const RELOAD_MS = 20000, RELOAD_GAP_MS = 120000;
 const revive = () => {
-  if (!document.hidden && Date.now() - lastFrame > QUIET_MS) {
-    if (src && src.readyState !== EventSource.CLOSED) setConn(false, 'reconnecting…');
-    connect();
+  if (!document.hidden && Date.now() - lastData > QUIET_MS) stuckMs += 1000;
+  if (stuckMs > RELOAD_MS && navigator.onLine !== false) {
+    let last = 0;
+    try { last = +sessionStorage.getItem('health-reload') || 0; } catch (_) {}
+    if (Date.now() - last > RELOAD_GAP_MS) {
+      try { sessionStorage.setItem('health-reload', String(Date.now())); } catch (_) {}
+      location.reload();
+      return;
+    }
   }
+  const quiet = Date.now() - lastFrame;
+  if (quiet <= (document.hidden ? 30000 : QUIET_MS)) return;
+  if (src && src.readyState !== EventSource.CLOSED) setConn(false, 'reconnecting…');
+  connect();
 };
 setInterval(revive, 1000);
-document.addEventListener('visibilitychange', () => {
+const comeBack = () => {
   // Back on screen: a second without a frame is enough to start over.
+  stuckMs = 0;
   if (!document.hidden && Date.now() - lastFrame > 2500) connect();
-});
+};
+document.addEventListener('visibilitychange', comeBack);
+window.addEventListener('pageshow', comeBack);
+window.addEventListener('focus', comeBack);
 
 // Release versions are only for whoever can act on them; anonymous visitors get
 // a 401 here and simply see no version line.
