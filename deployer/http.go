@@ -343,9 +343,8 @@ var (
 	fleetAt   time.Time
 )
 
-// HandleFleet answers the launcher's health poll. It is intentionally NOT wrapped
-// in RequireAuth in main.go — one of the two public data routes (the other is
-// HandleServices).
+// HandleFleet answers the launcher's health poll. It is registered as public in
+// main.go — one of the two public data routes (the other is HandleServices).
 func HandleFleet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", fleetOrigin)
 	w.Header().Set("Vary", "Origin")

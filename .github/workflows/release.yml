@@ -33,6 +33,13 @@ jobs:
         with:
           go-version: stable
 
+      # Who may use what: every route declares a privilege or is public, nothing registers
+      # one around the wrapper, and the cookie and lookup rules hold. A release that fails
+      # them never reaches the deployer. (Only these packages: they touch nothing on the
+      # VPS, which this runner is.)
+      - name: Test access rules
+        run: go vet ./... && go test -count=1 ./authz/ .
+
       # The asset is named per-architecture because vps-health deploys itself: the
       # deployer picks the one matching its own runtime.GOARCH (see selfAssetPattern),
       # so a mismatched binary would take the deployer down with it.

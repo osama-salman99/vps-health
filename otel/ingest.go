@@ -23,6 +23,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/osama-salman99/vps-health/authz"
 )
 
 // ---- OTLP/JSON wire types (only the fields we read) ----
@@ -283,9 +285,11 @@ func appendCapped[T any](s []T, v T, cap int) []T {
 // Handler is the OTLP/HTTP receiver: /v1/logs carries the events we read,
 // /v1/metrics we acknowledge and ignore (the events already carry per-turn
 // tokens and cost). Both must answer 200 or the exporter retries forever.
-func (s *Store) Handler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/v1/logs", func(w http.ResponseWriter, r *http.Request) {
+func (s *Store) Handler() *authz.Mux {
+	// Public: the port is open only to the workspace container (ufw), and Claude
+	// Code's exporter carries no sign-in.
+	mux := authz.NewMux()
+	mux.Public("/v1/logs", func(w http.ResponseWriter, r *http.Request) {
 		if body := readBody(r); body != nil {
 			var p otlpLogs
 			if err := json.Unmarshal(body, &p); err == nil {
@@ -294,8 +298,8 @@ func (s *Store) Handler() http.Handler {
 		}
 		otlpOK(w)
 	})
-	mux.HandleFunc("/v1/metrics", func(w http.ResponseWriter, r *http.Request) { otlpOK(w) })
-	mux.HandleFunc("/v1/traces", func(w http.ResponseWriter, r *http.Request) { otlpOK(w) })
+	mux.Public("/v1/metrics", func(w http.ResponseWriter, r *http.Request) { otlpOK(w) })
+	mux.Public("/v1/traces", func(w http.ResponseWriter, r *http.Request) { otlpOK(w) })
 	return mux
 }
 

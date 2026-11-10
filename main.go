@@ -5,6 +5,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"html"
 	"log"
 	"net"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/osama-salman99/vps-health/authz"
 	"github.com/osama-salman99/vps-health/canary"
 	"github.com/osama-salman99/vps-health/collector"
 	"github.com/osama-salman99/vps-health/deployer"
@@ -143,38 +145,66 @@ func main() {
 	go startNotifyInbox()
 	go startIconSync()
 
-	mux := http.NewServeMux()
-	// The whole dashboard is gated now (the catch-all "/" and the live feed).
-	// There is no local login page; the public routes are the static assets,
-	// /version, /spa.js, /logout, the HMAC-authed GitHub webhook, and the two
-	// CORS launcher data routes /api/fleet and /api/services.
-	mux.HandleFunc("/", deployer.RequireAuth(serveIndex))
+	// Bind loopback only: Caddy reverse-proxies health.example.test to
+	// 127.0.0.1:8200 and the GitHub webhook arrives through Caddy too, so the
+	// service never needs a public interface. ufw already blocks the port; this
+	// makes the bind match that intent.
+	log.Println("vps-health listening on 127.0.0.1:8200")
+	log.Fatal(authz.Serve(ln, newMux(telemetry)))
+}
+
+// telemetrySource is what the Claude routes read from the OpenTelemetry store.
+type telemetrySource interface {
+	Snapshot() otel.Snapshot
+	Quota() otel.Limits
+}
+
+// newMux is the dashboard's every route and who may use it. Each one either needs a
+// privilege or is public (authz.Mux allows nothing else, and authz's guard test fails
+// the build if anything registers a route around it):
+//   - view: pages, reads and live feeds; any other method on them needs deploy, so a
+//     viewer can change nothing even where a handler does not check the method.
+//   - deploy: everything that changes state, and reading the deployer config, which
+//     holds its GitHub token and webhook secret.
+//   - public: what was public before privileges (icons, the manifest, /version,
+//     brand.css, the shared scripts, the signed GitHub webhook, /logout, and the
+//     launcher's two cross-origin feeds /api/fleet and /api/services).
+//
+// The owner holds every privilege from the sign-in cookie alone, with no network call.
+func newMux(telemetry telemetrySource) *authz.Mux {
+	mux := authz.NewMux()
+	mux.NoAccessPage = serveNoAccess
+	view := func(pattern string, h http.HandlerFunc) { mux.RouteRW(pattern, authz.View, authz.Deploy, h) }
+	deploy := func(pattern string, h http.HandlerFunc) { mux.Route(pattern, authz.Deploy, h) }
+
+	// The catch-all: the Overview page, and the 404 page for every path nothing else takes.
+	view("/", serveIndex)
 	// Public + uncached: the frontend badge polls this to detect a stale tab.
-	mux.HandleFunc("/version", func(w http.ResponseWriter, r *http.Request) {
+	mux.Public("/version", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		fmt.Fprintf(w, "{\"version\":%q}", version)
 	})
-	mux.HandleFunc("/favicon.svg", serveFavicon)
-	mux.HandleFunc("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
-	mux.HandleFunc("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
-	mux.HandleFunc("/startup-light.png", serveStaticFile("static/startup-light.png", "image/png"))
-	mux.HandleFunc("/startup-dark.png", serveStaticFile("static/startup-dark.png", "image/png"))
+	mux.Public("/favicon.svg", serveFavicon)
+	mux.Public("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
+	mux.Public("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
+	mux.Public("/startup-light.png", serveStaticFile("static/startup-light.png", "image/png"))
+	mux.Public("/startup-dark.png", serveStaticFile("static/startup-dark.png", "image/png"))
 	// The app's colour, written with its icons by the icon generator; the launcher reads it like the favicon.
-	mux.HandleFunc("/brand.css", serveStaticFile("static/brand.css", "text/css; charset=utf-8"))
+	mux.Public("/brand.css", serveStaticFile("static/brand.css", "text/css; charset=utf-8"))
 	// The home-screen app: its manifest and icons are fetched without the login cookie when the
 	// page is added to a phone's home screen, so they are public like the favicons.
-	mux.HandleFunc("/manifest.json", serveStaticFile("static/manifest.json", "application/manifest+json"))
+	mux.Public("/manifest.json", serveStaticFile("static/manifest.json", "application/manifest+json"))
 	for _, name := range []string{"icon-192.png", "icon-512.png", "icon-maskable-512.png"} {
-		mux.HandleFunc("/"+name, serveStaticFile("static/"+name, "image/png"))
+		mux.Public("/"+name, serveStaticFile("static/"+name, "image/png"))
 	}
-	mux.HandleFunc("/icons/", serveIcon)
+	mux.Public("/icons/", serveIcon)
 	// Client-side navigation, the DOM helpers every page patches itself with, and
 	// the draggable tab pill. All are shared by every page, hold no data (so no auth) and are served
 	// no-cache so a deploy's version is picked up on the next load.
 	for _, name := range sharedScripts {
 		path := "static/" + name
-		mux.HandleFunc("/"+name, func(w http.ResponseWriter, r *http.Request) {
+		mux.Public("/"+name, func(w http.ResponseWriter, r *http.Request) {
 			data, err := staticFS.ReadFile(path)
 			if err != nil {
 				http.Error(w, "not found", http.StatusNotFound)
@@ -185,77 +215,73 @@ func main() {
 			w.Write(data)
 		})
 	}
-	mux.HandleFunc("/events", deployer.RequireAuth(serveSSE))
+	view("/events", serveSSE)
 
-	// Notifications on the phone: the key and the sign-up sit behind the login like
-	// everything else (the service worker, sw.js, is a public shared script).
-	mux.HandleFunc("/api/push/key", deployer.RequireAuth(push.HandleKey))
-	mux.HandleFunc("/api/push/subscription", deployer.RequireAuth(push.HandleSubscription))
+	// Notifications on the phone: the key is a read; signing a phone up for every alert
+	// is a change (the service worker, sw.js, is a public shared script).
+	view("/api/push/key", push.HandleKey)
+	deploy("/api/push/subscription", push.HandleSubscription)
 
 	// GitHub calls this; it authenticates with an HMAC signature, not a session.
-	mux.HandleFunc("/hooks/github", deployer.HandleWebhook)
+	mux.Public("/hooks/github", deployer.HandleWebhook)
 
 	// No local login — /logout clears the shared cookie and returns to auth.example.test.
-	mux.HandleFunc("/logout", deployer.HandleLogout)
+	mux.Public("/logout", deployer.HandleLogout)
 
-	// The Claude Code telemetry page and its data feed — same SSO wall as the rest.
-	mux.HandleFunc("/claude", deployer.RequireAuth(serveStaticFile("static/claude.html", "text/html; charset=utf-8")))
-	mux.HandleFunc("/api/claude", deployer.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+	// The Claude Code telemetry page and its data feed.
+	view("/claude", serveStaticFile("static/claude.html", "text/html; charset=utf-8"))
+	view("/api/claude", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(telemetry.Snapshot())
-	}))
+	})
 
 	// Just the account quota, for the strip on the Overview page — the whole
 	// /api/claude snapshot is far more than a two-bar strip needs once a minute.
-	mux.HandleFunc("/api/limits", deployer.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+	view("/api/limits", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(telemetry.Quota())
-	}))
+	})
 
-	// Config tab and its API — require a signed-in session.
 	// Hetzner tab: every offer the deal watcher saw on its last hourly check, as a
 	// 3D chart. The watcher (outside this repo) writes the file; this only serves it.
-	mux.HandleFunc("/hetzner", deployer.RequireAuth(serveStaticFile("static/hetzner.html", "text/html; charset=utf-8")))
-	mux.HandleFunc("/api/hetzner", deployer.RequireAuth(serveHetznerOffers))
+	view("/hetzner", serveStaticFile("static/hetzner.html", "text/html; charset=utf-8"))
+	view("/api/hetzner", serveHetznerOffers)
 
 	// Pi tab: the home Raspberry Pi's health, read over the tunnel (see package pi).
-	mux.HandleFunc("/pi", deployer.RequireAuth(serveStaticFile("static/pi.html", "text/html; charset=utf-8")))
-	mux.HandleFunc("/api/pi", deployer.RequireAuth(pi.Handle))
-	mux.HandleFunc("/api/pi/live", deployer.RequireAuth(pi.HandleLive))
-	mux.HandleFunc("/api/pi/speed", deployer.RequireAuth(pi.HandleSpeed))
+	// Starting a speed test (POST /api/pi/speed) needs deploy, like every write.
+	view("/pi", serveStaticFile("static/pi.html", "text/html; charset=utf-8"))
+	view("/api/pi", pi.Handle)
+	view("/api/pi/live", pi.HandleLive)
+	view("/api/pi/speed", pi.HandleSpeed)
 
 	// Builds tab: every recorded push, from commit to live.
-	mux.HandleFunc("/builds", deployer.RequireAuth(serveStaticFile("static/builds.html", "text/html; charset=utf-8")))
+	view("/builds", serveStaticFile("static/builds.html", "text/html; charset=utf-8"))
 
-	mux.HandleFunc("/config", deployer.RequireAuth(serveStaticFile("static/config.html", "text/html; charset=utf-8")))
-	mux.HandleFunc("/api/config", deployer.RequireAuth(deployer.HandleConfig))
-	mux.HandleFunc("/api/status", deployer.RequireAuth(deployer.HandleStatus))
-	mux.HandleFunc("/api/pipelines", deployer.RequireAuth(deployer.HandlePipelines))
-	mux.HandleFunc("/api/deploy-metrics", deployer.RequireAuth(deployer.HandleDeployMetrics))
-	mux.HandleFunc("/api/redeploy/", deployer.RequireAuth(deployer.HandleRedeploy))
-	mux.HandleFunc("/api/warnings-seen/", deployer.RequireAuth(collector.HandleWarningsSeen))
-	mux.HandleFunc("/api/decommission/", deployer.RequireAuth(deployer.HandleDecommission))
+	// Config tab and the deployer. The config holds the GitHub token and the webhook
+	// secret, so even reading it needs deploy.
+	view("/config", serveStaticFile("static/config.html", "text/html; charset=utf-8"))
+	deploy("/api/config", deployer.HandleConfig)
+	view("/api/status", deployer.HandleStatus)
+	view("/api/pipelines", deployer.HandlePipelines)
+	view("/api/deploy-metrics", deployer.HandleDeployMetrics)
+	deploy("/api/redeploy/", deployer.HandleRedeploy)
+	deploy("/api/warnings-seen/", collector.HandleWarningsSeen)
+	deploy("/api/decommission/", deployer.HandleDecommission)
 
-	// Public, CORS-enabled fleet health for the example.test launcher — one of the
-	// two data routes NOT behind the SSO wall (the other is /api/services below;
-	// minimal: id/url/up only).
-	mux.HandleFunc("/api/fleet", deployer.HandleFleet)
+	// Public, CORS-enabled fleet health for the example.test launcher, which fetches it
+	// cross-origin without credentials — one of the two data routes NOT behind the
+	// login (the other is /api/services below; minimal: id/url/up only).
+	mux.Public("/api/fleet", deployer.HandleFleet)
 
 	// Public, CORS-enabled enabled/disabled state per service — lets a consumer
 	// tell "switched off on purpose" apart from "down" (fleet omits disabled).
-	mux.HandleFunc("/api/services", deployer.HandleServices)
+	mux.Public("/api/services", deployer.HandleServices)
 
 	// The QA-reports dashboard (/cleanup, /cleanup/report, /api/qa-reports) was
 	// retired 2026-08-09 along with the QA nav tab: the agent that wrote those
 	// shift reports was retired 2026-08-04, so the page only ever showed a frozen
 	// archive. The reports themselves still live in the qa-reports repo's REPORTS/.
-
-	// Bind loopback only: Caddy reverse-proxies health.example.test to
-	// 127.0.0.1:8200 and the GitHub webhook arrives through Caddy too, so the
-	// service never needs a public interface. ufw already blocks the port; this
-	// makes the bind match that intent.
-	log.Println("vps-health listening on 127.0.0.1:8200")
-	log.Fatal(http.Serve(ln, mux))
+	return mux
 }
 
 // startNotifyInbox serves the local inbox the host's watcher scripts post their
@@ -263,13 +289,20 @@ func main() {
 // endpoint is reachable from the VPS itself and nowhere else.
 func startNotifyInbox() {
 	const addr = "127.0.0.1:8201"
-	mux := http.NewServeMux()
-	mux.HandleFunc("/notify", push.HandleNotify)
-	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 60 * time.Second}
+	srv := authz.NewServer(addr, newInboxMux())
+	srv.ReadHeaderTimeout, srv.ReadTimeout, srv.WriteTimeout = 5*time.Second, 10*time.Second, 60*time.Second
 	log.Printf("notify inbox listening on %s", addr)
 	if err := srv.ListenAndServe(); err != nil {
 		log.Printf("notify inbox stopped: %v", err)
 	}
+}
+
+// newInboxMux is the inbox's one route. It is public on purpose: only the VPS itself
+// can reach this port, and the watcher scripts that post to it hold no sign-in.
+func newInboxMux() *authz.Mux {
+	mux := authz.NewMux()
+	mux.Public("/notify", push.HandleNotify)
+	return mux
 }
 
 // startOTLP serves the OTLP/HTTP receiver on the docker bridge gateway so
@@ -283,14 +316,11 @@ func startOTLP(store *otel.Store) {
 	// container (docker-bridge gateway), so a stuck/slow OTLP client (or a Slowloris
 	// from inside the container) must not hold connections + goroutines open forever on
 	// a memory-tight host.
-	srv := &http.Server{
-		Addr:              addr,
-		Handler:           store.Handler(),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}
+	srv := authz.NewServer(addr, store.Handler())
+	srv.ReadHeaderTimeout = 5 * time.Second
+	srv.ReadTimeout = 30 * time.Second
+	srv.WriteTimeout = 30 * time.Second
+	srv.IdleTimeout = 60 * time.Second
 	if err := srv.ListenAndServe(); err != nil {
 		log.Printf("otel ingest stopped: %v", err)
 	}
@@ -321,6 +351,21 @@ func serve404(w http.ResponseWriter) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusNotFound)
+	w.Write(withBadge(data))
+}
+
+// serveNoAccess is the page for someone signed in who holds none of Health's
+// privileges: what this is, who to ask, and a way to sign in as someone else.
+func serveNoAccess(w http.ResponseWriter, r *http.Request, signOutURL string) {
+	w.Header().Set("Cache-Control", "no-store")
+	data, err := staticFS.ReadFile("static/noaccess.html")
+	if err != nil {
+		http.Error(w, "No access. Ask the owner for access.", http.StatusForbidden)
+		return
+	}
+	data = bytes.Replace(data, []byte("{{SIGN_OUT}}"), []byte(html.EscapeString(signOutURL)), 1)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusForbidden)
 	w.Write(withBadge(data))
 }
 
