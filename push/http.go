@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"strings"
 )
@@ -74,9 +75,14 @@ func HandleSubscription(w http.ResponseWriter, r *http.Request) {
 // HandleNotify is the local inbox for the host's watcher scripts (the Hetzner deal
 // watcher, the deployer watcher), so their alerts reach the phone the same way.
 // It is only ever served on a loopback port Caddy does not proxy, so nothing
-// outside the VPS can reach it. 200 = a phone took it; 503 = none did, and the
-// script falls back to ntfy.
+// outside the VPS can reach it, and it refuses anything that did not come straight
+// from the VPS in case that ever changes. 200 = a phone took it; 503 = none did,
+// and the script falls back to ntfy.
 func HandleNotify(w http.ResponseWriter, r *http.Request) {
+	if !fromThisHost(r) {
+		http.Error(w, "local callers only", http.StatusForbidden)
+		return
+	}
 	if r.Method != http.MethodPost {
 		http.Error(w, "use POST", http.StatusMethodNotAllowed)
 		return
@@ -98,6 +104,23 @@ func HandleNotify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"sent": true})
+}
+
+// fromThisHost reports whether r came straight from a program on the VPS: from a
+// loopback address, carrying none of the headers a proxy or a browser adds. The
+// watcher scripts send none of them.
+func fromThisHost(r *http.Request) bool {
+	for _, h := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-Ip", "Via", "Origin", "Sec-Fetch-Site"} {
+		if _, ok := r.Header[h]; ok {
+			return false
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

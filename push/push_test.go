@@ -192,7 +192,7 @@ func TestAGonePhoneIsDroppedAndTheInboxSaysNoneTookIt(t *testing.T) {
 	t.Cleanup(func() { client = &http.Client{} })
 
 	w := httptest.NewRecorder()
-	HandleNotify(w, httptest.NewRequest("POST", "/notify", strings.NewReader(`{"title":"Hetzner: better deal","message":"x"}`)))
+	HandleNotify(w, localRequest(`{"title":"Hetzner: better deal","message":"x"}`))
 	if w.Code != 503 {
 		t.Fatalf("inbox answered %d, want 503 so the script falls back to ntfy", w.Code)
 	}
@@ -204,3 +204,46 @@ func TestAGonePhoneIsDroppedAndTheInboxSaysNoneTookIt(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// localRequest is a POST to the inbox as the watcher scripts send it: from loopback,
+// with only a content type.
+func localRequest(body string) *http.Request {
+	r := httptest.NewRequest("POST", "http://127.0.0.1:8201/notify", strings.NewReader(body))
+	r.RemoteAddr = "127.0.0.1:40000"
+	r.Header.Set("Content-Type", "application/json")
+	return r
+}
+
+// The inbox takes alerts from programs on the VPS only, even if a proxy or a wider
+// bind ever puts it in reach of anything else.
+func TestTheInboxTakesLocalCallersOnly(t *testing.T) {
+	tempState(t) // no phones: a local caller gets through to "none took it"
+	for name, change := range map[string]func(*http.Request){
+		"through a proxy":     func(r *http.Request) { r.Header.Set("X-Forwarded-For", "203.0.113.9") },
+		"forwarded":           func(r *http.Request) { r.Header.Set("Forwarded", "for=203.0.113.9") },
+		"real ip":             func(r *http.Request) { r.Header.Set("X-Real-IP", "203.0.113.9") },
+		"via":                 func(r *http.Request) { r.Header.Set("Via", "1.1 caddy") },
+		"from a browser page": func(r *http.Request) { r.Header.Set("Origin", "https://evil.example") },
+		"browser fetch":       func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "cross-site") },
+		"another machine":     func(r *http.Request) { r.RemoteAddr = "203.0.113.9:5000" },
+		"the docker bridge":   func(r *http.Request) { r.RemoteAddr = "172.17.0.2:5000" },
+		"no address":          func(r *http.Request) { r.RemoteAddr = "" },
+	} {
+		r := localRequest(`{"title":"t","message":"m"}`)
+		change(r)
+		w := httptest.NewRecorder()
+		HandleNotify(w, r)
+		if w.Code != http.StatusForbidden {
+			t.Errorf("%s: %d, want 403", name, w.Code)
+		}
+	}
+	for _, addr := range []string{"127.0.0.1:40000", "[::1]:40000"} {
+		r := localRequest(`{"title":"t","message":"m"}`)
+		r.RemoteAddr = addr
+		w := httptest.NewRecorder()
+		HandleNotify(w, r)
+		if w.Code != http.StatusServiceUnavailable {
+			t.Errorf("local caller on %s: %d, want 503 (taken, no phone)", addr, w.Code)
+		}
+	}
+}
