@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -96,14 +97,50 @@ func HandleNotify(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "need a title", http.StatusBadRequest)
 		return
 	}
-	if !strings.HasPrefix(in.URL, "/") || strings.HasPrefix(in.URL, "//") {
-		in.URL = "/"
-	}
-	if !Send(in.Title, in.Message, in.URL) {
+	if !Send(in.Title, in.Message, notifyLink(in.URL)) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]bool{"sent": false})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"sent": true})
+}
+
+// notifyLink is where tapping the alert goes: a path on Health, or an https address on
+// example.test or one of its subdomains (another app's page). Anything else opens
+// Health's Overview, so an alert can never send the phone somewhere else.
+func notifyLink(raw string) string {
+	for _, c := range raw {
+		// A browser reads "\" as "/" and drops tabs and newlines, which would turn
+		// "/\evil.example" into another site.
+		if c == '\\' || c <= ' ' || c == 0x7f {
+			return "/"
+		}
+	}
+	if strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//") {
+		return raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Opaque != "" || u.User != nil || u.Port() != "" || !osmosisHost(u.Host) {
+		return "/"
+	}
+	return raw
+}
+
+// osmosisHost reports whether host is example.test or a name under it, spelled plainly.
+func osmosisHost(host string) bool {
+	if host != "example.test" && !strings.HasSuffix(host, ".example.test") {
+		return false
+	}
+	for _, label := range strings.Split(host, ".") {
+		if label == "" || strings.HasPrefix(label, "-") || strings.HasSuffix(label, "-") {
+			return false
+		}
+		for _, c := range label {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // fromThisHost reports whether r came straight from a program on the VPS: from a

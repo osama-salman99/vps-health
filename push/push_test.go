@@ -247,3 +247,39 @@ func TestTheInboxTakesLocalCallersOnly(t *testing.T) {
 		}
 	}
 }
+
+// Tapping an alert opens a page on Health or on another example.test app, never
+// anywhere else.
+func TestAlertLinksStayOnOwnSite(t *testing.T) {
+	for raw, want := range map[string]string{
+		"":                      "/",
+		"/hetzner":              "/hetzner",
+		"/config?x=1#y":         "/config?x=1#y",
+		"https://example.test/": "https://example.test/",
+		"https://home-control.example.test/rooms":     "https://home-control.example.test/rooms",
+		"https://a.b.example.test":                    "https://a.b.example.test",
+		"//evil.example/":                             "/",
+		"/\\evil.example/":                            "/",
+		"/\t/evil.example/":                           "/",
+		"http://health.example.test/":                 "/",
+		"https://evil.example/":                       "/",
+		"https://example.test.evil.example/":          "/",
+		"https://evilexample.test/":                   "/",
+		"https://example.test@evil.example/":          "/",
+		"https://user@health.example.test/":           "/",
+		"https://health.example.test:8443/":           "/",
+		"https://health.example.test:/":               "/",
+		"https://Health.example.test/":                "/",
+		"https://health..example.test/":               "/",
+		"https://-x.example.test/":                    "/",
+		"https://health.example.test%2eevil.example/": "/",
+		"https://health.example.test\\@evil.example/": "/",
+		"https:health.example.test":                   "/",
+		"javascript:alert(1)":                         "/",
+		"hetzner":                                     "/",
+	} {
+		if got := notifyLink(raw); got != want {
+			t.Errorf("notifyLink(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
