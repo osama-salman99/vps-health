@@ -757,8 +757,8 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .pipes { margin:-14px 0 26px; padding:6px 16px; background:var(--panel); border:1px solid var(--line);
   border-radius:16px; box-shadow:var(--shadow); font-size:.78rem; color:var(--ink-faint); }
 .pipes[hidden] { display:none; }
-.pipe { display:grid; grid-template-columns:9px minmax(0,1.3fr) minmax(0,1fr) 7.5em minmax(90px,1.1fr) 9.4em 4.8em;
-  grid-template-areas:"lamp name stage at bar time age"; align-items:center; gap:6px 12px; padding:8px 0;
+.pipe { display:grid; grid-template-columns:9px minmax(0,1.3fr) 5.2em minmax(0,1fr) 7.5em minmax(90px,1.1fr) 9.4em 4.8em;
+  grid-template-areas:"lamp name ver stage at bar time age"; align-items:center; gap:6px 12px; padding:8px 0;
   color:inherit; text-decoration:none; }
 .pipe + .pipe { border-top:1px solid var(--line-soft); }
 .pipe .lamp { grid-area:lamp; }
@@ -784,8 +784,9 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .pipe.fail .pbar i { background:var(--red-solid); }
 .pipe.fail .ps { color:var(--red); }
 /* The release number it ships as, beside the name: the next free one while it builds. */
-.pipe .pn .chip { vertical-align:-1px; margin-right:8px; font-variant-numeric:tabular-nums; }
-.pipe .pn .chip[hidden] { display:none; }
+.pipe .pv { grid-area:ver; display:flex; min-width:0; }
+.pipe .pv .chip { font-variant-numeric:tabular-nums; }
+.pipe .pv .chip[hidden] { display:none; }
 /* Instant hover line on the bar and the time — the browser's own tooltip waits ~1 s. */
 .pipe .pbar, .pipe .pe, .pipe .pt, .pipe .pa { position:relative; }
 .pipe [data-tip]::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 6px); right:0;
@@ -797,8 +798,9 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 }
 @media (prefers-reduced-motion: reduce) { .pipe .pbar i { transition:none; } }
 @media (max-width:560px) {
-  .pipe { grid-template-columns:9px minmax(0,1fr) auto 4.8em;
-    grid-template-areas:"lamp name time time" ". stage at age" ". bar bar bar"; }
+  .pipe { grid-template-columns:9px auto minmax(0,1fr) auto 4.8em;
+    grid-template-areas:"lamp name name time time" ". ver stage at age" ". bar bar bar bar"; }
+  .pipe .pv { min-width:4.6em; }   /* the same width on every row, so the stage text after it lines up */
   .pipe .pt { text-align:right; max-width:9em; }
 }
 
@@ -2811,7 +2813,9 @@ function setConn(live, text) {
       a.append(h('span', 'lamp'), h('span', 'pn'), h('span', 'ps'), bar, h('span', 'pe'), h('span', 'pt'), h('span', 'pa'));
       const ico = h('img', 'ico'); ico.alt = ''; ico.hidden = true;
       const ver = h('span', 'chip'); ver.hidden = true;
-      a.children[1].append(ico, h('b'), ver, h('span'));
+      a.children[1].append(ico, h('b'), h('span'));
+      a.append(h('span', 'pv'));
+      a.lastChild.append(ver);
       return a;
     }, (a, { p }) => {
       let B = p.typical_build_sec || 60, D = p.typical_deploy_sec || 60;
@@ -2824,11 +2828,11 @@ function setConn(live, text) {
       setClass(a.children[0], 'lamp ' + (running(p) ? 'busy' : fail ? 'down' : 'up'));
       setIcon(a.children[1].children[0], p.name);
       setText(a.children[1].children[1], serviceLabel(p.name));
-      const ver = a.children[1].children[2];
+      const ver = a.children[7].firstChild;
       setHidden(ver, !p.version);
       if (p.version) setHTML(ver, icon('tag') + esc(p.version));
       setAttr(ver, 'title', !p.version ? null : p.tag ? 'Release ' + p.tag : 'Will be released as ' + p.version);
-      setText(a.children[1].children[3], p.title || p.sha);
+      setText(a.children[1].children[2], p.title || p.sha);
       setText(a.children[2], stageText(p));
       // How far along each leg is. A leg in progress creeps toward its usual
       // length and stops just short, so a slow one never claims to be done.
