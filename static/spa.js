@@ -39,7 +39,7 @@
   parsing.observe(document.documentElement, { childList: true });
 
   // ---- track what each page starts, to tear it down on the way out ----
-  const timers = [], sources = [], listeners = [];
+  const timers = [], timeouts = new Set(), sources = [], listeners = [];
   const _setInterval = window.setInterval.bind(window);
   const _setTimeout = window.setTimeout.bind(window);
   const _clearInterval = window.clearInterval.bind(window);
@@ -51,7 +51,13 @@
   const _docRemove = document.removeEventListener.bind(document);
 
   window.setInterval = (...a) => { const id = _setInterval(...a); timers.push(['i', id]); return id; };
-  window.setTimeout = (...a) => { const id = _setTimeout(...a); timers.push(['t', id]); return id; };
+  // A timeout leaves the list once it has fired, so a page that sets one a second doesn't grow it forever.
+  window.setTimeout = (f, ...a) => {
+    if (typeof f !== 'function') { const id = _setTimeout(f, ...a); timeouts.add(id); return id; }
+    const id = _setTimeout((...x) => { timeouts.delete(id); f(...x); }, ...a);
+    timeouts.add(id); return id;
+  };
+  window.clearTimeout = (id) => { timeouts.delete(id); _clearTimeout(id); };
   if (NativeES) {
     window.EventSource = function (url, cfg) { const es = new NativeES(url, cfg); sources.push(es); return es; };
     window.EventSource.prototype = NativeES.prototype;
@@ -101,6 +107,8 @@
   function teardown() {
     for (const [k, id] of timers) (k === 'i' ? _clearInterval : _clearTimeout)(id);
     timers.length = 0;
+    for (const id of timeouts) _clearTimeout(id);
+    timeouts.clear();
     for (const es of sources) { try { es.close(); } catch (_) {} }
     sources.length = 0;
     for (const [t, type, fn, opts] of listeners) {

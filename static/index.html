@@ -949,7 +949,8 @@ function renderHero() {
   setHTML($('issues'), list.map(i => `<button class="issue ${i.sev}" type="button" data-open="${i.open}">
     <span class="ic">${i.img ? iconImg(i.img) : ico(i.icon)}</span><span class="lbl">${esc(i.lbl)}</span>
     <span class="chips">${i.chips.join('')}</span>${ico('chev', 'i chev')}</button>`).join(''));
-  document.title = list.length ? `(${list.length}) Health` : 'Health';
+  const title = list.length ? `(${list.length}) Health` : 'Health';
+  if (document.title !== title) document.title = title;
 }
 
 // The rings are built once; each frame moves the arc and rewrites the figure.
@@ -1018,7 +1019,7 @@ function syncTiles(host, list) {
     else if (w.oom) { badge = String(w.oom); cls = 'warn'; }
     else if (w.restarts) { badge = String(w.restarts); cls = 'warn'; bcls = ' warn'; }
     setClass(b, 'app ' + cls);
-    b.dataset.open = s.name;
+    if (b.dataset.open !== s.name) b.dataset.open = s.name;
     setAttr(b, 'aria-label', longLabel(s.name));
     const [img, bd] = b.firstChild.children;
     setIcon(img, s.name);
