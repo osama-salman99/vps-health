@@ -409,7 +409,8 @@ body.scrolling .dial .fg { transition:none; }
    It lives inside .wrap (absolute, the full 100vh), not position:fixed, because a home-screen app
    cuts fixed layers off at 812 of 874. It slides on transform only and drops the transform once it
    has landed, so the live figures inside it sit on no layer of their own while you read them. */
-.layer { position:absolute; inset:0; z-index:50; visibility:hidden; pointer-events:none; }
+/* Above the shared version badge (2147483000), so an open sheet covers it instead of the badge covering the sheet. */
+.layer { position:absolute; inset:0; z-index:2147483100; visibility:hidden; pointer-events:none; }
 .layer.on { visibility:visible; pointer-events:auto; }
 .scrim { position:absolute; inset:0; background:var(--scrim); opacity:0; transition:opacity .3s ease; }
 .layer.open .scrim { opacity:1; }
