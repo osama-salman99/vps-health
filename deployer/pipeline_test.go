@@ -44,6 +44,24 @@ func TestPipelineFollowsAPushToLive(t *testing.T) {
 			t.Errorf("%s: stage %q show %v, want %q %v", c.name, p.Stage, show, c.stage, c.show)
 		}
 	}
+	// The version shows from the start: the next number while building, the tag's once released.
+	versions := []struct {
+		rb   repoBuilds
+		ds   deployState
+		want string
+	}{
+		{run("in_progress", ""), deployState{tag: "v41-old0000"}, "v42"},
+		{run("in_progress", ""), deployState{tag: "v41-old0000", failedTag: "v42-old0001"}, "v43"},
+		{run("completed", "success"), deployState{tag: "v41-old0000"}, "v42"},
+		{run("completed", "success"), deployState{tag: "v41-old0000", deploying: "v42-abc1234", since: now}, "v42"},
+		{run("completed", "failure"), deployState{tag: "v41-old0000"}, ""},
+		{run("in_progress", ""), deployState{}, ""},
+	}
+	for i, c := range versions {
+		if p, _ := pipelineFor("svc", c.rb, c.ds, now); p.Version != c.want {
+			t.Errorf("version %d: %q, want %q", i, p.Version, c.want)
+		}
+	}
 	p, _ := pipelineFor("svc", run("in_progress", ""), deployState{deploySec: 90}, now)
 	if p.SHA != "abc1234" || p.Title != "Fix the thing" || p.Step != "Build" || p.TypicalDeploySec != 90 || p.BuildStarted != now-100 {
 		t.Errorf("pipeline = %+v", p)

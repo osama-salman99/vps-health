@@ -783,7 +783,9 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .pipe.live .pbar i { background:var(--green-solid); }
 .pipe.fail .pbar i { background:var(--red-solid); }
 .pipe.fail .ps { color:var(--red); }
-.pipe.live .ps { font-family:var(--mono, ui-monospace, monospace); }
+/* The release number it ships as, beside the name: the next free one while it builds. */
+.pipe .pn .chip { vertical-align:-1px; margin-right:8px; font-variant-numeric:tabular-nums; }
+.pipe .pn .chip[hidden] { display:none; }
 /* Instant hover line on the bar and the time — the browser's own tooltip waits ~1 s. */
 .pipe .pbar, .pipe .pe, .pipe .pt, .pipe .pa { position:relative; }
 .pipe [data-tip]::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 6px); right:0;
@@ -2115,6 +2117,7 @@ const ICON = {
   file: '<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>',
   timer: '<circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 2h3M12.2 4.8l1-1"/>',
   claude: '<path d="M8 2v12M2.8 5l10.4 6M2.8 11l10.4-6"/>',
+  tag: '<path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.3" cy="5.3" r=".9"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[k]}</svg>`;
 const times = (n) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
@@ -2764,8 +2767,8 @@ function setConn(live, text) {
     building: 'Building' + (p.step ? ': ' + p.step : ''),
     releasing: 'Publishing release',
     waiting: 'Released and waiting to deploy',
-    deploying: 'Deploying ' + (p.tag || ''),
-    live: p.tag || 'Live',
+    deploying: 'Deploying',
+    live: 'Live',
     build_failed: p.step === 'cancelled' ? 'Build cancelled' : 'Build failed',
     deploy_failed: p.retrying ? 'Deploy failed and will retry' : 'Deploy failed',
   })[p.stage] || p.stage;
@@ -2807,7 +2810,8 @@ function setConn(live, text) {
       bar.children[0].append(h('i')); bar.children[1].append(h('i'));
       a.append(h('span', 'lamp'), h('span', 'pn'), h('span', 'ps'), bar, h('span', 'pe'), h('span', 'pt'), h('span', 'pa'));
       const ico = h('img', 'ico'); ico.alt = ''; ico.hidden = true;
-      a.children[1].append(ico, h('b'), h('span'));
+      const ver = h('span', 'chip'); ver.hidden = true;
+      a.children[1].append(ico, h('b'), ver, h('span'));
       return a;
     }, (a, { p }) => {
       let B = p.typical_build_sec || 60, D = p.typical_deploy_sec || 60;
@@ -2820,7 +2824,11 @@ function setConn(live, text) {
       setClass(a.children[0], 'lamp ' + (running(p) ? 'busy' : fail ? 'down' : 'up'));
       setIcon(a.children[1].children[0], p.name);
       setText(a.children[1].children[1], serviceLabel(p.name));
-      setText(a.children[1].children[2], p.title || p.sha);
+      const ver = a.children[1].children[2];
+      setHidden(ver, !p.version);
+      if (p.version) setHTML(ver, icon('tag') + esc(p.version));
+      setAttr(ver, 'title', !p.version ? null : p.tag ? 'Release ' + p.tag : 'Will be released as ' + p.version);
+      setText(a.children[1].children[3], p.title || p.sha);
       setText(a.children[2], stageText(p));
       // How far along each leg is. A leg in progress creeps toward its usual
       // length and stops just short, so a slow one never claims to be done.

@@ -30,6 +30,9 @@ type Pipeline struct {
 	Stage       string `json:"stage"`
 	Step        string `json:"step,omitempty"`         // the build step running now
 	Tag         string `json:"tag,omitempty"`          // the release, once it exists
+	// Version is the release number this push gets, "v43": its tag's while it has
+	// one, else the next free number, worked out the way the release step picks it.
+	Version string `json:"version,omitempty"`
 	Started     int64  `json:"started"`                // when the build started
 	BuiltAt     int64  `json:"built_at,omitempty"`     // when the build (and so the release) finished
 	DeploySince int64  `json:"deploy_since,omitempty"` // when the deploy started
@@ -383,7 +386,29 @@ func pipelineFor(name string, rb repoBuilds, ds deployState, now int64) (Pipelin
 			}
 		}
 	}
+	if p.Tag != "" {
+		p.Version, _, _ = strings.Cut(p.Tag, "-")
+	} else if p.Stage != "build_failed" {
+		p.Version = nextVersion(ds)
+	}
 	return p, true
+}
+
+// nextVersion is the number the release step will give the build running now:
+// the highest release so far plus one. The deployer has seen every release it
+// installed, tried, or is installing, which is the newest of them in practice.
+func nextVersion(ds deployState) string {
+	n := 0
+	for _, t := range []string{ds.tag, ds.deploying, ds.failedTag} {
+		var k int
+		if _, err := fmt.Sscanf(t, "v%d-", &k); err == nil && k > n {
+			n = k
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("v%d", n+1)
 }
 
 // typicalBuild is the median length of the recent successful builds: their job
