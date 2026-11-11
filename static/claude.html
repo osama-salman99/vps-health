@@ -17,116 +17,40 @@
 <script src="/nav.js"></script>
 <link rel="stylesheet" href="/brand.css">
 <style>
+/* ===== the same base, tab pill, tokens and header as index.html ===== */
+/* ===== copied from today's index.html: base, tab pill, tokens, header ===== */
   :root {
-    --bg:#0d1117; --panel:#161b22; --panel2:#1c2129; --line:#30363d; --line-soft:#21262d;
-    --ink:#e6edf3; --soft:#c9d1d9; --faint:#8b949e;
-    --blue:#58a6ff; --green:#3fb950; --amber:#d29922; --red:#f85149; --pink:#f778ba; --cyan:#39c5cf;
-    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c2129;
+    --line: #30363d;
+    --line-soft: #21262d;
+    --ink: #e6edf3;
+    --ink-soft: #9aa5b1;
+    --ink-faint: #6e7681;
+    --blue: #58a6ff;
+    --blue-bg: rgba(88,166,255,.13);
+    --green: #3fb950;
+    --green-bg: rgba(63,185,80,.13);
+    --amber: #d29922;
+    --amber-bg: rgba(210,153,34,.14);
+    --red: #f85149;
+    --red-bg: rgba(248,81,73,.13);
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   }
-  * { box-sizing:border-box; }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
   body {
-    margin:0; background:var(--bg); color:var(--ink);
-    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-    padding:22px 18px 60px; max-width:1120px; margin-inline:auto;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
   }
-  a { color:inherit; }
-  .top { display:flex; align-items:center; gap:12px; margin-bottom:4px; }
-  .back {
-    font-size:.8rem; text-decoration:none; color:var(--faint);
-    border:1px solid var(--line); border-radius:7px; padding:4px 10px; white-space:nowrap;
-  }
-  @media (hover: hover) and (pointer: fine) {
-      .back:hover { border-color:var(--faint); color:var(--ink); }
-  }
-  .back:active { border-color:var(--faint); color:var(--ink); transition-duration: 60ms; }
-  h2 { font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:var(--faint); font-weight:650; margin:26px 0 11px; }
-
-  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
-  #body > h2:first-child { margin-top:0; }   /* nothing above it now the page title is gone */
-  #limnote + .kpis { margin-top:22px; }
-  .kpi { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
-  .kpi .n { font-size:1.5rem; font-weight:680; font-variant-numeric:tabular-nums; }
-  .kpi .l { color:var(--faint); font-size:.76rem; margin-top:2px; }
-  /* The cost is a sum over the replies we still hold, not an all-time figure, so
-     the card carries its own start date — three short words on the card beat a
-     sentence underneath it, which nobody reads. The full window is in the
-     card's tooltip. */
-  .kpi .since { color:var(--faint); opacity:.75; font-size:.7rem; margin-top:3px; }
-
-  /* Recent replies gained two columns (which session, and at what effort), so on
-     a phone the table now scrolls sideways. Source is "main" on nearly every row
-     — hide that one column at phone width so the figures people actually read
-     stay on screen. */
-  @media (max-width:560px) {
-    table.rt tr > *:nth-child(5) { display:none; }
-    table.rt th, table.rt td { padding-left:8px; padding-right:8px; }
-  }
-
-  /* Time per request: these card titles are sentences, not bucket names. On a
-     phone the table keeps when, which session, replies and the total. */
-  .bk.rq .name { text-transform:none; }
-  @media (max-width:560px) {
-    table.rq tr > *:nth-child(3), table.rq tr > *:nth-child(5) { display:none; }
-    table.rq th, table.rq td { padding-left:8px; padding-right:8px; }
-    table.rs tr > *:nth-child(2), table.rs tr > *:nth-child(3) { display:none; }
-    table.rs th, table.rs td { padding-left:8px; padding-right:8px; }
-    table.ts tr > *:nth-child(5), table.ts tr > *:nth-child(6) { display:none; }
-    table.ts th, table.ts td { padding-left:8px; padding-right:8px; }
-  }
-
-  .buckets { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; }
-  .bk { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 15px; }
-  .bk .h { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:9px; }
-  .bk .name { font-weight:680; font-size:.95rem; text-transform:capitalize; }
-  .bk .rng { color:var(--faint); font-size:.72rem; }
-  .bk .big { font-size:2rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
-  .bk .big small { font-size:.9rem; color:var(--faint); font-weight:600; }
-  .bar { height:7px; background:var(--line-soft); border-radius:4px; overflow:hidden; margin:11px 0 9px; }
-  .bar i { display:block; height:100%; background:var(--blue); border-radius:4px; transition:width .5s ease; }
-  .bk .pp { display:flex; flex-wrap:wrap; gap:8px 15px; color:var(--faint); font-size:.76rem; }
-  .bk .pp b { color:var(--soft); font-variant-numeric:tabular-nums; }
-
-  .windows { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
-  .win { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 15px; }
-  .win .h { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:8px; }
-  .win .lab { font-weight:680; font-size:.95rem; }
-  .win .lab small { color:var(--faint); font-weight:600; font-size:.72rem; margin-left:6px; }
-  .win .big { font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
-  .win .big small { font-size:.85rem; color:var(--faint); font-weight:600; }
-  .win .brk { display:flex; gap:14px; color:var(--faint); font-size:.76rem; margin-top:11px; flex-wrap:wrap; }
-  .win .brk b { color:var(--soft); font-variant-numeric:tabular-nums; }
-  .win .spent { display:flex; justify-content:space-between; gap:10px; font-size:.78rem; color:var(--faint); }
-  .win .spent b { color:var(--ink); font-variant-numeric:tabular-nums; }
-  .win .lab { display:inline-flex; align-items:center; }
-  .lpill { font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:20px; font-weight:700; white-space:nowrap; }
-  .lpill.ok { background:rgba(63,185,80,.15); color:var(--green); }
-  .lpill.warning { background:rgba(210,153,34,.16); color:var(--amber); }
-  .lpill.rejected { background:rgba(248,81,73,.16); color:var(--red); }
-  .badge { font-size:.6rem; text-transform:uppercase; letter-spacing:.05em; color:var(--faint);
-           border:1px solid var(--line); border-radius:20px; padding:1px 7px; margin-left:7px; font-weight:600; }
-  .note code { font-family:var(--mono); font-size:.9em; background:var(--panel2); padding:1px 4px; border-radius:4px; }
-  .note { color:var(--faint); font-size:.74rem; margin:9px 2px 0; line-height:1.55; }
-
-  table { width:100%; border-collapse:collapse; font-size:.83rem; }
-  .wrap { overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
-  th { text-align:left; color:var(--faint); font-weight:600; font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;
-       padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  td { padding:8px 12px; border-bottom:1px solid var(--line-soft); white-space:nowrap; font-variant-numeric:tabular-nums; }
-  tr:last-child td { border-bottom:none; }
-  td.model, td.tool { font-family:var(--mono); font-size:.78rem; }
-  .mut { color:var(--faint); }
-  .mbar { position:relative; }
-  .mbar i { position:absolute; left:0; top:0; bottom:0; background:rgba(88,166,255,.14); }
-  .mbar span { position:relative; }
-
-  .empty { background:var(--panel); border:1px dashed var(--line); border-radius:10px; padding:28px; text-align:center; color:var(--faint); }
-  .empty b { color:var(--ink); }
-  .foot { margin-top:30px; color:var(--faint); font-size:.74rem; }
-  @media (prefers-color-scheme:light){
-    :root{ --bg:#f6f8fa; --panel:#fff; --panel2:#f0f3f6; --line:#d0d7de; --line-soft:#eaeef2;
-           --ink:#1f2328; --soft:#424a53; --faint:#656d76; }
-  }
-
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 18px 64px; }
+  .mono { font-family: var(--mono); }
+  .num { font-variant-numeric: tabular-nums; }
 /* Tab pill. The pill is its own element behind the links, not the current
    link's background, so the text never moves or squashes. On a tab switch it
    slides from the tapped moment, not once the new page has arrived: nav.js moves
@@ -178,32 +102,33 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 .nav.steer .navpill { transition:left .34s cubic-bezier(.3,1.3,.5,1), width .22s ease, scale .2s ease, background .2s ease, box-shadow .2s ease; }
 .nav.dragging .navpill { transition:width .22s ease, scale .2s ease; scale:1.07; }
 @media (prefers-reduced-motion: reduce) { .nav.steer .navpill, .nav.steer .navink, .nav.steer .navink > div { transition:none; } }
-</style>
-
-<style>
-/* ============================================================
-   Redesign layer — "instrument panel" console (shared identity)
-   Warm-neutral ink, one aqua signal accent, mono-forward
-   readouts, one header shared across every page. Dark, committed.
-   ============================================================ */
 :root {
-  --bg:#f6f9f7; --bg-2:#f1f5f2;
-  --panel:#ffffff; --panel2:#eef3f0; --panel-2:#eef3f0;
-  --line:#e4e9e5; --line-soft:#eef2ef;
-  --ink:#17211b; --soft:#55635b; --faint:#667469;
-  --blue:#2f6fed; --green:#0f9e58; --amber:#bd7d10; --red:#dc2f36;
-  --pink:#c9459a; --cyan:#0f9e58;
-  --signal:#0f9e58; --signal-bg:rgba(16,179,100,.12);
-  --r:14px;
+  color-scheme:light;
+  --bg:#f3f7f4; --bg-2:#e9f0ec;
+  --panel:#ffffff; --panel-2:#f1f6f2;
+  --line:#e6ede8; --line-soft:#eef3f0;
+  --ink:#12241a; --ink-soft:#53625a; --ink-faint:#61706a;
+  --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */ --green-bg:#e8f8ec;
+  --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
+  --red:#d92d20;   --red-solid:#f04438;   --red-bg:#fdecea;
+  --blue:#2563eb;  --blue-solid:#3b82f6;  --blue-bg:#e9f1fe;
+  --signal:#1a8736;
+  --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r:18px;
+  --shadow:0 1px 2px rgba(18,40,28,.05), 0 8px 24px -12px rgba(18,40,28,.14);
+  --shadow-lift:0 2px 6px rgba(18,40,28,.06), 0 16px 32px -14px rgba(18,40,28,.20);
 }
 body {
   background:
-    radial-gradient(1200px 320px at 50% -140px, rgba(16,179,100,.05), transparent 70%),
+    radial-gradient(900px 380px at 88% -120px, #e3f3ea, transparent 70%),
+    radial-gradient(760px 320px at 6% -80px, #eaf2fb, transparent 70%),
     var(--bg);
-  padding:0 18px 72px; max-width:1160px;
+  color:var(--ink); font-family:var(--sans);
 }
+.wrap { max-width:1180px; padding:0 20px 84px; }
 
-/* ---- shared console header ---- */
+/* ---- header ---- */
 header.console {
   position:sticky; top:0; z-index:30;
   margin:0 calc(50% - 50vw) 22px; padding:12px max(18px, calc(50vw - 560px));
@@ -212,133 +137,27 @@ header.console {
   -webkit-backdrop-filter:none; backdrop-filter:none;
   border-bottom:1px solid var(--line);
 }
-header.console::after {
-  content:""; position:absolute; inset:0; pointer-events:none;
-  background:repeating-linear-gradient(180deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px);
-  -webkit-mask:linear-gradient(180deg,#000,transparent); mask:linear-gradient(180deg,#000,transparent);
-}
-.wordmark { display:flex; align-items:center; text-decoration:none;
-  font-family:var(--mono); font-size:.98rem; letter-spacing:-.01em; }
-.wordmark span:first-of-type { color:var(--ink); font-weight:600; }
-.wordmark span:last-of-type { color:var(--soft); font-weight:500; }
-.wordmark i { color:var(--signal); font-style:normal; margin:0 1px; text-shadow:none; }
+header.console::after { display:none; }
+.wordmark { display:flex; align-items:center; gap:9px; text-decoration:none;
+  font-family:var(--display); font-size:1.06rem; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
+.wordmark .mk { width:26px; height:26px; border-radius:9px; flex:none; position:relative;
+  background:linear-gradient(150deg,#1ccb7b,#0f9a5c); box-shadow:0 3px 9px rgba(52,199,89,.42); }
+.wordmark .mk::after { content:""; position:absolute; inset:0; margin:auto; width:9px; height:9px;
+  border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.4); }
+.wordmark span.dim { color:var(--ink-faint); font-weight:650; }
 @media (hover: hover) and (pointer: fine) {
-    .wordmark:hover span:last-of-type { color:var(--ink); }
+    .wordmark:hover span.dim { color:var(--ink-soft); }
 }
+header.console .host { color:var(--ink-faint); font-size:.78rem; font-family:var(--sans); }
 header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; }
-.navlink { text-decoration:none; color:var(--soft); font-size:.82rem; font-weight:550;
-  padding:6px 11px; border-radius:8px; border:1px solid transparent; white-space:nowrap;
-  transition:color .15s, background-color .15s, border-color .15s; }
+.navlink { text-decoration:none; color:var(--ink-soft); font-size:.85rem; font-weight:600;
+  padding:7px 14px; border-radius:999px; border:none; white-space:nowrap;
+  transition:color .15s, background-color .15s, box-shadow .15s; }
 @media (hover: hover) and (pointer: fine) {
-    .navlink:hover { color:var(--ink); background:var(--panel); }
-}
-.navlink:active { color:var(--ink); background:var(--panel); transition-duration: 60ms; }
-.navlink.current { color:var(--signal); border-color:var(--line); background:var(--panel);
-  box-shadow:inset 0 -2px 0 var(--signal); }
-.navlink:focus-visible { outline:2px solid var(--signal); outline-offset:2px; }
-
-/* ---- page title ---- */
-
-/* ---- eyebrows + surfaces ---- */
-h2 { font-family:var(--mono); letter-spacing:.12em; color:var(--faint);
-  display:flex; align-items:center; gap:8px; }
-h2::before { content:""; width:11px; height:2px; background:var(--signal); border-radius:2px;
-  box-shadow:0 0 8px rgba(16,179,100,.55); flex:none; }
-.kpi, .bk, .win, .wrap, .empty { border-radius:var(--r); }
-.kpi, .bk, .win, .panel { box-shadow:0 1px 2px rgba(20,45,32,.05); }
-.kpi .n, .bk .big, .win .big, .kpi .l { font-family:var(--mono); }
-.kpi .n { letter-spacing:-.02em; }
-.kpi .l, .bk .rng { color:var(--faint); }
-
-
-/* window quota bars: the shared bar from usage.js, in this page's colours */
-.win usage-bar { --ub-track:var(--line-soft); --ub-ok:var(--green-solid);
-  --ub-warn:var(--amber-solid); --ub-bad:var(--red-solid); margin:12px 0 7px; }
-.lpill.ok { background:var(--green-bg,rgba(70,198,106,.15)); color:var(--green); }
-.lpill.warning { background:rgba(224,168,58,.16); color:var(--amber); }
-.lpill.rejected { background:rgba(242,86,74,.16); color:var(--red); }
-.badge { border-color:var(--line); color:var(--faint); }
-
-/* tables */
-th { font-family:var(--mono); letter-spacing:.06em; color:var(--faint); }
-.mbar i { background:rgba(16,179,100,.13); }
-.note code { background:var(--panel2); }
-
-.foot { color:var(--faint); font-family:var(--mono); }
-@media (max-width:560px){ header.console .nav { width:100%; margin-left:0; } }
-</style>
-
-<style>
-/* ============================================================
-   Fresh "health app" restyle — friendly light look
-   ============================================================ */
-:root{
-  color-scheme:light;
-  --bg:#f3f7f4; --bg-2:#e9f0ec; --panel:#ffffff; --panel2:#f1f6f2; --panel-2:#f1f6f2;
-  --line:#e6ede8; --line-soft:#eef3f0;
-  --ink:#12241a; --soft:#53625a; --ink-soft:#53625a; --faint:#61706a; --ink-faint:#61706a;
-  --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */ --green-bg:#e8f8ec;
-  --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
-  --red:#d92d20; --red-solid:#f04438; --red-bg:#fdecea;
-  --blue:#2563eb; --blue-solid:#3b82f6; --blue-bg:#e9f1fe;
-  --pink:#c9459a; --cyan:#0d9488; --signal:#1a8736;
-  --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
-  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --shadow:0 1px 2px rgba(18,40,28,.05), 0 8px 24px -12px rgba(18,40,28,.14);
-  --r:16px;
-}
-body{ background:
-  radial-gradient(900px 380px at 88% -120px,#e3f3ea,transparent 70%),
-  radial-gradient(760px 320px at 6% -80px,#eaf2fb,transparent 70%),
-  var(--bg); color:var(--ink); font-family:var(--sans); }
-header.console{ background:#ffffff;
-  -webkit-backdrop-filter:none; backdrop-filter:none; border-bottom:1px solid var(--line); }
-header.console::after{ display:none; }
-.wordmark{ display:flex; align-items:center; gap:9px; text-decoration:none; font-family:var(--display); font-size:1.06rem; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
-.wordmark .mk{ width:26px; height:26px; border-radius:9px; flex:none; position:relative; background:linear-gradient(150deg,#1ccb7b,#0f9a5c); box-shadow:0 3px 9px rgba(52,199,89,.42); }
-.wordmark .mk::after{ content:""; position:absolute; inset:0; margin:auto; width:9px; height:9px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.4); }
-.wordmark span.dim{ color:var(--faint); font-weight:650; }
-.navlink{ color:var(--ink-soft); font-weight:600; font-size:.85rem; padding:7px 14px; border-radius:999px; border:none; box-shadow:none; transition:color .15s,background-color .15s; }
-@media (hover: hover) and (pointer: fine) {
-    .navlink:hover{ color:var(--ink); background:var(--panel-2); }
+    .navlink:hover { color:var(--ink); background:var(--panel-2); }
 }
 .navlink:active { color:var(--ink); background:var(--panel-2); transition-duration: 60ms; }
-.navlink.current{ color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); }
-.navlink:focus-visible{ outline:2px solid var(--green-solid); outline-offset:2px; }
-.pill{ border:1px solid var(--line); box-shadow:var(--shadow); font-weight:600; }
-.pill.live{ color:var(--green); } .pill.live .lamp{ background:var(--green-solid); box-shadow:0 0 0 3px rgba(52,199,89,.2); }
-h2{ font-family:var(--display); font-weight:700; font-size:1.05rem; letter-spacing:-.01em; color:var(--ink); text-transform:none; }
-h2::before{ display:none !important; }
-.kpi,.bk,.win,.wrap,.empty{ border-radius:var(--r); box-shadow:var(--shadow); border-color:var(--line); }
-.kpi .n,.bk .big,.win .big{ font-family:var(--display); }
-.kpi .l,.bk .rng{ color:var(--faint); }
-/* One colour for all three bars. The bar length already encodes the value and the
-   card title carries the identity, so a second encoding would only spend a hue on
-   what is already shown — and the old amber "high" read as a warning when a slow
-   reply is simply a bigger task. Amber and red stay reserved for the quota bars,
-   where they actually mean something. */
-.bk .bar i{ background:var(--green-solid); }
-.lpill.ok{ color:var(--green); background:var(--green-bg); } .lpill.warning{ color:var(--amber); background:var(--amber-bg); } .lpill.rejected{ color:var(--red); background:var(--red-bg); }
-.mbar i{ background:rgba(52,199,89,.13); }
-.bar i{ background:var(--green-solid); }
-.foot{ color:var(--faint); font-family:var(--sans); }
-
-/* Two short tables side by side instead of stacked — they are narrow enough that
-   stacking them wasted the right half of the page and pushed everything down. */
-.duo{ display:grid; grid-template-columns:1fr 1fr; gap:0 22px; align-items:start; }
-.duo > div > h2{ margin-top:26px; }
-@media (max-width:760px){ .duo{ grid-template-columns:1fr; gap:0; } }
-
-/* A row count sits with the heading rather than in a sentence beneath it. */
-h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:var(--faint);
-  background:var(--panel2); border-radius:999px; padding:2px 9px; margin-left:9px; letter-spacing:0; }
-
-/* The one-line quota note reads as a caption, not a paragraph. */
-.note{ font-size:.75rem; margin-top:10px; }
-.note [title]{ cursor:help; border-bottom:1px dotted #b9c6bf; padding-bottom:1px; }
-/* When the phone is set to dark: the same dashboard at night. Near-black green panels, light
-   ink, and the status colours lifted a shade so they read on dark. The service hues and the
-   charts' series colours are mid-tones that work on both, so they stay. */
+.navlink.current { color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme:dark;
@@ -358,26 +177,28 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
       radial-gradient(760px 320px at 6% -80px, rgba(59,130,246,.08), transparent 70%),
       var(--bg); }
   header.console { background:#0e1411; }
-  .note [title] { border-bottom-color:#4a5850; }
 }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
 /* The tabs are icons (nav.js draws them). They sit on the left, and Configs
    alone on the right. */
 header.console .nav { flex:1 1 auto; }
 .navlink { display:inline-flex; align-items:center; justify-content:center; }
+.navlink { position:relative; }
+.navlink::after { content:''; position:absolute; inset:-5px 0; } /* 44pt tall to a finger, same look */
 .navlink svg { width:18px; height:18px; display:block; fill:currentColor; }
 .navlink[href="/config"] { margin-left:auto; }
 @media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:2px; }
   .navlink{ padding:8px 12px; } }
-body { height:100vh; height:100dvh; overflow:hidden; margin-block:0; padding-bottom:0;
-  display:flex; flex-direction:column; }
+body { height:100vh; height:100dvh; overflow:hidden; margin:0; }
+.wrap { height:100vh; height:100dvh; padding-bottom:0; display:flex; flex-direction:column; }
 /* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
    anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the
-   real height there, so the page takes that instead (as Care does), and the badge is lowered by the
-   same difference. */
+   real height there, so the body and the page take that instead (as Care does), and the badge is
+   lowered by the same difference. */
 @media (display-mode: standalone) {
   html, body { overflow:hidden; }
-  body { position:absolute; top:0; left:0; right:0; height:100vh; }
+  body { height:100vh; }
+  .wrap { position:absolute; top:0; left:0; right:0; height:100vh; margin:0 auto; }
   html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh); }
 }
 
@@ -394,15 +215,195 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 }
 #page {
   flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;
-  margin:0 calc(50% - 50vw); padding:22px calc(50vw - 50%) calc(72px + env(safe-area-inset-bottom));
+  margin:0 calc(50% - 50vw); padding:22px calc(50vw - 50%) calc(84px + env(safe-area-inset-bottom));
   /* Rows fade out under the header instead of being cut off at a hard line. */
   -webkit-mask-image:linear-gradient(to bottom, transparent, #000 14px);
   mask-image:linear-gradient(to bottom, transparent, #000 14px);
 }
 #page::-webkit-scrollbar{display:none}
+
+
+@media (max-width:560px){
+  header.console .host { display:none; }
+  header.console .nav { width:100%; margin-left:0; }
+}
+
+/* ===== the Claude tab: a verdict with rings, the sessions eating the quota, speed, and the rest folded away ===== */
+:root { --ring-track:#e6eee9; --tick:#12241a; }
+@media (prefers-color-scheme: dark) { :root { --ring-track:#222d27; --tick:#f2f7f3; } }
+#page { padding-top:16px; padding-bottom:calc(52px + env(safe-area-inset-bottom)); }
+#body { max-width:820px; margin-inline:auto; }
+#body > * + * { margin-top:10px; }
+#body [hidden] { display:none !important; }
+svg.i { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6;
+  stroke-linecap:round; stroke-linejoin:round; display:block; }
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:inherit;
+  -webkit-tap-highlight-color:transparent; }
+summary { list-style:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+summary::-webkit-details-marker { display:none; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); }
+.empty { padding:22px 18px; color:var(--ink-soft); text-align:center; line-height:1.6; }
+
+/* chips: an icon and a few characters, never a bare word */
+.chip { display:inline-flex; align-items:center; gap:4px; padding:3px 8px 3px 6px; border-radius:999px;
+  font-size:.74rem; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums;
+  color:var(--ink-soft); background:var(--panel-2); max-width:100%; flex:none; }
+.chip svg.i { width:13px; height:13px; flex:none; }
+.chip > .cx { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.chip.np { padding-left:8px; }
+.chip.np > svg { display:none; }
+.chip.ok { color:var(--green); background:var(--green-bg); }
+.chip.warn { color:var(--amber); background:var(--amber-bg); }
+.chip.bad { color:var(--red); background:var(--red-bg); }
+.chip.mono { font-family:var(--mono); font-weight:600; font-size:.72rem; }
+.chip.plain { background:none; color:var(--ink-soft); padding:3px 2px; }
+.chev { width:14px; height:14px; color:var(--ink-faint); flex:none; transition:transform .2s ease; }
+
+/* ---- verdict and rings ---- */
+.hero { padding:11px 11px 4px 12px; }
+.hero-top { display:flex; align-items:center; gap:12px; }
+.glyph { width:38px; height:38px; border-radius:12px; flex:none; display:grid; place-items:center; }
+.glyph svg.i { width:20px; height:20px; stroke-width:2.2; }
+.hero h2 { font-family:var(--display); font-size:1.2rem; font-weight:750; letter-spacing:-.02em; line-height:1.15;
+  overflow-wrap:anywhere; }
+.hero .ht { flex:1; min-width:0; }
+.hero.ok { background:linear-gradient(115deg,#ecfaf2,var(--panel) 62%); border-color:#cdeeda; }
+.hero.ok .glyph { background:var(--green-bg); color:var(--green); } .hero.ok h2 { color:var(--green); }
+.hero.warn { background:linear-gradient(115deg,#fdf4e6,var(--panel) 62%); border-color:#f4e2c0; }
+.hero.warn .glyph { background:var(--amber-bg); color:var(--amber); } .hero.warn h2 { color:var(--amber); }
+.hero.bad { background:linear-gradient(115deg,#fdeeec,var(--panel) 62%); border-color:#f6d3ce; }
+.hero.bad .glyph { background:var(--red-bg); color:var(--red); } .hero.bad h2 { color:var(--red); }
+@media (prefers-color-scheme: dark) {
+  .hero.ok { background:linear-gradient(115deg, rgba(52,199,89,.16), var(--panel) 62%); border-color:#1f4a34; }
+  .hero.warn { background:linear-gradient(115deg, rgba(245,165,36,.16), var(--panel) 62%); border-color:#4d3c1c; }
+  .hero.bad { background:linear-gradient(115deg, rgba(240,68,56,.16), var(--panel) 62%); border-color:#55291f; }
+}
+.rings { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:end; gap:4px; margin-top:12px; }
+.ring { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; }
+.dial { position:relative; width:64px; height:64px; display:grid; place-items:center; margin-bottom:3px; }
+.dial.sm { width:54px; height:54px; }
+.dial svg { position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg); overflow:visible; }
+.dial circle { fill:none; stroke-width:6; }
+.dial .tr { stroke:var(--ring-track); }
+.dial .fg { stroke:var(--green-solid); stroke-linecap:round; transition:stroke-dashoffset .8s cubic-bezier(.33,.9,.4,1); }
+.ring.warn .fg { stroke:var(--amber-solid); }
+.ring.bad .fg { stroke:var(--red-solid); }
+/* The even-pace mark: a dark bar with a ring-coloured halo, so it reads on the track and on the arc alike. */
+.dial line { stroke-linecap:round; }
+.dial .tko { stroke:var(--panel); stroke-width:6.5; }
+.dial .tk { stroke:var(--tick); stroke-width:3; }
+.dial .v { position:relative; text-align:center; line-height:1; }
+.dial .v b { display:block; font-family:var(--display); font-size:1.04rem; font-weight:750; letter-spacing:-.02em;
+  color:var(--ink); font-variant-numeric:tabular-nums; }
+.dial.sm .v b { font-size:.72rem; letter-spacing:-.04em; }
+.dial .v small { display:block; margin-top:2px; font-size:.62rem; font-weight:650; color:var(--ink-faint); }
+.dial.sm .v small { font-size:.56rem; }
+.ring.warn .v b { color:var(--amber); } .ring.bad .v b { color:var(--red); }
+.ring.none .v b { color:var(--ink-faint); }
+.ring .rl { font-size:.78rem; font-weight:650; }
+.ring .rl.plain { font-size:.8rem; }
+.ring .chip { max-width:100%; }
+/* The reset chip has under 100px on a 360px phone: a tighter chip keeps "Mon 04:44" whole. */
+.ring .chip:not(.rl) { padding:3px 6px 3px 4px; gap:3px; letter-spacing:-.01em; }
+.ring .chip:not(.rl) svg.i { width:12px; height:12px; }
+
+/* the spend strip: two chips, and the window's replies and tokens when opened */
+.strip { margin-top:10px; border-top:1px solid var(--line-soft); }
+.strip > summary { display:flex; align-items:center; gap:6px; min-height:44px; }
+.strip > summary .chips { display:flex; gap:6px; flex-wrap:wrap; margin-right:auto; min-width:0; }
+.strip > .rlist { padding-top:0; }
+
+details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
+
+/* ---- card head: a title and its chips on one line ---- */
+.ch { display:flex; align-items:center; gap:8px; min-height:28px; }
+.ch h3 { font-family:var(--display); font-size:1rem; font-weight:700; letter-spacing:-.01em; color:var(--ink);
+  margin-right:auto; white-space:nowrap; }
+
+/* ---- sessions: a ranked bar list ---- */
+.sess { padding:12px 14px 2px; }
+.seg { display:inline-flex; padding:2px; border-radius:999px; background:var(--panel-2); flex:none; }
+.seg button { position:relative; min-width:44px; height:26px; border-radius:999px; font-size:.74rem; font-weight:700;
+  color:var(--ink-faint); text-align:center; font-variant-numeric:tabular-nums; }
+.seg button::after { content:''; position:absolute; inset:-9px 0; }
+.seg button.on { background:var(--panel); color:var(--ink); box-shadow:0 1px 3px rgba(18,40,28,.14); }
+@media (prefers-color-scheme: dark) { .seg button.on { background:var(--line); } }
+.seg button:active { opacity:.7; }
+.srows { margin-top:6px; display:flex; flex-direction:column; gap:6px; }
+.srow { position:relative; display:grid; grid-template-columns:minmax(0,6.8em) minmax(0,1fr) 2.9em; align-items:center;
+  gap:10px; width:100%; min-height:38px; font-size:.84rem; border-radius:10px; transition:background-color .15s; }
+.srow::after { content:''; position:absolute; inset:-3px 0; }
+.srow .lb { color:var(--ink); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.srow .rail { position:relative; height:18px; border-radius:6px; background:var(--panel-2); overflow:hidden; }
+.srow .rail i { position:absolute; left:0; top:0; bottom:0; border-radius:6px; background:var(--green-solid);
+  transition:width .5s cubic-bezier(.33,.9,.4,1); }
+.srow .rail span { position:absolute; right:6px; top:0; bottom:0; display:flex; align-items:center;
+  font-family:var(--mono); font-size:.66rem; color:var(--ink-faint); font-variant-numeric:tabular-nums; }
+.srow b { justify-self:end; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.srow:active { background:var(--panel-2); transition-duration:60ms; }
+.sx { display:flex; flex-wrap:wrap; gap:5px; padding:0 0 6px; }
+.sx[hidden] { display:none; }
+.more { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; margin-top:6px; padding:0 2px;
+  border-top:1px solid var(--line-soft); font-size:.84rem; font-weight:650; color:var(--ink-soft); }
+.more[hidden] { display:none; }
+.more .chev { margin-left:auto; }
+.more.open .chev { transform:rotate(-90deg); }
+.more:active { opacity:.6; }
+
+/* ---- speed ---- */
+.speed { padding:0 12px 0 14px; }
+.speed > summary { display:block; padding:8px 0; }
+.sp-line { display:flex; align-items:center; gap:10px; min-height:30px; }
+.sp-line h3 { font-family:var(--display); font-size:1rem; font-weight:700; letter-spacing:-.01em; white-space:nowrap; color:var(--ink); }
+.spark { flex:1; min-width:0; height:28px; display:block; }
+.spark .ln { fill:none; stroke:var(--green-solid); stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
+.spark .ar { fill:var(--green-solid); opacity:.13; }
+.spark .bl { stroke:var(--ink-faint); stroke-width:1; stroke-dasharray:2 3; opacity:.7; }
+.speed.slow .spark .ln { stroke:var(--amber-solid); }
+.speed.slow .spark .ar { fill:var(--amber-solid); }
+.sp-warn { margin-top:4px; }
+.sp-warn[hidden] { display:none; }
+.speed > .rlist { border-top:1px solid var(--line-soft); }
+
+/* ---- details: collapsed rows ---- */
+.det { padding:0 14px; }
+.det > details + details { border-top:1px solid var(--line-soft); }
+.drow { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; }
+.drow .t { font-weight:650; font-size:.92rem; color:var(--ink); margin-right:auto; white-space:nowrap; }
+.drow:active { opacity:.6; }
+
+/* stacked rows: a name (and a quiet line under it), then chips; the chips wrap under the name on a narrow screen */
+.rlist { padding:2px 0 8px; }
+.rr { display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; row-gap:4px; min-height:38px; padding:5px 0; }
+.rr + .rr { border-top:1px dashed var(--line-soft); }
+.rr .nm { flex:1 1 7.5em; min-width:0; }
+.rr .nm b { display:block; font-size:.86rem; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rr .nm small { display:flex; flex-wrap:wrap; column-gap:9px; font-size:.72rem; color:var(--ink-faint); line-height:1.35; }
+.rr .nm small:empty { display:none; }
+/* each part whole on its line, a long one (an agent's source) ends in an ellipsis instead of breaking mid-word */
+.rr .nm small > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.rr .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; margin-left:auto; max-width:100%; }
+.rr .c-d { min-width:5.2em; }
+.rr .c-c { min-width:5.2em; justify-content:center; }
+.rr .c-o { min-width:4.6em; }
+.rlist .more { margin-top:2px; }
+.sub { font-size:.74rem; color:var(--ink-faint); padding:2px 0 4px; }
+.sub[hidden] { display:none; }
+.wbar { display:block; width:4.5em; height:6px; border-radius:3px; background:var(--ring-track); overflow:hidden; flex:none; align-self:center; }
+.wbar i { display:block; height:100%; background:var(--green-solid); border-radius:3px; }
+.grp + .grp { border-top:1px solid var(--line-soft); margin-top:4px; padding-top:4px; }
+.grp[hidden] { display:none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .more:hover, .drow:hover .t, .strip > summary:hover .chev, .speed > summary:hover h3 { color:var(--ink); }
+  .seg button:not(.on):hover { color:var(--ink); }
+  .srow:hover { background:var(--panel-2); }
+}
 </style>
 </head>
 <body>
+<div class="wrap">
+
   <header class="console">
     <a class="wordmark" href="/"><span class="mk"></span>osmosis&nbsp;<span class="dim">health</span></a>
     <div class="nav">
@@ -420,413 +421,468 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 
   <div id="body"></div>
 
-  <div class="foot" id="foot"></div>
-
 <script>
+"use strict";
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const secs = v => v >= 10 ? v.toFixed(1)+'s' : v >= 1 ? v.toFixed(2)+'s' : Math.round(v*1000)+'ms';
-// Cache reads run into the tens of millions, and "85056k" is unreadable — carry
-// the unit up to M so every figure stays at most four characters.
-const tok = v => v >= 1e6 ? (v/1e6).toFixed(v>=1e7?0:1)+'M'
-  : v >= 1000 ? (v/1000).toFixed(v>=10000?0:1)+'k' : Math.round(v);
-// The source is the same string on almost every row; trim it to the part
-// that actually differs so the column stops reading as a wall of repetition.
-const shortSrc = s => (s||'').replace(/^repl_/,'').replace(/_thread$/,'').replace(/^prompt_/,'');
-// Sessions go by a name ("Health", "Sessions", "VPS"), which reads far better
-// than an id. We only have one for sessions the controller still lists, so fall
-// back to the first block of the id; the full id is in the row's tooltip either
-// way.
-const sessionLabel = t => t.session_name || (t.session||'').split('-')[0].slice(0, 8) || '—';
-// Reasoning effort is only sent when the session has one set.
-const effortOf = t => t.effort || '—';
-// A whole request runs into minutes, where "754.0s" means nothing at a glance.
-const span = v => v < 60 ? secs(v) : v < 3600 ? Math.floor(v/60)+'m '+String(Math.round(v%60)).padStart(2,'0')+'s'
-  : Math.floor(v/3600)+'h '+String(Math.floor(v%3600/60)).padStart(2,'0')+'m';
-const usd = v => v >= 1 ? '$'+v.toFixed(2) : '$'+v.toFixed(v>=0.01?3:4);
-const ago = ts => { const s=Math.max(0,Date.now()/1000-ts); if(s<90)return Math.round(s)+'s ago';
-  if(s<5400)return Math.round(s/60)+'m ago'; return Math.round(s/3600)+'h ago'; };
-// A date and time a person can read — "24 Aug, 09:14". Pinned to day-then-month
-// on a 24-hour clock so it reads the same whatever the device's locale is.
-const stamp = ts => new Date(ts*1000)
-  .toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
-// How long ago that was, in the biggest unit that still reads naturally.
-const spanSince = ts => { const s = Math.max(0, Date.now()/1000 - ts);
-  if (s >= 129600) return Math.round(s/86400) + ' days';
-  if (s >= 5400) return Math.round(s/3600) + ' hours';
-  return Math.max(1, Math.round(s/60)) + ' minutes'; };
-const shortModel = m => (m||'').replace(/^claude-/,'').replace(/-\d{8}$/,'');
+// The main page's icon set (index.html), the ones this tab uses.
+const P = {
+  clock:'<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>',
+  claude:'<path d="M8 2v12M2.8 5l10.4 6M2.8 11l10.4-6"/>',
+  check:'<path d="M3.5 8.5l3 3 6-7"/>',
+  bang:'<path d="M8 3v6.5M8 12.6v.1"/>',
+  up:'<path d="M8 13V3.5M4 7l4-4 4 4"/>',
+  chev:'<path d="M6 3.5l4.5 4.5L6 12.5"/>',
+  load:'<path d="M2 12.5h12M3.5 10l3-3.5 2.5 2 4-5"/>',
+  tag:'<path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.3" cy="5.3" r=".9"/>',
+  wait:'<path d="M4.5 2h7M4.5 14h7M5.5 2c0 3.5 5 3.5 5 6s-5 2.5-5 6M10.5 2c0 3.5-5 3.5-5 6"/>',
+  timer:'<circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 2h3M12.2 4.8l1-1"/>',
+  sync:'<path d="M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11M3.5 2.5V5H6M12.5 13.5V11H10"/>',
+  file:'<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>',
+};
+const ico = (k, cls = 'i') => `<svg class="${cls}" viewBox="0 0 16 16" aria-hidden="true">${P[k]}</svg>`;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]);
+const now = () => Date.now() / 1000;
+function dur(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m${m < 10 && s ? ' ' + s + 's' : ''}` : `${s}s`;
+}
+// The nearest whole unit, for "about this long".
+const approx = s => s >= 86400 ? Math.round(s / 86400) + 'd' : s >= 3600 ? Math.round(s / 3600) + 'h' : Math.max(1, Math.round(s / 60)) + 'm';
+const short = s => s >= 86400 ? Math.floor(s / 86400) + 'd' : s >= 3600 ? Math.floor(s / 3600) + 'h' : Math.max(1, Math.floor(s / 60)) + 'm';
+const secs = v => v >= 60 ? dur(v) : v >= 10 ? Math.round(v) + 's' : v >= 1 ? v.toFixed(1) + 's' : Math.round(v * 1000) + 'ms';
+const usd = v => v >= 1 ? '$' + v.toFixed(2) : '$' + v.toFixed(v >= 0.01 ? 3 : 4);
+const usd0 = v => '$' + (v >= 10 ? Math.round(v) : v.toFixed(2));
+const tok = v => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : String(Math.round(v));
+const pct = v => !v ? '0%' : v < 0.001 ? '<0.1%' : (100 * v).toFixed(v < 0.1 ? 1 : 0) + '%';
+const num = v => Number(v || 0).toLocaleString('en-GB');
+// Whole minutes, so a list of times only changes once a minute rather than on every refresh.
+const ago = ts => { const s = now() - ts; return s < 60 ? 'just now' : short(s) + ' ago'; };
+// A day and time: weekday and 24-hour clock, Amsterdam time.
+const dayTime = ts => new Date(ts * 1000).toLocaleString('en-GB',
+  { weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'Europe/Amsterdam' }).replace(',', '');
+const stamp = ts => new Date(ts * 1000).toLocaleString('en-GB',
+  { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'Europe/Amsterdam' });
+const shortModel = m => (m || '').replace(/^claude-/, '').replace(/-\d{8}$/, '');
+const shortSrc = s => (s || '').replace(/^repl_/, '').replace(/_thread$/, '').replace(/^prompt_/, '');
+const sessionLabel = t => t.session_name || (t.session || '').split('-')[0].slice(0, 8) || 'unknown';
+const median = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
+const speedOf = r => (r.out_tokens || 0) / Math.max(0.05, r.dur_sec || 0);
 
-function render(d) {
-  // Just the timestamp: watching the clock tick tells you the cadence better
-  // than naming it does.
-  $('foot').textContent = 'Updated ' + new Date((d.updated||0)*1000).toLocaleTimeString();
-
-  if (!d.enabled) {
-    scaffold($('body'), `<div class="empty">No replies recorded yet.<br>
-      <b>Open a new Claude Code session</b> — it appears here within a minute.</div>`);
-    return;
-  }
-
-  /* Everything below this line is the same shape on every refresh — the same
-     headings, the same table headers, the same empty cells. It is built once and
-     then only filled in, so a five-second refresh no longer drops the text you
-     were reading, snaps a scrolled table back to the left, or restarts the bar
-     animations from zero. */
-  scaffold($('body'), SKELETON);
-
-  setText($('k-turns'), String(d.turns));
-  setText($('k-sessions'), String(d.sessions));
-  setText($('k-out'), tok(d.total_out_tokens));
-  setText($('k-cost'), usd(d.total_cost));
-
-  // None of those four is an all-time figure: they add up the replies still in
-  // memory (the newest 2,000). The cost is the one that reads as a lifetime
-  // total, so it carries the start date on the card itself.
-  if (d.since_ts) {
-    const from = stamp(d.since_ts);
-    setText($('k-since'), 'since ' + from.replace(/,.*/, ''));
-    setAttr($('k-cost-card'), 'title',
-      `The ${d.turns.toLocaleString()} replies still held, back to ${from} — older ones `
-      + `stay in the archive.`);
-  } else {
-    setText($('k-since'), '');
-  }
-
-  const winLabel = {'5h':'5-hour limit','7d':'weekly limit'};
-  const L = d.limits || {};
-  const limOf = {'5h': L.five_h, '7d': L.seven_d};
-  const claimOf = {'5h':'five_hour', '7d':'seven_day'};
-  const stMap = {allowed:['ok','allowed'], allowed_warning:['warning','warning'], rejected:['rejected','over limit']};
-  const spanOf = {'5h': 5*3600, '7d': 7*86400};
-  const until = customElements.get('usage-bar').until;
-
-  /* The percentage left and the reset countdown move on every refresh while the
-     rest of a window card does not, so each card keeps its elements and only
-     those two figures get rewritten. It is also what lets the usage bar animate:
-     a bar that is rebuilt starts at its new width and slides nowhere. */
-  // A plan that also limits one model by itself
-  // gets a card per such limit after the shared ones. Use isn't kept per model,
-  // so those cards show the quota without the replies-and-cost line.
-  const models = L.models || [];
-  models.forEach(m => { const k = 'm:' + m.name; winLabel[k] = m.name + ' weekly limit'; limOf[k] = m; spanOf[k] = 7*86400; });
-  syncList($('windows'), (d.windows||[]).map(w => ({ key: w.label, w }))
-      .concat(models.map(m => ({ key: 'm:' + m.name, w: null }))),
-    () => {
-      const el = h('div', 'win');
-      const head = h('div', 'h');
-      const lab = h('span', 'lab');
-      lab.append(document.createTextNode(''), h('span', 'badge'));
-      head.append(lab, h('span', 'lpill'));
-      const big = h('div', 'big');
-      big.append(document.createTextNode(''), h('small'));
-      const pbar = document.createElement('usage-bar');
-      const spent = h('div', 'spent');
-      const usedTxt = h('span'); usedTxt.append(h('b'), document.createTextNode(' used'));
-      spent.append(usedTxt, h('span'));
-      const err = h('div', 'note');
-      err.style.margin = '7px 0 2px';
-      const brk = h('div', 'brk');
-      for (let i = 0; i < 5; i++) {
-        const s = h('span');
-        s.append(document.createTextNode(''), h('b'));
-        brk.appendChild(s);
-      }
-      el.append(head, big, pbar, spent, err, brk);
-      return el;
-    },
-    (el, { key, w }) => {
-      const lim = limOf[key] || {};
-      const has = L.fetched > 0 && lim.utilization !== undefined;
-      const used = has ? lim.utilization*100 : 0;
-      const st = stMap[lim.status] || ['ok', lim.status||''];
-      const [head, big, pbar, spent, err, brk] = el.children;
-      const [lab, pill] = head.children;
-
-      lab.firstChild.nodeValue = winLabel[key] || key;
-      setHidden(lab.children[0], !(has && L.representative === claimOf[key]));
-      setText(lab.children[0], 'binding');
-      setHidden(pill, !(has && lim.status));
-      setClass(pill, 'lpill ' + st[0]);
-      setText(pill, st[1]);
-
-      // Without a quota reading there is nothing to draw a bar from, so the card
-      // says so in place of the number rather than showing a confident 100%.
-      setClass(big, has ? 'big' : 'big mut');
-      setStyle(big, 'fontSize', has ? '' : '1.15rem');
-      big.firstChild.nodeValue = has ? (100-used).toFixed(0)+'%' : 'quota unavailable';
-      setText(big.children[0], has ? ' left' : '');
-      // Hidden through display, not the hidden attribute: .spent sets display:flex
-      // in the stylesheet, and an author rule beats the browser's own [hidden].
-      setStyle(pbar, 'display', has ? '' : 'none');
-      setStyle(spent, 'display', has ? '' : 'none');
-      setStyle(err, 'display', has ? 'none' : '');
-      if (has) {
-        setAttr(pbar, 'span', String(spanOf[key] || ''));
-        pbar.update(lim);
-        setText(spent.children[0].firstChild, used.toFixed(0)+'%');
-        // A model's limit is read less reliably than the shared ones and can be
-        // left over from before a restart, so an old one says how old it is.
-        const stale = lim.checked && Date.now()/1000 - lim.checked > 300;
-        setText(spent.children[1], 'resets in ' + until(lim.reset) + (stale ? ', checked ' + ago(lim.checked) : ''));
-      } else {
-        setText(err, L.err || 'probe pending…');
-      }
-
-      setStyle(brk, 'display', w ? '' : 'none');
-      if (!w) return;
-      const cells = [[w.turns+' replies', null], ['in ', tok(w.in_tokens)], ['out ', tok(w.out_tokens)],
-                     ['cache ', tok(w.cache_read)], ['cost ', usd(w.cost)]];
-      cells.forEach(([txt, bold], i) => {
-        const s = brk.children[i];
-        if (s.firstChild.nodeValue !== txt) s.firstChild.nodeValue = txt;
-        setText(s.children[0], bold || '');
-      });
-    });
-
-
-  // The full explanation lives in the hover title — on screen it earns one line.
-  const limWhy = 'Checked every minute — the same figures Claude Code\'s /usage shows.';
-  const noteEl = $('limnote').firstElementChild;
-  const [noteTxt, noteBad] = noteEl.children;
-  setAttr(noteEl, 'title', limWhy);
-  setText(noteTxt, L.fetched > 0
-    ? `Checked ${ago(L.fetched)}.` + (L.ok ? '' : ' ')
-    : 'Probing account quota…');
-  setHidden(noteBad, !(L.fetched > 0) || !!L.ok);
-  setText(noteBad, 'The last probe failed, so these figures are stale.');
-
-  const maxAvg = Math.max(0.001, ...d.buckets.map(b => b.avg_sec));
-  syncList($('buckets'), d.buckets.map(b => ({ key: b.name, b })),
-    () => {
-      const el = h('div', 'bk');
-      const head = h('div', 'h');
-      head.append(h('span', 'name'), h('span', 'rng'));
-      const big = h('div', 'big');
-      big.append(document.createTextNode(''), h('small'));
-      setText(big.children[0], ' avg');
-      const bar = h('div', 'bar');
-      bar.appendChild(h('i'));
-      const pp = h('div', 'pp');
-      for (let i = 0; i < 4; i++) {
-        const s = h('span');
-        s.append(document.createTextNode(''), h('b'));
-        pp.appendChild(s);
-      }
-      el.append(head, big, bar, pp);
-      return el;
-    },
-    (el, { b }) => {
-      const [head, big, bar, pp] = el.children;
-      setClass(el, 'bk ' + b.name);
-      setText(head.children[0], b.name);
-      setText(head.children[1], b.range);
-      big.firstChild.nodeValue = b.count ? secs(b.avg_sec) : '—';
-      setStyle(bar.firstChild, 'width', (b.count ? Math.max(3, 100*b.avg_sec/maxAvg) : 0) + '%');
-      const cells = [['p50 ', b.count?secs(b.p50_sec):'—'], ['p95 ', b.count?secs(b.p95_sec):'—'],
-                     ['tok/s ', b.count?String(Math.round(b.tok_per_sec)):'—'], ['n ', String(b.count)]];
-      cells.forEach(([txt, bold], i) => {
-        const s = pp.children[i];
-        if (s.firstChild.nodeValue !== txt) s.firstChild.nodeValue = txt;
-        setText(s.children[0], bold);
-      });
-    });
-
-  // The two small tables and the recent-replies list are all "a bar in the first
-  // cell, plain figures after it", so one row builder covers all three.
-  const row = (bar, n) => () => {
-    const tr = h('tr');
-    if (bar) { const td = h('td'); td.append(h('i'), h('span')); tr.appendChild(td); }
-    for (let i = bar ? 1 : 0; i < n; i++) tr.appendChild(h('td'));
-    return tr;
-  };
-  const fillBar = (tr, cls, width, label) => {
-    const td = tr.children[0];
-    setClass(td, cls + ' mbar');
-    setStyle(td.children[0], 'width', width + '%');
-    setText(td.children[1], label);
-  };
-  const fillCells = (tr, from, vals) => vals.forEach((v, i) => {
-    setClass(tr.children[from + i], v[1] || '');
-    setText(tr.children[from + i], v[0]);
+/* Chips are built once and then only filled in, so a refresh rewrites a figure and nothing else. */
+function mkChip(cls) {
+  const c = h('span', 'chip' + (cls ? ' ' + cls : ''));
+  c.innerHTML = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"></svg><span class="cx"></span>';
+  c._base = cls || '';
+  return c;
+}
+function fillChip(c, k, txt, cls, tip) {
+  setClass(c, ['chip', c._base, cls, k ? '' : 'np'].filter(Boolean).join(' '));
+  if (k) setHTML(c.firstChild, P[k]);
+  setText(c.lastChild, txt);
+  setAttr(c, 'title', tip || null);
+}
+// A stacked row: name, a quiet line under it, then a fixed set of chips.
+function mkRow(chipCls) {
+  const el = h('div', 'rr');
+  const nm = h('span', 'nm'); nm.append(h('b'), h('small'));
+  const chips = h('span', 'chips');
+  for (const c of chipCls) chips.appendChild(mkChip(c));
+  el.append(nm, chips);
+  return el;
+}
+// meta: the quiet line's parts, each its own span so they space apart without a separator.
+function fillRow(el, name, meta, chips, tip) {
+  const [nm, cs] = el.children;
+  setText(nm.firstChild, name);
+  const small = nm.lastChild, parts = (meta || []).filter(Boolean);
+  const html = parts.map(p => `<span>${esc(p)}</span>`).join('');
+  setHTML(small, html);
+  chips.forEach((c, i) => {
+    const el2 = cs.children[i];
+    if (!c) { setHidden(el2, true); return; }
+    setHidden(el2, false);
+    fillChip(el2, c[0], c[1], c[2], c[3]);
   });
+  setAttr(el, 'title', tip || null);
+}
+const keyed = (list, keyOf) => { const seen = new Set(); return list.map(x => { let k = keyOf(x); while (seen.has(k)) k += '+'; seen.add(k); return { key: k, x }; }); };
 
-  const maxModel = Math.max(1, ...d.by_model.map(m => m.count));
-  syncList($('models'), d.by_model.map(m => ({ key: m.model, m })), row(true, 4),
-    (tr, { m }) => {
-      fillBar(tr, 'model', 100*m.count/maxModel, shortModel(m.model));
-      fillCells(tr, 1, [[String(m.count)], [secs(m.avg_sec)], [usd(m.cost), 'mut']]);
-    });
+/* ---- the limits: how far through each window we are, and where today's rate ends up ---- */
+const FIVE = 18000, WEEK = 604800;
+// Too early in a window, one burst reads as a runaway pace; judge it after the first 5%, as the main page does.
+const SETTLE = 0.05;
+function pace(lim, len, t) {
+  const used = 100 * (lim.utilization || 0);
+  const left = Math.max(0, (lim.reset || 0) - t);
+  const elapsed = Math.min(1, Math.max(0, 1 - left / len));
+  const proj = elapsed > 0 ? used / elapsed : 0;
+  let state = '', early = 0;
+  if (lim.status === 'rejected' || used >= 100) state = 'over';
+  else if (elapsed >= SETTLE && proj > 120) {
+    const rate = used / (elapsed * len);
+    early = left - (100 - used) / rate;
+    state = 'bad';
+  } else if (elapsed >= SETTLE && proj >= 100) state = 'warn';
+  else if (lim.status === 'allowed_warning') state = 'near';
+  return { used, left, elapsed, proj, state, early };
+}
+const level = st => st === 'over' || st === 'bad' ? 'bad' : st === 'warn' || st === 'near' ? 'warn' : '';
 
-  const toolList = d.tools || [];
-  const maxTool = Math.max(1, ...toolList.map(t => t.count));
-  syncList($('tools'),
-    toolList.length ? toolList.map(t => ({ key: t.tool || '?', t })) : [{ key: '__empty' }],
-    (it) => {
-      if (it.key === '__empty') {
-        const tr = h('tr'); const td = h('td', 'mut');
-        td.colSpan = 3; td.textContent = 'no tool events yet';
-        tr.appendChild(td); return tr;
-      }
-      return row(true, 3)();
-    },
-    (tr, { t }) => {
-      if (!t) return;
-      fillBar(tr, 'tool', 100*t.count/maxTool, t.tool || '?');
-      fillCells(tr, 1, [[String(t.count)], [secs(t.avg_sec)]]);
-    });
+/* The page's fixed shape, built once. */
+const SKELETON = `
+  <section class="card hero" id="lim">
+    <div class="hero-top"><div class="glyph" id="l-glyph"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"></svg></div>
+      <div class="ht"><h2 id="l-say"></h2></div><span id="l-fresh"></span></div>
+    <div class="rings" id="rings"></div>
+    <details class="strip" id="spend"><summary><span class="chips" id="sp-chips"></span>${ico('chev', 'i chev')}</summary>
+      <div class="rlist" id="sp-rows"></div></details>
+  </section>
 
-  // 25 near-identical rows buried the rest of the page; the last 10 tell the same
-  // story in a third of the height.
-  const RECENT_ROWS = 10;
-  const recentAll = d.recent || [];
-  // Keyed by the reply itself, not by row number: a new one arriving at the top
-  // then pushes the others down instead of renumbering — and rewriting — all ten.
-  const seen = new Set();
-  const recentItems = recentAll.slice(0, RECENT_ROWS).map(t => {
-    let key = `${t.ts}|${t.session}|${t.source}|${t.out_tokens}`;
-    while (seen.has(key)) key += '·';
-    seen.add(key);
-    return { key, t };
+  <section class="card sess" id="sess">
+    <div class="ch"><h3>Sessions</h3><span id="s-since"></span><span class="seg" role="group" aria-label="Window">
+      <button type="button" data-w="5h" aria-pressed="false">5h</button><button type="button" data-w="7d" aria-pressed="false">7d</button></span></div>
+    <div class="srows" id="srows"></div>
+    <div class="sub" id="s-none" hidden>Nothing used in this window yet.</div>
+    <button class="more" id="s-more" type="button" hidden><span></span>${ico('chev', 'i chev')}</button>
+  </section>
+
+  <details class="card speed" id="speed"><summary>
+      <div class="sp-line"><h3>Speed</h3>
+        <svg class="spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true">
+          <path class="ar" id="sp-ar"/><line class="bl" id="sp-bl" x1="0" x2="200" vector-effect="non-scaling-stroke"/>
+          <path class="ln" id="sp-ln" vector-effect="non-scaling-stroke"/></svg>
+        <span id="sp-med"></span>${ico('chev', 'i chev')}</div>
+      <div class="sp-warn" id="sp-warn" hidden></div></summary>
+    <div class="rlist" id="buckets"></div>
+  </details>
+
+  <section class="card det" id="det">
+    <details id="d-req"><summary class="drow"><span class="t">Requests</span><span id="c-req"></span>${ico('chev', 'i chev')}</summary>
+      <div class="rlist">
+        <div class="grp" id="rq-stats"></div>
+        <div class="sub" id="rq-empty" hidden></div>
+        <div class="grp" id="rq-list"></div>
+      </div></details>
+    <details id="d-mod"><summary class="drow"><span class="t">Models</span><span id="c-mod"></span>${ico('chev', 'i chev')}</summary>
+      <div class="rlist"><div class="grp" id="models"></div><div class="grp" id="totals"></div></div></details>
+    <details id="d-tool"><summary class="drow"><span class="t">Tools</span><span id="c-tool"></span>${ico('chev', 'i chev')}</summary>
+      <div class="rlist"><div class="sub">Since the last restart</div><div id="tools"></div></div></details>
+    <details id="d-tbs"><summary class="drow"><span class="t">Time by session</span><span id="c-tbs"></span>${ico('chev', 'i chev')}</summary>
+      <div class="rlist"><div class="sub" id="tbs-empty" hidden>No finished requests yet.</div><div id="tbs"></div></div></details>
+    <details id="d-rec"><summary class="drow"><span class="t">Recent replies</span><span id="c-rec"></span>${ico('chev', 'i chev')}</summary>
+      <div class="rlist"><div id="recent"></div>
+        <button class="more" id="r-more" type="button" hidden><span></span>${ico('chev', 'i chev')}</button></div></details>
+  </section>`;
+
+// What the person chose stays put across refreshes.
+let sessWin = '7d', sessAll = false, recentAll = false, last = null;
+const openSess = new Set();
+const SHOW_SESS = 5, SHOW_RECENT = 10, MIN_REQUESTS = 10;
+
+function bind() {
+  glideDetails($('body'));
+  $('sess').addEventListener('click', e => {
+    const b = e.target.closest('.seg button');
+    if (b) { if (b.dataset.w !== sessWin) { sessWin = b.dataset.w; render(last); } return; }
+    const row = e.target.closest('.srow');
+    if (row) {
+      const k = row.parentElement._key, sx = row.nextElementSibling;
+      const open = !openSess.has(k);
+      if (open) openSess.add(k); else openSess.delete(k);
+      glide(followers(row.parentElement), () => { setHidden(sx, !open); setAttr(row, 'aria-expanded', String(open)); });
+      return;
+    }
+    if (e.target.closest('#s-more')) { glide(followers($('srows')), () => { sessAll = !sessAll; render(last); }); }
   });
-  syncList($('recent'), recentItems, row(false, 8), (tr, { t }) => {
-    fillCells(tr, 0, [[ago(t.ts), 'mut'], [sessionLabel(t), t.session_name ? '' : 'model'],
-                      [shortModel(t.model), 'model'], [effortOf(t), 'mut'], [shortSrc(t.source), 'mut'],
-                      [tok(t.out_tokens)], [secs(t.dur_sec)], [usd(t.cost_usd), 'mut']]);
-    // The full session id is too long for a column but worth having on hover.
-    setAttr(tr, 'title', t.session ? 'Session ' + t.session : '');
-  });
-  setText($('recent-count'), 'last ' + Math.min(RECENT_ROWS, recentAll.length));
-
-  // Time per request: the whole wait for one message, tools and all.
-  const R = d.requests || { count: 0, recent: [] };
-  // A median of two or three requests is one long task talking, so the cards
-  // wait for a fair sample; the table below lists each request as it lands.
-  const MIN_REQUESTS = 10;
-  const has = R.count >= MIN_REQUESTS;
-  setText($('rq-p50'), has ? span(R.p50_sec) : '—');
-  setText($('rq-p95'), has ? span(R.p95_sec) : '—');
-  setText($('rq-n'), String(R.count));
-  setText($('rq-calls'), has ? String(Math.round(R.p50_calls)) : '—');
-  setText($('rq-calls95'), has ? String(Math.round(R.p95_calls)) : '—');
-  setText($('rq-write'), has ? Math.round(100*R.writing_share)+'%' : '—');
-  setStyle($('rq-wbar'), 'width', (has ? 100*R.writing_share : 0).toFixed(1)+'%');
-  setText($('rq-rest'), has ? Math.round(100*(1-R.writing_share))+'%' : '—');
-  setStyle($('rq-cards'), 'display', has ? '' : 'none');
-  setStyle($('rq-empty'), 'display', has ? 'none' : '');
-  setText($('rq-empty'), R.count
-    ? `Collecting — ${R.count} of ${MIN_REQUESTS} requests so far; the summary appears at ${MIN_REQUESTS}.`
-    : 'Counting since 4 Oct — a request shows up here five minutes after it finishes.');
-  setStyle($('rq-table'), 'display', R.count ? '' : 'none');
-  syncList($('requests'),
-    (R.recent || []).map(q => ({ key: q.ts + '|' + q.session, q })), row(false, 6),
-    (tr, { q }) => {
-      fillCells(tr, 0, [[ago(q.ts), 'mut'], [sessionLabel(q), q.session_name ? '' : 'model'],
-                        [effortOf(q), 'mut'], [String(q.calls)], [span(q.writing_sec), 'mut'], [span(q.dur_sec)]]);
-      setAttr(tr, 'title', q.session ? 'Session ' + q.session : '');
-    });
-  // Each session's requests added up: the bar is its share of the slowest
-  // session's total, so where the waiting goes is visible at a glance.
-  const BS = R.by_session || [];
-  const maxTotal = Math.max(1, ...BS.map(x => x.total_sec));
-  setStyle($('rq-sessions'), 'display', BS.length ? '' : 'none');
-  syncList($('rq-by-session'), BS.map(x => ({ key: x.session, x })), row(true, 6),
-    (tr, { x }) => {
-      fillBar(tr, x.session_name ? '' : 'model', 100*x.total_sec/maxTotal, sessionLabel(x));
-      fillCells(tr, 1, [[String(x.requests)], [span(x.longest_sec), 'mut'], [span(x.writing_sec), 'mut'],
-                        [x.total_sec - x.writing_sec < 1 ? '—' : span(x.total_sec - x.writing_sec)], [span(x.total_sec)]]);
-      setAttr(tr, 'title', x.session ? 'Session ' + x.session : '');
-    });
-
-  // Which sessions used the limits: each one's share of the week's consumption,
-  // weighed by API price — model and token mix, so a long chat's cache reads
-  // count for what they cost rather than for their raw count. The bar is the
-  // share itself, so the sessions eating the limit show at a glance.
-  const US = d.usage_by_session || [];
-  const pct = v => !v ? '—' : v < 0.001 ? '<0.1%' : (100*v).toFixed(v < 0.1 ? 1 : 0) + '%';
-  setStyle($('use-sessions'), 'display', US.length ? '' : 'none');
-  setText($('use-count'), d.usage_since_ts > Date.now()/1000 - 7*86400 + 3600
-    ? 'since ' + stamp(d.usage_since_ts) : 'last 7 days');
-  syncList($('use-by-session'), US.map(x => ({ key: x.session, x })), row(true, 6),
-    (tr, { x }) => {
-      fillBar(tr, x.session_name ? '' : 'model', 100*x.share, sessionLabel(x));
-      fillCells(tr, 1, [[pct(x.share)], [pct(x.share_5h), 'mut'], [usd(x.cost), 'mut'],
-                        [x.replies.toLocaleString(), 'mut'], [tok(x.tokens), 'mut']]);
-      setAttr(tr, 'title', 'Session ' + x.session + ' — last reply ' + ago(x.last_ts));
-    });
+  $('r-more').addEventListener('click', () => { glide(followers($('recent')), () => { recentAll = !recentAll; render(last); }); });
+}
+// An element and everything after it up to the page, so what sits below moves with it.
+function followers(el) {
+  const els = [el];
+  for (let e = el; e && e.id !== 'body'; e = e.parentElement)
+    for (let n = e.nextElementSibling; n; n = n.nextElementSibling) els.push(n);
+  return els;
 }
 
+function renderLimits(d) {
+  const L = d.limits || {}, t = now();
+  const has = L.fetched > 0;
+  const wins = [
+    { key: 'five', name: '5-hour', lim: L.five_h, len: FIVE },
+    { key: 'week', name: 'Weekly', lim: L.seven_d, len: WEEK },
+    ...(L.models || []).map(m => ({ key: 'm:' + m.name, name: m.name, lim: m, len: WEEK, model: true })),
+  ];
+  wins.forEach(w => { w.ok = has && w.lim && w.lim.utilization !== undefined; if (w.ok) Object.assign(w, pace(w.lim, w.len, t)); });
 
-const SKELETON = `
-  <h2>Usage limits</h2>
-  <div class="windows" id="windows"></div>
-  <div class="note" id="limnote"><span><span class="ltxt"></span><b></b></span></div>
+  // The verdict names the worst window: over the limit, then running out early (soonest first), then tight.
+  const rank = { over: 4, bad: 3, warn: 2, near: 1 };
+  const worst = wins.filter(w => w.ok && rank[w.state]).sort((a, b) => rank[b.state] - rank[a.state] || a.left - a.early - (b.left - b.early))[0];
+  const missing = wins.some(w => !w.ok);
+  let st = 'ok', ic = 'check', say = 'Plenty left this week';
+  if (worst) {
+    st = level(worst.state);
+    ic = st === 'bad' ? 'bang' : 'wait';
+    say = worst.state === 'over' ? `${worst.name} limit reached`
+      : worst.state === 'bad' ? `${worst.name} runs out ~${approx(worst.early)} early`
+      : worst.state === 'warn' ? `${worst.name} running tight` : `${worst.name} near its limit`;
+  } else if (!wins.some(w => w.ok)) { st = 'warn'; ic = 'bang'; say = 'Can’t read limits'; }
+  setClass($('lim'), 'card hero ' + st);
+  setHTML($('l-glyph').firstChild, P[ic]);
+  setText($('l-say'), say);
 
-  <div class="kpis">
-    <div class="kpi"><div class="n" id="k-turns"></div><div class="l">replies observed</div></div>
-    <div class="kpi"><div class="n" id="k-sessions"></div><div class="l">sessions seen</div></div>
-    <div class="kpi"><div class="n" id="k-out"></div><div class="l">output tokens</div></div>
-    <div class="kpi" id="k-cost-card"><div class="n" id="k-cost"></div><div class="l">total cost</div>
-      <div class="since" id="k-since"></div></div>
-  </div>
+  // Freshness: a clock chip with the age of the reading; a problem shows only while it applies.
+  const fresh = $('l-fresh').firstChild || $('l-fresh').appendChild(mkChip());
+  const age = Math.max(0, Math.round(t - (L.fetched || 0)));
+  const upd = 'page updated ' + new Date((d.updated || 0) * 1000).toLocaleTimeString('en-GB', { hour12:false });
+  if (!has) fillChip(fresh, 'bang', 'Can’t read limits', 'warn', (L.err || 'probe pending…') + '; ' + upd);
+  else if (!L.ok) fillChip(fresh, 'bang', 'Stale ' + short(age), 'warn', 'The last probe failed, so these figures are stale.' + (L.err ? ' ' + L.err : '') + '; ' + upd);
+  else if (missing) fillChip(fresh, 'bang', 'Can’t read limits', 'warn', 'One limit is missing from the last reading; ' + upd);
+  else fillChip(fresh, 'clock', age < 60 ? age + 's' : short(age), age > 300 ? 'warn' : '',
+    `Limits checked ${age < 60 ? age + 's' : short(age)} ago, every minute: the figures /usage shows; ${upd}`);
 
-  <div id="use-sessions">
-  <h2 title="Each session's share of what all sessions used, weighed by API price.">Usage by session<span class="hcount" id="use-count"></span></h2>
-  <div class="wrap"><table class="ts">
-    <thead><tr><th>Session</th><th title="Share of everything used in the last 7 days — the weekly limit's window.">7 days</th><th title="Share of everything used in the last 5 hours — the short limit's window.">5 hours</th><th title="What the week's replies would cost at API prices — the weight the shares use.">Cost</th><th>Replies</th><th title="Input, output and cache reads, last 7 days.">Tokens</th></tr></thead>
-    <tbody id="use-by-session"></tbody></table></div>
-  </div>
+  setStyle($('rings'), 'gridTemplateColumns', `repeat(${wins.length}, minmax(0,1fr))`);
+  const R = 29, C = 2 * Math.PI * R;
+  syncList($('rings'), wins.map(w => ({ key: w.key, w })), ({ w }) => {
+    const el = h('div', 'ring');
+    el.innerHTML = `<div class="dial${w.model ? ' sm' : ''}"><svg viewBox="0 0 68 68" aria-hidden="true">
+        <circle class="tr" cx="34" cy="34" r="${R}"/><circle class="fg" cx="34" cy="34" r="${R}" stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/>
+        <line class="tko"/><line class="tk"/></svg><div class="v"><b></b><small></small></div></div>`;
+    el.append(mkChip('rl'), mkChip());
+    return el;
+  }, (el, { w }) => {
+    const [dial, lab, rs] = el.children;
+    const [fg, tko, tk] = [dial.querySelector('.fg'), dial.querySelector('.tko'), dial.querySelector('.tk')];
+    const [b, small] = dial.querySelector('.v').children;
+    const lv = w.ok ? level(w.state) : '';
+    setClass(el, 'ring' + (lv ? ' ' + lv : '') + (w.ok ? '' : ' none'));
+    const left = w.ok ? Math.max(0, 100 - w.used) : 0;
+    setText(b, w.ok ? Math.round(left) + '%' : '—');
+    setText(small, w.ok ? 'left' : 'no data');
+    setAttr(fg, 'stroke-dashoffset', (C * (1 - left / 100)).toFixed(2));
+    setStyle(fg, 'opacity', left > 0.5 ? '' : '0');
+    // Even use would leave (1 - elapsed) of the window: the tick sits there on the ring.
+    if (w.ok && w.lim.reset) {
+      const a = (1 - w.elapsed) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
+      for (const ln of [tko, tk]) {
+        setAttr(ln, 'x1', (34 + (R - 5) * c).toFixed(1)); setAttr(ln, 'y1', (34 + (R - 5) * s).toFixed(1));
+        setAttr(ln, 'x2', (34 + (R + 5) * c).toFixed(1)); setAttr(ln, 'y2', (34 + (R + 5) * s).toFixed(1));
+      }
+    }
+    setStyle(tko, 'display', w.ok ? '' : 'none'); setStyle(tk, 'display', w.ok ? '' : 'none');
+    // The label turns into a warning chip only while its window is in trouble.
+    const word = { over: 'over limit', bad: 'runs out early', warn: 'tight', near: 'near limit' }[w.state];
+    if (lv) fillChip(lab, lv === 'bad' ? 'bang' : 'wait', w.name, lv, word);
+    else fillChip(lab, '', w.name, 'plain', '');
+    let tip = '';
+    if (w.ok) {
+      const stale = w.lim.checked && t - w.lim.checked > 300 ? `, checked ${ago(w.lim.checked)}` : '';
+      tip = `${Math.round(w.used)}% used, ${Math.round(w.elapsed * 100)}% of the window gone, ${w.proj > 100 ? '100%+' : Math.round(w.proj) + '%'} at reset${stale}`;
+    } else tip = L.err || 'probe pending…';
+    setAttr(el, 'title', tip);
+    // When it resets, right under its name: a countdown for the 5-hour window, a day and time for the weekly ones.
+    if (w.ok && w.lim.reset) {
+      const soon = w.len === FIVE;
+      const txt = w.left <= 0 ? 'resetting' : soon ? 'in ' + dur(w.left) : dayTime(w.lim.reset);
+      setHidden(rs, false);
+      fillChip(rs, 'clock', txt, '', 'Resets ' + (soon ? 'in ' + dur(w.left) : dayTime(w.lim.reset)));
+    } else setHidden(rs, true);
+  });
 
-  <h2 title="Grouped by output size — bigger tasks take longer.">Speed by output size</h2>
-  <div class="buckets" id="buckets"></div>
+  // Spend: one figure per window; the window's replies and tokens open under it.
+  const win = l => (d.windows || []).find(w => w.label === l);
+  const sp = [['5h', ' in 5h', '5 hours'], ['7d', ' this week', 'This week']].filter(x => win(x[0]));
+  syncList($('sp-chips'), sp.map(x => ({ key: x[0], x })), () => mkChip(), (c, { x }) => {
+    const w = win(x[0]);
+    fillChip(c, 'tag', usd0(w.cost) + x[1], '', `What the ${x[2].toLowerCase()}' replies would cost at API prices`);
+  });
+  setHidden($('spend'), !sp.length);
+  syncList($('sp-rows'), sp.map(x => ({ key: x[0], x })), () => mkRow(['', '', '', '', 'mono c-c']), (el, { x }) => {
+    const w = win(x[0]);
+    fillRow(el, x[2], null, [['claude', num(w.turns) + ' replies'], ['', 'in ' + tok(w.in_tokens), '', 'Input tokens'],
+      ['up', tok(w.out_tokens), '', 'Output tokens'], ['', 'cache ' + tok(w.cache_read), '', 'Cache reads'], ['', usd(w.cost), '', 'Cost at API prices']]);
+  });
+}
 
-  <h2 title="From the start of a request's first reply to the end of its last, tools included.">Time per request</h2>
-  <div class="buckets" id="rq-cards">
-    <div class="bk rq"><div class="h"><span class="name">Typical request</span><span class="rng">median</span></div>
-      <div class="big" id="rq-p50"></div>
-      <div class="pp" style="margin-top:11px"><span>p95 <b id="rq-p95"></b></span><span>n <b id="rq-n"></b></span></div></div>
-    <div class="bk rq"><div class="h"><span class="name">Replies per request</span><span class="rng">median</span></div>
-      <div class="big" id="rq-calls"></div>
-      <div class="pp" style="margin-top:11px"><span>p95 <b id="rq-calls95"></b></span></div></div>
-    <div class="bk rq"><div class="h"><span class="name">Claude writing</span><span class="rng">share of the time</span></div>
-      <div class="big" id="rq-write"></div>
-      <div class="bar"><i id="rq-wbar"></i></div>
-      <div class="pp"><span title="Running tools, subagents, and the gaps between replies.">tools &amp; waiting <b id="rq-rest"></b></span></div></div>
-  </div>
-  <div class="note" id="rq-empty">Counting since 4 Oct — a request shows up here five minutes after it finishes.</div>
-  <div class="wrap" id="rq-table" style="margin-top:10px"><table class="rq">
-    <thead><tr><th>Finished</th><th>Session</th><th>Effort</th><th>Replies</th><th title="Time Claude spent writing replies in the main conversation.">Writing</th><th>Total</th></tr></thead>
-    <tbody id="requests"></tbody></table></div>
-  <div id="rq-sessions">
-  <h2 title="Each session's finished requests added up — writing versus waiting on tools.">Time by session</h2>
-  <div class="wrap"><table class="rs">
-    <thead><tr><th>Session</th><th>Requests</th><th title="The single longest request.">Longest</th><th title="Time Claude spent writing replies in the main conversation.">Writing</th><th title="Running tools, subagents, and the gaps between replies.">Waiting</th><th>Total</th></tr></thead>
-    <tbody id="rq-by-session"></tbody></table></div>
-  </div>
+function renderSessions(d) {
+  const US = d.usage_by_session || [];
+  const key = sessWin === '7d' ? 'share' : 'share_5h', ck = sessWin === '7d' ? 'cost' : 'cost_5h';
+  const ok = sessWin === '7d' ? 'share_5h' : 'share', oc = sessWin === '7d' ? 'cost_5h' : 'cost';
+  const all = US.filter(s => s[key] > 0).sort((a, b) => b[key] - a[key]);
+  const shown = sessAll ? all : all.slice(0, SHOW_SESS), rest = all.length - SHOW_SESS;
+  for (const b of $('sess').querySelectorAll('.seg button')) {
+    setClass(b, b.dataset.w === sessWin ? 'on' : '');
+    setAttr(b, 'aria-pressed', String(b.dataset.w === sessWin));
+  }
+  // Usage is only counted back to when it started; say so while that is under a week.
+  const since = $('s-since').firstChild || $('s-since').appendChild(mkChip());
+  const young = d.usage_since_ts > now() - 7 * 86400 + 3600;
+  setHidden(since, !(young && sessWin === '7d'));
+  if (young) fillChip(since, 'clock', 'since ' + dayTime(d.usage_since_ts), '', 'Usage counted since ' + stamp(d.usage_since_ts));
+  const span = sessWin === '7d' ? 'the week' : 'the 5 hours';
+  syncList($('srows'), shown.map(s => ({ key: s.session, s })), ({ s }) => {
+    const wrap = h('div', 'sitem');
+    wrap._key = s.session;
+    const row = h('button', 'srow');
+    row.type = 'button';
+    row.innerHTML = '<span class="lb"></span><span class="rail"><i></i><span></span></span><b></b>';
+    const sx = h('div', 'sx');
+    for (let i = 0; i < 4; i++) sx.appendChild(mkChip());
+    wrap.append(row, sx);
+    return wrap;
+  }, (wrap, { s }) => {
+    const [row, sx] = wrap.children;
+    const [lb, rail, b] = row.children;
+    setText(lb, sessionLabel(s));
+    setStyle(rail.firstChild, 'width', (100 * s[key]).toFixed(1) + '%');
+    setText(rail.lastChild, usd0(s[ck] || 0));
+    setText(b, pct(s[key]));
+    setAttr(row, 'title', `${sessionLabel(s)}: ${pct(s[key])} of ${span}, ${usd(s[ck] || 0)}`);
+    const open = openSess.has(s.session);
+    setAttr(row, 'aria-expanded', String(open));
+    setHidden(sx, !open);
+    const [c1, c2, c3, c4] = sx.children;
+    fillChip(c1, 'claude', num(s.replies) + ' replies', '', 'Replies in the last 7 days');
+    fillChip(c2, '', tok(s.tokens) + ' tokens', '', 'Input, output and cache reads, last 7 days');
+    fillChip(c3, '', (sessWin === '7d' ? '5h ' : '7d ') + pct(s[ok]) + ' ' + usd0(s[oc] || 0), '', 'Share and cost in the other window');
+    fillChip(c4, 'clock', ago(s.last_ts), '', 'Last reply; session ' + s.session);
+  });
+  setHidden($('s-none'), all.length > 0);
+  const more = $('s-more');
+  setHidden(more, rest <= 0);
+  setClass(more, 'more' + (sessAll ? ' open' : ''));
+  setText(more.firstChild, sessAll ? 'Show fewer' : `+${rest} more`);
+}
 
-  <div class="duo">
-    <div>
-      <h2>By model</h2>
-      <div class="wrap"><table>
-        <thead><tr><th>Model</th><th>Replies</th><th>Avg</th><th>Cost</th></tr></thead>
-        <tbody id="models"></tbody></table></div>
-    </div>
-    <div>
-      <h2>Tools</h2>
-      <div class="wrap"><table>
-        <thead><tr><th>Tool</th><th>Calls</th><th>Avg</th></tr></thead>
-        <tbody id="tools"></tbody></table></div>
-    </div>
-  </div>
+function renderSpeed(d) {
+  const recent = d.recent || [], B = d.buckets || [];
+  // The usual speed: all held replies' output over their time, from the size buckets (the last 30 hours).
+  const wt = B.reduce((a, b) => a + b.count * b.avg_sec, 0);
+  const base = wt > 0 ? B.reduce((a, b) => a + b.count * b.avg_sec * b.tok_per_sec, 0) / wt : 0;
+  const v = recent.slice().reverse().map(speedOf);
+  const med = median(recent.slice(0, 10).map(speedOf));
+  const slow = recent.length >= 5 && base > 0 && med < base * 2 / 3;
+  setClass($('speed'), 'card speed' + (slow ? ' slow' : ''));
+  const W = 200, H = 28, max = Math.max(1, ...v, base) * 1.08;
+  const x = i => (v.length > 1 ? i / (v.length - 1) * W : W / 2).toFixed(1), y = t => (H - 2 - t / max * (H - 4)).toFixed(1);
+  const line = v.map((t, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(t)).join(' ');
+  setAttr($('sp-ln'), 'd', line || null);
+  setAttr($('sp-ar'), 'd', line ? `${line} L${x(v.length - 1)} ${H} L${x(0)} ${H}Z` : null);
+  setAttr($('sp-bl'), 'y1', y(base)); setAttr($('sp-bl'), 'y2', y(base));
+  setStyle($('sp-bl'), 'display', base > 0 ? '' : 'none');
+  const mc = $('sp-med').firstChild || $('sp-med').appendChild(mkChip());
+  setHidden(mc, !recent.length);
+  fillChip(mc, 'load', Math.round(med) + ' tok/s', slow ? 'warn' : '',
+    `Median of the last ${Math.min(10, recent.length)} replies; usual ${Math.round(base)} tok/s over 30 h`);
+  const warn = $('sp-warn');
+  const wc = warn.firstChild || warn.appendChild(mkChip());
+  setHidden(warn, !slow);
+  fillChip(wc, 'wait', 'Slower than usual', 'warn', `Usually ${Math.round(base)} tok/s`);
+  // Opened: the time per reply by output size, as the old cards had it.
+  const items = B.map(b => ({ key: b.name, b })).concat(base > 0 ? [{ key: '__usual' }] : []);
+  syncList($('buckets'), items, () => mkRow(['c-d', '', '', '', '']), (el, { key, b }) => {
+    if (key === '__usual') { fillRow(el, 'Usual speed', ['last 30 hours'], [['load', Math.round(base) + ' tok/s']]); return; }
+    const n = b.count;
+    fillRow(el, b.name[0].toUpperCase() + b.name.slice(1), [b.range, num(n) + ' replies'],
+      [['clock', n ? secs(b.avg_sec) : 'none', '', 'Average time'], n ? ['', 'p50 ' + secs(b.p50_sec), '', 'Median time'] : null,
+       n ? ['', 'p95 ' + secs(b.p95_sec), '', '95th percentile'] : null, n ? ['load', Math.round(b.tok_per_sec) + ' tok/s'] : null]);
+  });
+}
 
-  <h2>Recent replies<span class="hcount" id="recent-count"></span></h2>
-  <div class="wrap"><table class="rt">
-    <thead><tr><th>When</th><th title="The session's name — hover a row for its full id.">Session</th><th>Model</th><th title="Reasoning effort — blank for older replies.">Effort</th><th>Source</th><th>Out</th><th>Duration</th><th>Cost</th></tr></thead>
-    <tbody id="recent"></tbody></table></div>`;
+function renderDetails(d) {
+  // Requests: the whole wait for one message, tools and all.
+  const R = d.requests || { count: 0, recent: [] };
+  const has = R.count >= MIN_REQUESTS;
+  const cr = $('c-req').firstChild || $('c-req').appendChild(mkChip());
+  fillChip(cr, '', num(R.count) + ' requests');
+  const span = v => v < 60 ? secs(v) : dur(v);
+  const stats = has ? [
+    { key: 'p', n: 'Typical request', m: ['median'], c: [['clock', span(R.p50_sec)], ['', 'p95 ' + span(R.p95_sec)]] },
+    { key: 'c', n: 'Replies per request', m: ['median'], c: [['claude', String(Math.round(R.p50_calls))], ['', 'p95 ' + Math.round(R.p95_calls)]] },
+    { key: 'w', n: 'Claude writing', m: ['share of the time'], c: [['', Math.round(100 * R.writing_share) + '% writing', 'ok'],
+        ['', Math.round(100 * (1 - R.writing_share)) + '% tools & waiting', '', 'Running tools, subagents, and the gaps between replies']] },
+  ] : [];
+  syncList($('rq-stats'), stats.map(s => ({ key: s.key, s })), () => mkRow(['', '']), (el, { s }) => fillRow(el, s.n, s.m, s.c));
+  setHidden($('rq-stats'), !has);
+  setHidden($('rq-empty'), has);
+  setText($('rq-empty'), R.count
+    ? `Collecting: ${R.count} of ${MIN_REQUESTS} requests so far; the summary appears at ${MIN_REQUESTS}.`
+    : 'Counting since 4 Oct; a request shows up here five minutes after it finishes.');
+  syncList($('rq-list'), keyed(R.recent || [], q => q.ts + '|' + q.session), () => mkRow(['', '', 'c-d']), (el, { x: q }) => {
+    fillRow(el, sessionLabel(q), [ago(q.ts), q.effort ? q.effort + ' effort' : ''],
+      [['claude', q.calls + (q.calls === 1 ? ' reply' : ' replies')], ['', 'writing ' + span(q.writing_sec), '', 'Time Claude spent writing replies in the main conversation'],
+       ['clock', span(q.dur_sec), '', 'Whole request']], q.session ? 'Session ' + q.session : '');
+  });
+  setHidden($('rq-list'), !(R.recent || []).length);
 
+  // Models, and the totals the replies held add up to.
+  const M = d.by_model || [];
+  const cm = $('c-mod').firstChild || $('c-mod').appendChild(mkChip());
+  fillChip(cm, '', M.length + (M.length === 1 ? ' model' : ' models'));
+  syncList($('models'), M.map(m => ({ key: m.model, m })), () => mkRow(['', 'c-d', 'mono c-c']), (el, { m }) =>
+    fillRow(el, shortModel(m.model), null, [['claude', num(m.count) + ' replies'], ['clock', secs(m.avg_sec), '', 'Average time'], ['', usd(m.cost), '', 'Cost at API prices']]));
+  syncList($('totals'), [{ key: 't' }], () => mkRow(['', '', '']), el =>
+    fillRow(el, 'All replies held', d.since_ts ? ['since ' + stamp(d.since_ts)] : null,
+      [['claude', num(d.turns) + ' replies'], ['', num(d.sessions) + ' sessions'], ['up', tok(d.total_out_tokens || 0), '', 'Output tokens']],
+      `The ${num(d.turns)} replies still held in memory; older ones stay in the archive`));
+
+  // Tools, since the last restart.
+  const T = d.tools || [];
+  const ct = $('c-tool').firstChild || $('c-tool').appendChild(mkChip());
+  fillChip(ct, '', T.length + (T.length === 1 ? ' tool' : ' tools'));
+  syncList($('tools'), T.length ? T.map(t => ({ key: t.tool || '?', t })) : [{ key: '__none' }], () => mkRow(['', 'c-d']), (el, { key, t }) => {
+    if (key === '__none') { fillRow(el, 'No tool events yet', null, [null, null]); return; }
+    fillRow(el, t.tool || '?', null, [['', num(t.count) + ' calls'], ['clock', secs(t.avg_sec), '', 'Average time']]);
+  });
+
+  // Time by session: each session's finished requests added up, writing versus waiting.
+  const BS = R.by_session || [];
+  const cb = $('c-tbs').firstChild || $('c-tbs').appendChild(mkChip());
+  fillChip(cb, '', BS.length + (BS.length === 1 ? ' session' : ' sessions'));
+  setHidden($('tbs-empty'), BS.length > 0);
+  syncList($('tbs'), BS.map(x => ({ key: x.session, x })), () => mkRow(['', '', '', 'c-d']), (el, { x }) => {
+    const wait = x.total_sec - x.writing_sec;
+    fillRow(el, sessionLabel(x), [num(x.requests) + (x.requests === 1 ? ' request' : ' requests'), 'longest ' + span(x.longest_sec)],
+      [['', 'writing ' + span(x.writing_sec), '', 'Time Claude spent writing replies'],
+       ['', 'waiting ' + (wait < 1 ? 'none' : span(wait)), '', 'Running tools, subagents, and the gaps between replies'], null,
+       ['clock', span(x.total_sec), '', 'All its requests added up']], x.session ? 'Session ' + x.session : '');
+  });
+
+  // Recent replies, newest first; ten, and the rest a tap away.
+  const RC = d.recent || [];
+  const cc = $('c-rec').firstChild || $('c-rec').appendChild(mkChip());
+  fillChip(cc, '', RC.length + (RC.length === 1 ? ' reply' : ' replies'));
+  const rows = recentAll ? RC : RC.slice(0, SHOW_RECENT);
+  syncList($('recent'), keyed(rows, t => `${t.ts}|${t.session}|${t.source}|${t.out_tokens}`), () => mkRow(['c-d', 'mono c-c', 'c-o']), (el, { x: t }) => {
+    fillRow(el, sessionLabel(t), [ago(t.ts), shortModel(t.model), t.effort ? t.effort + ' effort' : '', shortSrc(t.source)],
+      [['clock', secs(t.dur_sec), '', 'Duration'], ['', usd(t.cost_usd || 0), '', 'Cost at API prices'], ['up', tok(t.out_tokens || 0), '', 'Output tokens']],
+      t.session ? 'Session ' + t.session : '');
+  });
+  const rm = $('r-more');
+  setHidden(rm, RC.length <= SHOW_RECENT);
+  setClass(rm, 'more' + (recentAll ? ' open' : ''));
+  setText(rm.firstChild, recentAll ? 'Show fewer' : `+${RC.length - SHOW_RECENT} more`);
+}
+
+function render(d) {
+  if (!d) return;
+  last = d;
+  if (!d.enabled) {
+    scaffold($('body'), `<div class="card empty">No replies recorded yet.<br><b>Open a new Claude Code session</b>; it appears here within a minute.</div>`);
+    return;
+  }
+  if (scaffold($('body'), SKELETON)) bind();
+  renderLimits(d);
+  renderSessions(d);
+  renderSpeed(d);
+  renderDetails(d);
+}
+
+// iOS applies :active only once a page listens for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });
 async function tick() {
   try {
-    const r = await fetch('/api/claude', { cache:'no-store' });
+    const r = await fetch('/api/claude', { cache: 'no-store' });
     if (r.ok) render(await r.json());
   } catch (_) {}
 }
@@ -834,5 +890,6 @@ tick();
 setInterval(tick, 5000);
 </script>
 </main>
+</div>
 </body>
 </html>
