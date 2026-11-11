@@ -824,7 +824,8 @@ function dur(sec) {
 }
 const short = sec => { sec = Math.round(sec); return sec >= 86400 ? Math.floor(sec/86400) + 'd' : sec >= 3600 ? Math.floor(sec/3600) + 'h' : Math.max(1, Math.round(sec/60)) + 'm'; };
 const gb = mb => mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB';
-const GB = b => (b / 1e9).toFixed(b >= 1e10 ? 0 : 1) + ' GB';
+// Under a gigabyte reads in MB, so a small folder never shows as "0.0 GB".
+const GB = b => b < 1e9 ? Math.max(b > 0 ? 1 : 0, Math.round(b / 1e6)) + ' MB' : (b / 1e9).toFixed(b >= 1e10 ? 0 : 1) + ' GB';
 const level = (pct, warn = 75, bad = 90) => pct >= bad ? 'bad' : pct >= warn ? 'warn' : '';
 const iconImg = (name, cls = '') => `<img class="${cls}" src="/icons/${name}.svg${ICON_V ? '?v=' + ICON_V : ''}" alt="" onerror="this.hidden=true">`;
 const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
