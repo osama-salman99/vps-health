@@ -398,15 +398,6 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   .h3d .note { position:absolute; inset:0; display:none; place-items:center; padding:20px; text-align:center;
     background:var(--panel); color:var(--soft); font-size:14px; }
   .h3d .note.on { display:grid; }
-  .isl .about { padding:12px 14px 14px; border-top:1px solid var(--line); }
-  .isl .chips { display:flex; flex-wrap:wrap; gap:6px; }
-  .isl .chip { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; white-space:nowrap;
-    font-size:.76rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--soft); background:var(--panel2); }
-  .isl .chip i { width:9px; height:9px; border-radius:50%; display:inline-block; flex:none; }
-  .isl .chip i.ours { background:var(--green); }
-  .isl .chip i.zone { border-radius:2px; background:color-mix(in srgb, var(--amber) 25%, transparent); outline:1px solid var(--amber); }
-  .isl .chip svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
-  .isl .chip[hidden] { display:none; }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
 /* The tabs are icons (nav.js draws them). They sit on the left, and Configs
    alone on the right. */
@@ -471,17 +462,6 @@ header.console { flex:none; position:relative; margin-bottom:0; }
       <div class="tip" id="h3dt"></div>
       <div class="note" id="h3dn"></div>
     </div>
-    <div class="about">
-      <div class="chips">
-        <span class="chip"><i class="ours"></i>Ours</span>
-        <span class="chip"><i class="zone"></i>Better deal zone</span>
-        <span class="chip">&#8596; price</span>
-        <span class="chip">&#8597; specs</span>
-        <span class="chip">rows = distance</span>
-        <span class="chip">sea = our specs</span>
-        <span class="chip" id="h3dw" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/></svg><span></span></span>
-      </div>
-    </div>
   </section>
 
 <script>
@@ -490,8 +470,8 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 // swiping to this tab shows the islands in the first frame. One finger turns, two fingers zoom and
 // slide; a tap names the server.
 (() => {
-  const stage = document.getElementById('h3d'), when = document.getElementById('h3dw');
-  loadIslands().then(m => m.mount(stage, when)).catch(() => {
+  const stage = document.getElementById('h3d');
+  loadIslands().then(m => m.mount(stage)).catch(() => {
     const n = document.getElementById('h3dn');
     n.textContent = 'The 3D view could not be loaded.'; n.classList.add('on');
   });

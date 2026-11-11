@@ -33,9 +33,9 @@ function fetchOffers(priority) {
     .then(r => { if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error('offers ' + r.status); return r.json(); })
     .then(d => {
       const offers = (d.offers || []).filter(o => o.price > 0 && o.km > 0 && o.spec > 0 && o.loc && o.city);
-      const key = JSON.stringify(offers);   // the time of the check is not part of it: same offers, same islands
-      if (data && data.key === key) { data.checked = d.checked || data.checked; return data; }
-      data = { key, offers, checked: d.checked || 0, ours: offers.find(o => o.ours) || null };
+      const key = JSON.stringify(offers);   // same offers, same islands
+      if (data && data.key === key) return data;
+      data = { key, offers, ours: offers.find(o => o.ours) || null };
       return data;
     })
     .finally(() => { fetching = null; });
@@ -301,8 +301,8 @@ export const status = () => ({ offers: !!data, built: !!view, warmed, mounted: !
 
 // ---------- on the Hetzner page ----------
 let mounted = null;
-// stage: the .h3d card holding .labels, .measure, .tip and .note; when: the chip that shows when the prices were checked.
-export function mount(stage, when) {
+// stage: the .h3d card holding .labels, .measure, .tip and .note.
+export function mount(stage) {
   if (mounted) mounted.unmount();
   const labelsEl = stage.querySelector('.labels:not(.measure)'), measureEl = stage.querySelector('.measure'), tipEl = stage.querySelector('.tip'), noteEl = stage.querySelector('.note');
   const m = mounted = { stage, needs: true, sel: null, halo: null, raf: 0, ro: null, timer: 0, note: t => { noteEl.textContent = t; noteEl.classList.toggle('on', !!t); } };
@@ -325,14 +325,6 @@ export function mount(stage, when) {
     clearSel();
     m.note(lost ? 'The 3D view stopped. Reload the page to bring it back.' : '');
     m.needs = true;
-  }
-  // The clock chip: when Hetzner's prices were last checked.
-  function showWhen() {
-    if (!when || !data.checked) return;
-    const t = new Date(data.checked * 1000), today = new Date().toDateString() === t.toDateString();
-    when.querySelector('span').textContent = (today ? '' : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ') + t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    when.title = 'Hetzner’s prices as checked ' + t.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    when.hidden = false;
   }
   function clearSel() { if (m.halo) { m.halo.parent?.remove(m.halo); m.halo = null; } m.sel = null; tipEl.style.display = 'none'; }
 
@@ -429,7 +421,7 @@ export function mount(stage, when) {
       await fetchOffers('high');
       if (mounted !== m) return;
       if (!data.ours) { m.note('No offers yet: the hourly check has not run.'); return; }
-      show(); showWhen();
+      show();
     } catch (_) { if (mounted === m && !view) m.note('The offers could not be loaded.'); }
   }
   function retheme() { if (mounted !== m) return; K = palette(); if (view) show(); }
@@ -471,7 +463,7 @@ export function mount(stage, when) {
   try { ensureRenderer(); } catch (_) { m.note('This browser cannot draw the 3D view.'); return m.unmount; }
   stage.prepend(renderer.domElement);
   m.ro = new ResizeObserver(resize); m.ro.observe(stage); resize();
-  if (data && data.ours) { show(); showWhen(); }
+  if (data && data.ours) { show(); }
   else if (!data) setTimeout(() => { if (mounted === m && !view) m.note('Loading the islands…'); }, 600);
   load();
   m.timer = setInterval(load, 10 * 60 * 1000);
