@@ -1303,7 +1303,7 @@ function setConn(live, text) {
   const running = p => ['queued','building','releasing','waiting','deploying'].includes(p.stage);
   const stageText = p => ({
     queued: 'Queued on GitHub',
-    building: 'Building' + (p.step ? ': ' + p.step : ''),
+    building: 'Building',
     releasing: 'Publishing release',
     waiting: 'Released and waiting to deploy',
     deploying: 'Deploying',
