@@ -87,3 +87,17 @@ func TestSessionLinkFromCommitMessage(t *testing.T) {
 		}
 	}
 }
+
+func TestCommitBodyUnwrapsAndDropsSignOffs(t *testing.T) {
+	cases := map[string]string{
+		"\nThe page waited for a\nfull reload.\n\n- one\n- two\n  wrapped\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01A\n": "The page waited for a full reload.\n\n- one\n- two wrapped",
+		"": "",
+		"\nCo-Authored-By: Claude <noreply@anthropic.com>":           "",
+		"\nNote: this stays, the paragraph has prose too\nafter it.": "Note: this stays, the paragraph has prose too after it.",
+	}
+	for rest, want := range cases {
+		if got := commitBody(rest); got != want {
+			t.Errorf("commitBody(%q) = %q, want %q", rest, got, want)
+		}
+	}
+}

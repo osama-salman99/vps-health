@@ -757,8 +757,34 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
   border-radius:16px; box-shadow:var(--shadow); font-size:.78rem; color:var(--ink-faint); }
 .pipes[hidden] { display:none; }
 .pipe { display:grid; grid-template-columns:9px minmax(0,1.3fr) 5.2em minmax(0,1fr) 7.5em minmax(90px,1.1fr) 9.4em 4.8em;
-  grid-template-areas:"lamp name ver stage at bar time age"; align-items:center; gap:6px 12px; padding:8px 0;
-  color:inherit; text-decoration:none; }
+  grid-template-areas:"lamp name ver stage at bar time age" ". more more more more more more more";
+  align-items:center; gap:6px 12px; padding:8px 0; color:inherit; cursor:pointer;
+  -webkit-tap-highlight-color:transparent; }
+.pipe:focus-visible { outline:2px solid var(--blue-solid); outline-offset:2px; border-radius:8px; }
+/* A tap opens the row: the commit message and a link to the build. The chevron
+   sits after the name, so it takes no column from the figures; it turns at once
+   and the message slides open by easing the row's height from zero. */
+.pipe .pch { display:inline-block; margin-left:-2px; color:var(--ink-faint); font-size:1.05rem; line-height:1;
+  font-weight:700; transition:transform .2s ease, color .16s; }
+.pipe.open .pch { transform:rotate(90deg); color:var(--ink-soft); }
+@media (hover: hover) and (pointer: fine) { .pipe:hover .pch { color:var(--ink); } }
+.pipe:active .pch { color:var(--ink); transition-duration:60ms; }
+/* Collapsed it is zero high; the negative margin takes back the grid's row gap
+   so a closed row is exactly as tall as before. */
+.pipe .pm { grid-area:more; display:grid; grid-template-rows:0fr; margin-top:-6px; cursor:auto;
+  transition:grid-template-rows .22s ease; }
+.pipe.open .pm { grid-template-rows:1fr; }
+.pipe .pm > div { overflow:hidden; min-height:0; }
+.pipe .pmsg { margin:8px 0 0; color:var(--ink-soft); font-size:.82rem; line-height:1.45; overflow-wrap:anywhere; }
+.pipe .pmsg b { display:block; color:var(--ink); font-weight:650; }
+.pipe .pmsg p, .pipe .pmsg ul { margin:6px 0 0; }
+.pipe .pmsg ul { padding-left:1.1em; }
+.pipe .pmsg li::marker { color:var(--ink-faint); }
+.pipe .pgh { display:inline-flex; margin:8px 0 2px; color:var(--ink-soft); text-decoration:none;
+  font-variant-numeric:tabular-nums; }
+.pipe .pgh svg { width:13px; height:13px; }
+@media (hover: hover) and (pointer: fine) { .pipe .pgh:hover { color:var(--ink); } }
+.pipe .pgh:active { color:var(--ink); }
 .pipe + .pipe { border-top:1px solid var(--line-soft); }
 .pipe .lamp { grid-area:lamp; }
 .pipe .pn { grid-area:name; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -795,10 +821,10 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 @media (hover: hover) and (pointer: fine) {
   .pipe [data-tip]:hover::after { opacity:1; visibility:visible; }
 }
-@media (prefers-reduced-motion: reduce) { .pipe .pbar i { transition:none; } }
+@media (prefers-reduced-motion: reduce) { .pipe .pbar i, .pipe .pm, .pipe .pch { transition:none; } }
 @media (max-width:560px) {
   .pipe { grid-template-columns:9px auto minmax(0,1fr) auto 4.8em;
-    grid-template-areas:"lamp name name time time" ". ver stage at age" ". bar bar bar bar"; }
+    grid-template-areas:"lamp name name time time" ". ver stage at age" ". bar bar bar bar" ". more more more more"; }
   .pipe .pv { min-width:4.6em; }   /* the same width on every row, so the stage text after it lines up */
   .pipe .pt { text-align:right; max-width:9em; }
 }
@@ -2798,32 +2824,68 @@ function setConn(live, text) {
     }
     return null;
   };
+  const GH_MARK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>`;
   let list = [];
+  // Rows the owner opened, by push, so a repaint keeps them open.
+  const opened = new Set();
+  const toggle = row => {
+    if (opened.has(row._key)) opened.delete(row._key); else opened.add(row._key);
+    paint();
+  };
   const paint = () => {
     const box = $('pipes');
     if (!box) return;
+    if (!box._wired) {
+      box._wired = true;
+      // The GitHub link and the message itself don't fold the row: text can be selected.
+      box.addEventListener('click', e => {
+        if (e.target.closest('a, .pm')) return;
+        const row = e.target.closest('.pipe'); if (row) toggle(row);
+      });
+      box.addEventListener('keydown', e => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('pipe')) { e.preventDefault(); toggle(e.target); }
+      });
+    }
     setHidden(box, !list.length);
     const now = Date.now() / 1000;
     syncList(box, list.map(p => ({ key: p.name + '|' + p.sha, p })), () => {
-      const a = h('a', 'pipe'); a.target = '_blank'; a.rel = 'noopener';
+      const a = h('div', 'pipe'); a.tabIndex = 0; a.setAttribute('role', 'button');
       const bar = h('span', 'pbar');
       bar.append(h('span'), h('span'));
       bar.children[0].append(h('i')); bar.children[1].append(h('i'));
       a.append(h('span', 'lamp'), h('span', 'pn'), h('span', 'ps'), bar, h('span', 'pe'), h('span', 'pt'), h('span', 'pa'));
       const ico = h('img', 'ico'); ico.alt = ''; ico.hidden = true;
       const ver = h('span', 'chip'); ver.hidden = true;
-      a.children[1].append(ico, h('b'), h('span'));
+      const chev = h('span', 'pch'); chev.textContent = '›'; chev.setAttribute('aria-hidden', 'true');
+      a.children[1].append(ico, h('b'), chev);
       a.append(h('span', 'pv'));
       a.lastChild.append(ver);
+      const gh = h('a', 'chip pgh'); gh.target = '_blank'; gh.rel = 'noopener';
+      const more = h('div', 'pm'); more.append(h('div'));
+      more.firstChild.append(h('div', 'pmsg'), gh);
+      a.append(more);
       return a;
-    }, (a, { p }) => {
+    }, (a, { key, p }) => {
       let B = p.typical_build_sec || 60, D = p.typical_deploy_sec || 60;
       const legs = p.stage === 'live' && liveLegs(p);
       if (legs && legs.b + legs.d > 0) { B = legs.b; D = legs.d; }
       const fail = p.stage.endsWith('_failed');
-      setClass(a, 'pipe' + (p.stage === 'live' ? ' live' : fail ? ' fail' : ''));
-      setAttr(a, 'href', p.url || '/config');
-      setAttr(a, 'title', `${serviceLabel(p.name)} ${p.sha} — open the build on GitHub`);
+      const open = opened.has(key);
+      a._key = key;
+      setClass(a, 'pipe' + (p.stage === 'live' ? ' live' : fail ? ' fail' : '') + (open ? ' open' : ''));
+      setAttr(a, 'aria-expanded', open ? 'true' : 'false');
+      setAttr(a, 'aria-label', `${serviceLabel(p.name)}: ${stageText(p)}`);
+      // Opened: the whole commit message, and the build on GitHub.
+      const [msg, gh] = a.children[8].firstChild.children;
+      setHTML(msg, `<b>${esc(p.title || p.sha)}</b>` + (p.body || '').split('\n\n').filter(Boolean).map(t => {
+        const lines = t.split('\n');
+        // A run of "- " lines is a list; anything else is a paragraph.
+        if (lines.every(l => /^[-*] /.test(l))) return `<ul>${lines.map(l => `<li>${esc(l.slice(2))}</li>`).join('')}</ul>`;
+        return `<p>${lines.map(esc).join('<br>')}</p>`;
+      }).join(''));
+      setAttr(gh, 'href', p.url || '/config');
+      setAttr(gh, 'title', 'Open the build on GitHub');
+      setHTML(gh, GH_MARK + esc(p.sha));
       setClass(a.children[0], 'lamp ' + (running(p) ? 'busy' : fail ? 'down' : 'up'));
       setIcon(a.children[1].children[0], p.name);
       setText(a.children[1].children[1], serviceLabel(p.name));
@@ -2831,7 +2893,6 @@ function setConn(live, text) {
       setHidden(ver, !p.version);
       if (p.version) setHTML(ver, icon('tag') + esc(p.version));
       setAttr(ver, 'title', !p.version ? null : p.tag ? 'Release ' + p.tag : 'Will be released as ' + p.version);
-      setText(a.children[1].children[2], p.title || p.sha);
       setText(a.children[2], stageText(p));
       // How far along each leg is. A leg in progress creeps toward its usual
       // length and stops just short, so a slow one never claims to be done.
@@ -2872,6 +2933,8 @@ function setConn(live, text) {
       const r = await fetch('/api/pipelines', { cache:'no-store' });
       if (!r.ok) return;
       list = await r.json();
+      const keep = new Set(list.map(p => p.name + '|' + p.sha));
+      for (const k of opened) if (!keep.has(k)) opened.delete(k);
       paint();
     } catch (_) {}
   };

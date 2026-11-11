@@ -21,18 +21,21 @@ import (
 // Pipeline is one push on its way to being live, as the Overview shows it.
 type Pipeline struct {
 	Name  string `json:"name"`
-	SHA   string `json:"sha"`          // short commit id
-	Title string `json:"title"`        // first line of the commit message
-	By    string `json:"by,omitempty"` // the Claude session that made the commit, by name
-	URL   string `json:"url"`          // the build on GitHub
+	SHA   string `json:"sha"`   // short commit id
+	Title string `json:"title"` // first line of the commit message
+	// The rest of the commit message, unwrapped into paragraphs (blank-line
+	// separated) and without the sign-off lines, for the row's opened view.
+	Body string `json:"body,omitempty"`
+	By   string `json:"by,omitempty"` // the Claude session that made the commit, by name
+	URL  string `json:"url"`          // the build on GitHub
 	// Stage is queued / building / releasing / waiting (released, deploy not
 	// started) / deploying / live / build_failed / deploy_failed.
-	Stage       string `json:"stage"`
-	Step        string `json:"step,omitempty"`         // the build step running now
-	Tag         string `json:"tag,omitempty"`          // the release, once it exists
+	Stage string `json:"stage"`
+	Step  string `json:"step,omitempty"` // the build step running now
+	Tag   string `json:"tag,omitempty"`  // the release, once it exists
 	// Version is the release number this push gets, "v43": its tag's while it has
 	// one, else the next free number, worked out the way the release step picks it.
-	Version string `json:"version,omitempty"`
+	Version     string `json:"version,omitempty"`
 	Started     int64  `json:"started"`                // when the build started
 	BuiltAt     int64  `json:"built_at,omitempty"`     // when the build (and so the release) finished
 	DeploySince int64  `json:"deploy_since,omitempty"` // when the deploy started
@@ -338,9 +341,9 @@ func pipelineFor(name string, rb repoBuilds, ds deployState, now int64) (Pipelin
 	}
 	r := rb.runs[0]
 	sha := short(r.HeadSHA)
-	title, _, _ := strings.Cut(r.HeadCommit.Message, "\n")
+	title, rest, _ := strings.Cut(r.HeadCommit.Message, "\n")
 	p := Pipeline{
-		Name: name, SHA: sha, Title: title, URL: r.HTMLURL,
+		Name: name, SHA: sha, Title: title, Body: commitBody(rest), URL: r.HTMLURL,
 		Started: ghTime(r.StartedAt), TypicalBuildSec: typicalBuild(rb.runs, rb.jobSec),
 		TypicalDeploySec: ds.deploySec,
 	}
@@ -443,6 +446,54 @@ var sessionLine = regexp.MustCompile(`(?m)^Claude-Session: https://claude\.ai/co
 
 // sessionLink is the id in a commit message's Claude-Session line, or "" for a
 // commit made by hand. The last such line wins, as a rebase can stack them.
+// trailerLine is a "Key: value" sign-off such as Co-Authored-By.
+var trailerLine = regexp.MustCompile(`^[A-Za-z][A-Za-z-]*: \S`)
+
+// commitBody turns what follows a commit's first line into readable text.
+// Commit messages are wrapped at ~72 columns, which on a phone breaks mid-
+// sentence, so the lines of a paragraph are joined back up; a list item ("- "
+// or "* ") keeps its own line. The closing block of sign-offs is dropped.
+func commitBody(rest string) string {
+	blocks := strings.Split(strings.TrimSpace(strings.ReplaceAll(rest, "\r\n", "\n")), "\n\n")
+	if n := len(blocks); n > 0 && allTrailers(blocks[n-1]) {
+		blocks = blocks[:n-1]
+	}
+	var out []string
+	for _, block := range blocks {
+		var lines []string
+		for _, l := range strings.Split(block, "\n") {
+			l = strings.TrimSpace(l)
+			if l == "" {
+				continue
+			}
+			item := strings.HasPrefix(l, "- ") || strings.HasPrefix(l, "* ")
+			if n := len(lines); n > 0 && !item {
+				lines[n-1] += " " + l
+			} else {
+				lines = append(lines, l)
+			}
+		}
+		if len(lines) > 0 {
+			out = append(out, strings.Join(lines, "\n"))
+		}
+	}
+	return strings.Join(out, "\n\n")
+}
+
+func allTrailers(block string) bool {
+	any := false
+	for _, l := range strings.Split(block, "\n") {
+		if l = strings.TrimSpace(l); l == "" {
+			continue
+		}
+		if !trailerLine.MatchString(l) {
+			return false
+		}
+		any = true
+	}
+	return any
+}
+
 func sessionLink(msg string) string {
 	m := sessionLine.FindAllStringSubmatch(msg, -1)
 	if len(m) == 0 {
