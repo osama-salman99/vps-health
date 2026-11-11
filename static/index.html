@@ -384,8 +384,9 @@ body.scrolling .dial .fg { transition:none; }
 .tile .fallback { font-family:var(--display); font-weight:750; color:var(--ink-faint); }
 .app:active .tile { transform:scale(.9); transition-duration:70ms; }
 @media (hover: hover) and (pointer: fine) { .app:hover .tile { box-shadow:var(--shadow-lift); } }
-.app .nm { font-size:.68rem; font-weight:600; color:var(--ink-soft); max-width:calc(100% - 2px); white-space:nowrap;
-  overflow:hidden; text-overflow:ellipsis; letter-spacing:-.012em; }
+/* A name may reach 4px past its cell on each side, so "Home Control" fits at phone width; narrower screens end it in "…". */
+.app .nm { font-size:.66rem; font-weight:600; color:var(--ink-soft); max-width:calc(100% + 8px); white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; letter-spacing:-.02em; }
 /* state marks: calm says nothing; a problem rings the tile and wears a badge */
 .app.down .tile { box-shadow:0 0 0 2.5px var(--red-solid), 0 6px 18px -6px rgba(240,68,56,.55); }
 .app.down .tile img { opacity:.45; filter:grayscale(.6); }
