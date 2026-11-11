@@ -20,6 +20,7 @@
 <script src="/nav.js"></script>
 <link rel="stylesheet" href="/brand.css">
 <style>
+/* ===== copied from today's index.html: base, tab pill, tokens, header ===== */
   :root {
     --bg: #0d1117;
     --panel: #161b22;
@@ -52,499 +53,6 @@
   .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 18px 64px; }
   .mono { font-family: var(--mono); }
   .num { font-variant-numeric: tabular-nums; }
-
-  /* ---------- header ---------- */
-  header {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 14px; flex-wrap: wrap; margin-bottom: 20px;
-  }
-  .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-  .brand h1 { font-size: 1.35rem; font-weight: 650; letter-spacing: -0.01em; }
-  .brand .host { color: var(--ink-faint); font-size: 0.85rem; font-family: var(--mono); }
-  /* wrap on narrow screens: the pill + Claude/QA Reports/Deployments buttons are
-     ~460px wide and were overflowing a ~360px phone viewport, forcing the whole page
-     to scroll horizontally. flex-wrap lets them flow onto a second line; no-op on desktop. */
-  .hactions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
-
-  .pill {
-    display: inline-flex; align-items: center; gap: 7px;
-    padding: 5px 11px; border-radius: 999px;
-    border: 1px solid var(--line); background: var(--panel);
-    font-size: 0.78rem; color: var(--ink-soft); white-space: nowrap;
-  }
-  .pill .lamp { width: 7px; height: 7px; }
-  .pill.live .lamp { background: var(--green); animation: pulse 2s ease-in-out infinite; }
-  .pill.stale { border-color: var(--amber); color: var(--amber); }
-  .pill.stale .lamp { background: var(--amber); animation: none; }
-
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
-
-  .btn {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 6px 12px; border-radius: 6px;
-    border: 1px solid var(--line); background: var(--panel);
-    color: var(--ink-soft); font-size: 0.83rem; font-weight: 550;
-    text-decoration: none; white-space: nowrap;
-    transition: background-color .15s, border-color .15s, color .15s;
-  }
-  @media (hover: hover) and (pointer: fine) {
-      .btn:hover { background: var(--panel-2); border-color: #8b949e; color: var(--ink); }
-  }
-  .btn:active { background: var(--panel-2); border-color: #8b949e; color: var(--ink); transition-duration: 60ms; }
-  a:focus-visible, .btn:focus-visible, .card:focus-visible {
-    outline: 2px solid var(--blue); outline-offset: 2px;
-  }
-
-  /* ---------- verdict ---------- */
-  .verdict {
-    display: flex; align-items: center; gap: 14px;
-    padding: 16px 18px; margin-bottom: 18px;
-    border: 1px solid var(--line); border-left-width: 4px;
-    border-radius: 10px; background: var(--panel);
-  }
-  .pushask {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
-    padding: 12px 14px; margin-bottom: 14px;
-    border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
-    color: var(--ink-soft); font-size: 0.9rem;
-  }
-  .pushask[hidden] { display: none; }
-  .pushbtns { display: flex; gap: 8px; }
-  .pushbtns .btn { font-size: 16px; padding: 7px 14px; }
-  .verdict .glyph {
-    width: 30px; height: 30px; flex: none; border-radius: 50%;
-    display: grid; place-items: center; font-size: 15px; font-weight: 700;
-  }
-  .verdict h2 { font-size: 1.05rem; font-weight: 650; line-height: 1.3; }
-  .verdict p { font-size: 0.85rem; color: var(--ink-faint); margin-top: 1px; }
-
-  .verdict.ok    { border-left-color: var(--green); }
-  .verdict.ok .glyph    { background: var(--green-bg); color: var(--green); }
-  .verdict.ok h2        { color: var(--green); }
-  .verdict.warn  { border-left-color: var(--amber); }
-  .verdict.warn .glyph  { background: var(--amber-bg); color: var(--amber); }
-  .verdict.warn h2      { color: var(--amber); }
-  .verdict.bad   { border-left-color: var(--red); }
-  .verdict.bad .glyph   { background: var(--red-bg); color: var(--red); }
-  .verdict.bad h2       { color: var(--red); }
-  .verdict.busy  { border-left-color: var(--blue); }
-  .verdict.busy .glyph  { background: var(--blue-bg); color: var(--blue); }
-  .verdict.busy h2      { color: var(--blue); }
-  .verdict.idle { border-left-color: var(--line); }
-  .verdict.idle .glyph  { background: var(--panel-2); color: var(--ink-faint); }
-
-  /* ---------- KPI tiles ---------- */
-  .kpis {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 10px; margin-bottom: 26px;
-  }
-  .kpi {
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius: 10px; padding: 12px 14px;
-  }
-  .kpi .l {
-    font-size: 0.7rem; text-transform: uppercase; letter-spacing: .06em;
-    color: var(--ink-faint); font-weight: 600;
-  }
-  .kpi .v { font-size: 1.45rem; font-weight: 700; line-height: 1.25; margin-top: 2px; }
-  .kpi .v small { font-size: 0.8rem; font-weight: 600; color: var(--ink-faint); margin-left: 2px; }
-  .kpi .s { font-size: 0.75rem; color: var(--ink-faint); }
-  .kpi.warn .v { color: var(--amber); }
-  .kpi.bad  .v { color: var(--red); }
-
-  /* ---------- service colours ----------
-     One colour per service, used by both the memory bar and the CPU-by-service
-     chart, so a swatch means the same thing wherever it appears on the page.
-
-     Fourteen of them, because there are thirteen services and every one of them
-     is now named rather than swept into a "smaller services" heap. Seven hues
-     spread evenly round the wheel, each at two darknesses; the paler seven come
-     first, so the services big enough to be seen in the memory bar get the
-     livelier end.
-
-     Fourteen is more than colour alone can honestly carry, and this is measured
-     rather than eyeballed: against the white card all fourteen clear 3:1, none
-     of them is so weak it reads as grey, but the closest pair is about half as
-     far apart as the ideal and closer still to someone who is colour-blind.
-     Which is why nothing here depends on colour alone — every band is named in
-     the key beneath the chart and every slice is named beside the bar. The
-     colour ties a mark to its row; the row says which service it is. */
-  :root {
-    --svc-1:  #0095d5;
-    --svc-2:  #d06829;
-    --svc-3:  #00a49d;
-    --svc-4:  #b167c0;
-    --svc-5:  #aa8400;
-    --svc-6:  #747de2;
-    --svc-7:  #d15d7d;
-    --svc-8:  #006498;
-    --svc-9:  #923e00;
-    --svc-10: #7b3e86;
-    --svc-11: #836100;
-    --svc-12: #4a50a2;
-    --svc-13: #008e86;
-    --svc-14: #933451;
-    --svc-rest:  #8b949e;  /* only if there are ever more services than colours */
-    --sys:       #656c76;  /* everything else running on the VPS */
-
-    /* Free memory and page cache are the same colour one step apart, because
-       they are the same thing to a degree: cache is memory you can have back the
-       moment you ask, you just pay a disk read for it. Grey said "spoken for",
-       which is the opposite of true — and it made the free memory look
-       like the VPS was out of room when 1 GB of it was cache.
-       Both greens clear 3:1 on the panel and sit deltaE 26 apart. */
-    --cache:     #338048;  /* yours when you need it — at the cost of a disk read */
-    --free:      #3fb950;  /* yours right now */
-  }
-
-  /* The bar is vertical: a fixed-width column standing beside its legend. Segment
-     heights come from flex-grow (proportional to the value) so the stack divides
-     whatever height the row settles at — which is the legend's, via stretch — with
-     no dependency on a definite parent height. */
-  /* Memory and Storage sit side by side on a wide screen. Memory keeps its bar on
-     the right, Storage on the left, so the two bars meet in the middle with the
-     legends flanking the outer edges. */
-  /* margin-bottom matches a normal section's, so "Services" below clears the
-     bars instead of crowding them (the bar is taller than the legend on a
-     phone, and section margins don't collapse out of a grid item). */
-  .mem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; margin-bottom: 26px; }
-  .mem-grid > section { margin-bottom: 0; }
-  .mem-row { display: flex; align-items: stretch; gap: 18px; }
-  .mem-row .mem-legend { flex: 1 1 auto; min-width: 0; }   /* legend fills, pushing the bar to the edge */
-  .membar {
-    display: flex; flex-direction: column; gap: 2px;   /* the gap IS the separator — no borders */
-    width: 60px; min-height: 240px; flex: none;        /* fixed width; height stretches to the legend */
-    background: var(--line-soft); border-radius: 6px; overflow: hidden;
-  }
-  /* No easing: the stack is re-laid-out on every frame of one, and the values drift by less than a
-     pixel a second anyway. */
-  .memseg { width: 100%; min-height: 2px; }
-  .memseg:first-child { border-radius: 6px 6px 0 0; }
-  .memseg:last-child  { border-radius: 0 0 6px 6px; }
-
-  /* Cached memory is the same green as Free — it IS free, one disk read away — but
-     hatched so the two still read apart without spending a second hue. The colour
-     is set with background-COLOR (not the shorthand) everywhere so this overlay
-     survives. */
-  .hatch { background-image: repeating-linear-gradient(45deg,
-             rgba(0,0,0,.20) 0 4px, rgba(0,0,0,0) 4px 9px); }
-  @media (prefers-color-scheme: dark) {
-    .hatch { background-image: repeating-linear-gradient(45deg,
-               rgba(0,0,0,.34) 0 4px, rgba(0,0,0,0) 4px 9px); }
-  }
-
-  /* An unstacked, ranked read of the same bar: one row per slice, biggest first,
-     each with a mini proportion bar (scaled to the largest slice) so the order is
-     legible at a glance and the row uses its width instead of stranding the value
-     far to the right. Four fixed columns — swatch, label, bar, value — keep
-     everything aligned like a small horizontal bar chart; inline-grid keeps the
-     whole block only as wide as it needs rather than stretching across the page. */
-  .mem-legend { display: inline-grid;
-    grid-template-columns: auto auto minmax(120px, 1fr) auto;
-    align-items: center; gap: 5px 15px; font-size: 0.8rem; }
-  /* One wrapper per legend row so a row can be patched as a unit; display:contents
-     hands its four cells straight back to the legend's grid, so it lays out
-     exactly as it did when the cells were direct children. */
-  .mem-legend .lrow { display: contents; }
-  .mem-legend .lbl { white-space: nowrap; color: var(--ink-soft); }
-  .mem-legend .rail { height: 7px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
-  .mem-legend .rail > i { display: block; height: 100%; border-radius: 4px; min-width: 2px; }
-  .mem-legend b { justify-self: end; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  /* A full-width hairline (spans every column) between the per-service rows and
-     the system/cache/free rows, so the two groups read apart without a heading. */
-  .mem-legend .legend-div { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 5px 0; }
-
-  /* the swatch that ties a service to its slice */
-  .sw {
-    width: 9px; height: 9px; border-radius: 2px; flex: none;
-    display: inline-block; vertical-align: middle;
-  }
-
-  /* ---------- sections ---------- */
-  section { margin-bottom: 26px; }
-  .sec-head {
-    display: flex; align-items: baseline; justify-content: space-between;
-    gap: 10px; margin-bottom: 11px;
-  }
-  h3 {
-    font-size: 0.75rem; text-transform: uppercase; letter-spacing: .07em;
-    color: var(--ink-faint); font-weight: 650;
-  }
-  .sec-note { font-size: 0.75rem; color: var(--ink-faint); }
-
-  /* ---------- app cards ---------- */
-  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 10px; }
-  .card {
-    display: block; text-decoration: none; color: inherit;
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius: 10px; padding: 13px 15px;
-    transition: border-color .15s, background-color .15s, transform .15s;
-  }
-  @media (hover: hover) and (pointer: fine) {
-      a.card:hover { border-color: #8b949e; background: var(--panel-2); transform: translateY(-1px); }
-  }
-  a.card:active { border-color: #8b949e; background: var(--panel-2); transform: translateY(-1px); transition-duration: 60ms; }
-  .card.down { border-color: rgba(248,81,73,.5); background: linear-gradient(var(--red-bg), var(--red-bg)) , var(--panel); }
-  .card.busy { border-color: rgba(88,166,255,.5); background: linear-gradient(var(--blue-bg), var(--blue-bg)), var(--panel); }
-
-  .card-top { display: flex; align-items: center; gap: 7px; }
-  .card-chev { display: none; }   /* phones open any block in place; wide screens only one with more to show */
-  /* On a wide screen the card stays a link to the service; only a card with a
-     memory split gets a chevron button, which opens it to show the split. */
-  @media (min-width: 561px) {
-    .card[data-more] .card-chev { flex: none; display: inline-flex; align-items: center; justify-content: center;
-      width: 24px; height: 24px; margin-right: -4px; border-radius: 7px; cursor: pointer;
-      color: var(--ink-faint); font-weight: 700; font-size: 1rem; line-height: 1;
-      transition: transform .25s ease, color .15s, background-color .15s; }
-    @media (hover: hover) and (pointer: fine) {
-      .card[data-more] .card-chev:hover { color: var(--ink); background: var(--panel-2); }
-    }
-    .card[data-more] .card-chev:active { color: var(--ink); background: var(--panel-2); transition-duration: 60ms; }
-    .card[aria-expanded="true"] .card-chev { transform: rotate(90deg); }
-    .card:not(.expanded) .split { display: none; }
-  }
-  /* Small GitHub mark → the service's repo. It's a button (not a link) because the
-     card is already an <a>, and its click is stopped from opening the service. */
-  .gh { flex: none; display: inline-flex; align-items: center; justify-content: center;
-    width: 24px; height: 24px; padding: 0; border: none; background: none; cursor: pointer;
-    color: var(--ink-faint); border-radius: 7px; transition: color .15s, background-color .15s; }
-  @media (hover: hover) and (pointer: fine) {
-      .gh:hover { color: var(--ink); background: var(--panel-2); }
-  }
-  .gh:active { color: var(--ink); background: var(--panel-2); transition-duration: 60ms; }
-  .gh:focus-visible { outline: 2px solid var(--green-solid); outline-offset: 1px; }
-  .gh[hidden] { display: none; }
-  .gh svg { display: block; }
-  /* The icon says which service; the lamp says how it is doing. Different jobs,
-     so they stay separate marks rather than one coloured blob. Kept small: the
-     name is the thing being read, and the icon is what your eye lands on first. */
-  .ico { width: 17px; height: 17px; flex: none; display: block; }
-  .ico[hidden] { display: none; }
-  .irow .ico { width: 15px; height: 15px; }
-  .lamp { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--ink-faint); }
-  .lamp.up   { background: var(--green); box-shadow: 0 0 7px rgba(63,185,80,.6); }
-  .lamp.down { background: var(--red);   box-shadow: 0 0 7px rgba(248,81,73,.6); }
-  .lamp.warn { background: var(--amber); box-shadow: 0 0 7px rgba(210,153,34,.6); }
-  .lamp.na   { background: var(--ink-faint); }
-  /* A deploy is the one state that is going somewhere, so it is the one that moves. */
-  .lamp.busy { background: var(--blue); box-shadow: 0 0 7px rgba(88,166,255,.6); animation: pulse 1.1s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .3; } }
-  @media (prefers-reduced-motion: reduce) { .lamp.busy { animation: none; } }
-
-  .card-name { font-weight: 600; font-size: 0.95rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .badge {
-    font-size: 0.66rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
-    text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
-  }
-  .badge.up   { color: var(--green); background: var(--green-bg); }
-  .badge.down { color: var(--red);   background: var(--red-bg); }
-  .badge.warn { color: var(--amber); background: var(--amber-bg); }
-  .badge.na   { color: var(--ink-faint); background: var(--panel-2); }
-  .badge.busy { color: var(--blue);  background: var(--blue-bg); }
-
-  /* How hard a service is stalling on memory (kernel PSI), graded into four
-     levels and shown on every card so the current reading is always there to see —
-     not only during a fire. Calm is deliberately quiet (grey, no fill to speak of)
-     so a healthy fleet does not shout; the ramp then goes cool→warm→hot as it
-     climbs: blue is a note, amber a warning, red is work having stopped. The word
-     is prefixed "mem" so a lone "CALM" is never a mystery. */
-  .load {
-    font-size: 0.66rem; font-weight: 700; padding: 1px 7px 1px 6px; border-radius: 999px;
-    text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
-    display: inline-flex; align-items: center; gap: 5px;
-  }
-  .load.calm   { color: var(--ink-faint); background: var(--panel-2); }
-  .load.light  { color: var(--blue);  background: var(--blue-bg); }
-  .load.medium { color: var(--amber); background: var(--amber-bg); }
-  .load.heavy  { color: var(--red);   background: var(--red-bg); }
-
-  /* An infrastructure row's CPU figure, spaced off its memory figure. */
-  .irow .cpu:not(:empty) { margin-left: .6em; }
-  /* The card's facts: two bars with their figures, then icon chips. */
-  .card-meta { margin-top: 10px; display: flex; flex-direction: column; gap: 7px; }
-  .card-meta:empty { display: none; }
-  .card-meta svg, .pipe svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor;
-    stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .card-meta .gauge { display: flex; align-items: center; gap: 9px; color: var(--ink-faint); }
-  .card-meta .track { flex: 1; min-width: 0; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
-  .card-meta .track i { display: block; height: 100%; border-radius: 3px; transform-origin: left; transform: scaleX(0);
-    transition: transform .6s ease; }
-  .card-meta .m-cpu .track i { background: var(--ink-faint); }
-  .card-meta .num { flex: none; width: 7.4em; text-align: right; font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .card-meta .num b { color: var(--ink); font-weight: 650; }
-  .card-meta .gauge.warn .num b { color: var(--amber); }
-  .card-meta .gauge.bad  .num b { color: var(--red); }
-  .card-meta .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-  .card-meta .chip, .pipe .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 6px; border-radius: 999px;
-    font-size: 0.76rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-soft); background: var(--panel-2); }
-  .card-meta .chip svg, .pipe .chip svg { width: 13px; height: 13px; }
-  .card-meta .chip.fresh { color: var(--blue); background: var(--blue-bg); }
-  .card-meta .chip.warn  { color: var(--amber); background: var(--amber-bg); }
-  .card-meta .chip.bad   { color: var(--red); background: var(--red-bg); }
-  /* A warning chip clears on a tap; it shrinks away rather than blinking out. */
-  .card-meta .chip.seen-able { cursor: pointer; transition: transform .12s ease, opacity .2s ease; }
-  .card-meta .chip.seen-able:active { transform: scale(.92); }
-  .card-meta .chip.going { opacity: 0; transform: scale(.6); pointer-events: none; }
-  @media (hover: hover) and (pointer: fine) {
-    .card-meta .chip.seen-able:hover { filter: brightness(1.1); }
-  }
-  /* The running version as a tag, the way a release is labelled. */
-  .card-ver { margin-top: 8px; align-self: flex-start; font-size: 0.72rem; font-family: var(--mono); color: var(--ink-faint);
-    padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); width: max-content; max-width: 100%; }
-  .card-ver .old { color: var(--amber); }
-  .card-ver .new { color: var(--blue); }
-  /* On a wide screen the version tag and the chips share a line: the tag on the
-     left, the chips (uptime first) pushed to the right. The fold's wrappers step
-     aside (display: contents), so the card lays out every line itself: each takes
-     the full width except the tag and the chips. */
-  @media (min-width: 561px) {
-    .apps .card { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 7px 6px; }
-    .apps .card .card-fold, .apps .card .card-fold-in, .apps .card .card-meta { display: contents; }
-    .apps .card > *, .apps .card .card-meta > *, .apps .card .split { flex: 0 0 100%; min-width: 0; }
-    .apps .card .card-meta > .m-mem { margin-top: 3px; }
-    .apps .card .card-meta > .chips, .apps .card > .card-ver { flex: 0 0 auto; }
-    .apps .card > .card-ver { order: 1; margin-top: 2px; align-self: center; }
-    .apps .card .card-meta > .chips { order: 2; margin-left: auto; }
-    .apps .card .split { order: 3; margin-top: 2px; }
-    .apps .card > .card-up { order: 4; }
-  }
-
-  /* ---------- what is inside a container ---------- */
-  /* The workspace is not a program, it is a machine full of them. Its slice of the
-     bar above gets drawn a second time here, split by what is actually holding it. */
-  .split { margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--line); }
-  .split-bar {
-    display: flex; gap: 2px; height: 8px; margin-bottom: 7px;
-    background: var(--line-soft); border-radius: 4px; overflow: hidden;
-  }
-  .split-bar i { height: 100%; min-width: 2px; }
-  .split-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.72rem; color: var(--ink-faint); }
-  .split-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-  .split-legend b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .split-legend em { font-style: normal; opacity: .7; }   /* the ×3 */
-
-  /* ---------- infra rows ---------- */
-  .infra {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 1px;
-    background: var(--line-soft); border: 1px solid var(--line);
-    border-radius: 10px; overflow: hidden;
-  }
-  .irow {
-    display: flex; align-items: center; gap: 8px;
-    padding: 10px 13px; background: var(--panel);
-    text-decoration: none; color: inherit; font-size: 0.85rem;
-  }
-  @media (hover: hover) and (pointer: fine) {
-      a.irow:hover { background: var(--panel-2); }
-  }
-  a.irow:active { background: var(--panel-2); transition-duration: 60ms; }
-  .irow .lamp, .irow .ico { flex: none; }
-  .irow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .irow .up { font-size: 0.74rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-  /* A sentence-long note (the Hetzner watcher's) would squeeze the name out of
-     the row, so it drops to its own line under the name instead. */
-  .irow.long { display: grid; grid-template-columns: auto auto 1fr; column-gap: 8px; row-gap: 3px; }
-  .irow.long > * { grid-row: 1; }
-  .irow.long .lamp { grid-column: 1; } .irow.long .ico { grid-column: 2; } .irow.long .nm { grid-column: 3; }
-  .irow.long .up:not(.lamp) { grid-column: 3; grid-row: 2; line-height: 1.35; text-wrap: balance; }
-  .irow .up .sw[hidden] { display: none; }
-
-  /* ---------- charts ---------- */
-  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .panel {
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius: 10px; padding: 14px 16px 12px;
-  }
-  .panel-head {
-    display: flex; align-items: baseline; justify-content: space-between;
-    gap: 10px; margin-bottom: 10px;
-  }
-  .panel-head .t { font-size: 0.78rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); }
-  /* A qualifier after a panel's name — how often the numbers underneath are
-     actually read. Written as ordinary words rather than in the title's small
-     capitals, so it reads as a note and not as part of the name. */
-  .panel-head .t .tname + small { margin-left: .45em; }
-  .panel-head .t small { text-transform: none; letter-spacing: 0; font-weight: 500; opacity: .85; white-space: nowrap; }
-  /* On a phone the name and its qualifier need two lines; break between them
-     rather than through the middle of the name. */
-  .panel-head .t .tname { white-space: nowrap; }
-  .panel-head .v { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .panel-head .v small { font-size: 0.75rem; color: var(--ink-faint); font-weight: 600; }
-  .chart { position: relative; height: 132px; }
-  .chart canvas { width: 100%; height: 100%; display: block; }
-
-  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 9px; font-size: 0.74rem; color: var(--ink-faint); }
-  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
-  .legend b { color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
-
-  /* The key under the CPU-by-service chart. Every service is named there, which
-     is a dozen rows and more — far too many for the wrapping line of text the
-     other charts use, where each entry starts wherever the one before it ended.
-     A grid instead: swatch, name and figure each get a column, so the swatches
-     line up down one edge and the figures down the other, and the rows flow into
-     as many columns as the panel is wide enough to hold. */
-  .svc-key {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 2px 24px; margin-top: 12px; font-size: 0.75rem;
-  }
-  .svc-key .krow {
-    display: grid; grid-template-columns: 9px minmax(0, 1fr) auto;
-    align-items: center; gap: 8px; padding: 1px 0;
-  }
-  .svc-key i { width: 9px; height: 9px; border-radius: 2px; }
-  .svc-key .lbl { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .svc-key b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-  /* Idle all minute: still listed, but quietened so the busy ones carry the eye. */
-  .svc-key .quiet { opacity: .45; }
-
-  /* per-core strip — one bar per core, so a single pegged core is visible even
-     when the overall line looks calm */
-  .cores-wrap {
-    display: flex; align-items: center; gap: 12px;
-    margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line-soft);
-  }
-  .cores-label {
-    font-size: 0.66rem; text-transform: uppercase; letter-spacing: .06em;
-    color: var(--ink-faint); font-weight: 650; flex: none;
-  }
-  .cores { display: flex; gap: 10px; flex: 1; min-width: 0; }
-  .core { flex: 1; min-width: 0; }
-  .core-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-  /* Bars slide into place with a transform (the fill is full-width and pushed left by what is
-     missing), so easing them never re-lays-out the page; easing their width did, every frame. */
-  .core-bar i { display: block; height: 100%; width: 100%; background: var(--blue); border-radius: 3px;
-    transform: translateX(calc(var(--p, 0%) - 100%)); transition: transform .5s linear, background-color .5s linear; }
-  .core-bar i.warn { background: var(--amber); }
-  .core-bar i.bad  { background: var(--red); }
-  .core-l { font-size: 0.68rem; color: var(--ink-faint); margin-top: 5px; text-align: center; font-variant-numeric: tabular-nums; }
-
-  /* meters (memory + disk) */
-  .meter { height: 7px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
-  .meter i { display: block; height: 100%; width: 100%; border-radius: 4px; background: var(--green);
-    transform: translateX(calc(var(--p, 0%) - 100%)); transition: transform .8s ease, background-color .8s ease; }
-  .meter i.warn { background: var(--amber); }
-  .meter i.bad  { background: var(--red); }
-
-  .disks { display: flex; flex-direction: column; gap: 15px; }
-  .disk-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-  .disk-m { font-size: 0.9rem; font-weight: 600; }
-  .disk-d { font-size: 0.72rem; color: var(--ink-faint); font-family: var(--mono); margin-left: 6px; }
-  .disk-s { font-size: 0.78rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-  .disk-f { font-size: 0.72rem; color: var(--ink-faint); margin-top: 4px; font-variant-numeric: tabular-nums; }
-
-  .empty { color: var(--ink-faint); font-size: 0.85rem; padding: 16px; text-align: center; }
-  .foot { margin-top: 22px; font-size: 0.72rem; color: var(--ink-faint); text-align: center; }
-
-  @media (max-width: 860px) {
-    .charts { grid-template-columns: 1fr; }
-    .mem-grid { grid-template-columns: 1fr; }
-    .wrap { padding: 18px 13px 48px; }
-    .verdict { padding: 14px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation: none !important; transition: none !important; }
-  }
-
 /* Tab pill. The pill is its own element behind the links, not the current
    link's background, so the text never moves or squashes. On a tab switch it
    slides from the tapped moment, not once the new page has arrived: nav.js moves
@@ -596,15 +104,6 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 .nav.steer .navpill { transition:left .34s cubic-bezier(.3,1.3,.5,1), width .22s ease, scale .2s ease, background .2s ease, box-shadow .2s ease; }
 .nav.dragging .navpill { transition:width .22s ease, scale .2s ease; scale:1.07; }
 @media (prefers-reduced-motion: reduce) { .nav.steer .navpill, .nav.steer .navink, .nav.steer .navink > div { transition:none; } }
-</style>
-
-<style>
-/* ============================================================
-   Fresh — a friendly, light "health app" look
-   Rounded display type, soft white cards, gentle shadows and a
-   cheerful green. Replaces the earlier dense terminal styling;
-   keeps every class name + DOM id the dashboard JS relies on.
-   ============================================================ */
 :root {
   color-scheme:light;
   --bg:#f3f7f4; --bg-2:#e9f0ec;
@@ -661,92 +160,330 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 }
 .navlink:active { color:var(--ink); background:var(--panel-2); transition-duration: 60ms; }
 .navlink.current { color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); }
-.navlink:focus-visible { outline:2px solid var(--green-solid); outline-offset:2px; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme:dark;
+    --bg:#0e1411; --bg-2:#131b17; --panel:#161e1a; --panel-2:#1c2621; --panel2:#1c2621;
+    --line:#26312b; --line-soft:#1f2924;
+    --ink:#e4ede7; --ink-soft:#a2b1a8; --soft:#a2b1a8; --ink-faint:#85948b; --faint:#85948b;
+    --green:var(--brand-ink); --green-bg:rgba(52,199,89,.15);
+    --amber:#f2b04f; --amber-bg:rgba(245,165,36,.15);
+    --red:#ff7a6e; --red-bg:rgba(240,68,56,.15);
+    --blue:#7aa7ff; --blue-bg:rgba(59,130,246,.16);
+    --pink:#e67fc0; --cyan:#3cc4b6; --signal:#30d158;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
+    --shadow-lift:0 2px 6px rgba(0,0,0,.35), 0 16px 32px -14px rgba(0,0,0,.7);
+  }
+  body { background:
+      radial-gradient(900px 380px at 88% -120px, rgba(52,199,89,.10), transparent 70%),
+      radial-gradient(760px 320px at 6% -80px, rgba(59,130,246,.08), transparent 70%),
+      var(--bg); }
+  header.console { background:#0e1411; }
+}
+/* Six tabs fit on one line on a phone only with tighter spacing. */
+/* The tabs are icons (nav.js draws them). They sit on the left, and Configs
+   alone on the right. */
+header.console .nav { flex:1 1 auto; }
+.navlink { display:inline-flex; align-items:center; justify-content:center; }
+.navlink svg { width:18px; height:18px; display:block; fill:currentColor; }
+.navlink[href="/config"] { margin-left:auto; }
+@media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:2px; }
+  .navlink{ padding:8px 12px; } }
+body { height:100vh; height:100dvh; overflow:hidden; margin:0; }
+.wrap { height:100vh; height:100dvh; padding-bottom:0; display:flex; flex-direction:column; }
+/* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
+   anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the
+   real height there, so the body and the page take that instead (as Care does), and the badge is
+   lowered by the same difference. */
+@media (display-mode: standalone) {
+  html, body { overflow:hidden; }
+  body { height:100vh; }
+  .wrap { position:absolute; top:0; left:0; right:0; height:100vh; margin:0 auto; }
+  html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh); }
+}
 
-/* live pill — the stream-freshness badge. It lives in the Overview hero (the
-   verdict card), not the nav, so the header stays identical on every page and
-   nothing appears/disappears there when switching tabs. */
-#verdict { position:relative; }
-#verdict .pill { margin-left:auto; align-self:flex-start; }
-.pill { border:1px solid var(--line); background:var(--panel); color:var(--ink-soft);
-  border-radius:999px; padding:6px 13px 6px 10px; font-size:.76rem; font-weight:600; box-shadow:var(--shadow);
-  white-space:nowrap; }
-.pill .lamp { width:8px; height:8px; }
+/* ---- fixed header, scrolling page ----
+   The window itself never scrolls: the header stays put and only #page under it moves, so the
+   scroll bar runs beside the content, not the whole dashboard. #page spans the full window width
+   (negative margins, matching padding) so it scrolls from anywhere across the screen; its scroll
+   bar is hidden, and swiping or the wheel still scrolls it. */
+header.console { flex:none; position:relative; margin-bottom:0; }
+/* As an iPhone home-screen app, iOS 27 blurs the top ~98pt of the screen on its own; start the
+   header lower so the name and tabs sit below that band, as Transport does. */
+@media (display-mode:standalone) and (orientation:portrait) {
+  header.console { padding-top:calc(12px + 1.75rem); }
+}
+#page {
+  flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;
+  margin:0 calc(50% - 50vw); padding:22px calc(50vw - 50%) calc(84px + env(safe-area-inset-bottom));
+  /* Rows fade out under the header instead of being cut off at a hard line. */
+  -webkit-mask-image:linear-gradient(to bottom, transparent, #000 14px);
+  mask-image:linear-gradient(to bottom, transparent, #000 14px);
+}
+#page::-webkit-scrollbar{display:none}
+
+
+@media (max-width:560px){
+  header.console .host { display:none; }
+  header.console .nav { width:100%; margin-left:0; }
+}
+
+:root {
+  --svc-1:#0095d5; --svc-2:#d06829; --svc-3:#00a49d; --svc-4:#b167c0; --svc-5:#aa8400; --svc-6:#747de2;
+  --svc-7:#d15d7d; --svc-8:#006498; --svc-9:#923e00; --svc-10:#7b3e86; --svc-11:#836100; --svc-12:#4a50a2;
+  --svc-13:#008e86; --svc-14:#933451; --sys:#656c76; --cache:#338048; --free:#3fb950;
+  --tile:#ffffff; --tile-line:#e3ebe6; --ring-track:#e6eee9; --scrim:rgba(14,24,18,.32);
+  --ease-sheet:cubic-bezier(.32,.72,0,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --tile:#1b2520; --tile-line:#2a3730; --ring-track:#222d27; --scrim:rgba(0,0,0,.55); }
+}
+#page { padding-top:16px; padding-bottom:calc(52px + env(safe-area-inset-bottom)); }
+#page > * + * { margin-top:10px; }
+#page > .pushask[hidden] + * { margin-top:0; }
+svg.i { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6;
+  stroke-linecap:round; stroke-linejoin:round; display:block; }
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:inherit;
+  -webkit-tap-highlight-color:transparent; }
+.lamp { width:8px; height:8px; border-radius:50%; flex:none; display:inline-block; background:var(--ink-faint); }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); }
+
+/* chips: an icon and a few characters, never a bare word */
+.chip { display:inline-flex; align-items:center; gap:4px; padding:3px 8px 3px 6px; border-radius:999px;
+  font-size:.74rem; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums;
+  color:var(--ink-soft); background:var(--panel-2); }
+.chip svg.i { width:13px; height:13px; }
+.chip.ok { color:var(--green); background:var(--green-bg); }
+.chip.warn { color:var(--amber); background:var(--amber-bg); }
+.chip.bad { color:var(--red); background:var(--red-bg); }
+.chip.busy { color:var(--blue); background:var(--blue-bg); }
+.chip.mono { font-family:var(--mono); font-weight:600; font-size:.72rem; }
+
+/* ---- push banner, one slim line ---- */
+.pushask { display:flex; align-items:center; gap:10px; padding:9px 10px 9px 14px; border-radius:16px;
+  background:var(--panel); border:1px solid var(--line); color:var(--ink-soft); font-size:.86rem; }
+.pushask[hidden] { display:none; }
+.pushask .t { flex:1; min-width:0; }
+.pushask .on { padding:6px 12px; border-radius:999px; background:var(--green-solid); color:#fff; font-weight:700; font-size:16px; }
+.pushask .x { width:30px; height:30px; display:grid; place-items:center; border-radius:50%; color:var(--ink-faint); }
+
+/* ---- verdict ---- */
+.hero { padding:11px 11px 11px 12px; }
+.hero-top { display:flex; align-items:center; gap:12px; }
+.glyph { width:38px; height:38px; border-radius:12px; flex:none; display:grid; place-items:center; }
+.glyph svg.i { width:20px; height:20px; stroke-width:2.2; }
+.hero h2 { font-family:var(--display); font-size:1.2rem; font-weight:750; letter-spacing:-.02em; line-height:1.15; }
+.hero .sub { color:var(--ink-faint); font-size:.82rem; margin-top:1px; }
+.hero .ht { flex:1; min-width:0; }
+.hero.ok { background:linear-gradient(115deg,#ecfaf2,var(--panel) 62%); border-color:#cdeeda; }
+.hero.ok .glyph { background:var(--green-bg); color:var(--green); } .hero.ok h2 { color:var(--green); }
+.hero.warn { background:linear-gradient(115deg,#fdf4e6,var(--panel) 62%); border-color:#f4e2c0; }
+.hero.warn .glyph { background:var(--amber-bg); color:var(--amber); } .hero.warn h2 { color:var(--amber); }
+.hero.bad { background:linear-gradient(115deg,#fdeeec,var(--panel) 62%); border-color:#f6d3ce; }
+.hero.bad .glyph { background:var(--red-bg); color:var(--red); } .hero.bad h2 { color:var(--red); }
+@media (prefers-color-scheme: dark) {
+  .hero.ok { background:linear-gradient(115deg, rgba(52,199,89,.16), var(--panel) 62%); border-color:#1f4a34; }
+  .hero.warn { background:linear-gradient(115deg, rgba(245,165,36,.16), var(--panel) 62%); border-color:#4d3c1c; }
+  .hero.bad { background:linear-gradient(115deg, rgba(240,68,56,.16), var(--panel) 62%); border-color:#55291f; }
+}
+.pill { display:inline-flex; cursor:pointer; align-items:center; gap:7px; align-self:flex-start; border:1px solid var(--line);
+  background:var(--panel); color:var(--ink-soft); border-radius:999px; padding:5px 11px 5px 9px; font-size:.74rem;
+  font-weight:650; white-space:nowrap; }
 .pill.live { color:var(--green); }
-.pill.live .lamp { background:var(--green-solid); box-shadow:0 0 0 3px rgba(52,199,89,.2);
-  animation:breathe 2.4s ease-in-out infinite; }
-.pill.stale { color:var(--amber); }
-.pill.stale .lamp { background:var(--amber-solid); box-shadow:none; animation:none; }
+.pill:active { background:var(--panel-2); }
+@media (hover: hover) and (pointer: fine) { .pill:hover { background:var(--panel-2); } }
+.pill.live .lamp { background:var(--green-solid); box-shadow:0 0 0 3px rgba(52,199,89,.2); animation:breathe 2.4s ease-in-out infinite; }
+.pill.stale { color:var(--amber); } .pill.stale .lamp { background:var(--amber-solid); }
 @keyframes breathe { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(.78);opacity:.55} }
 
-/* ---- hero verdict ---- */
-.verdict { gap:18px; padding:22px 24px; align-items:center;
-  border:1px solid var(--line); border-left:1px solid var(--line);
-  border-radius:22px; background:var(--panel); box-shadow:var(--shadow); }
-.verdict .glyph { width:52px; height:52px; border-radius:16px; font-size:24px; font-weight:800; flex:none; }
-.verdict h2 { font-family:var(--display); font-size:1.4rem; font-weight:750; letter-spacing:-.02em; line-height:1.2; }
-.verdict p { color:var(--ink-soft); font-size:.9rem; margin-top:3px; }
-.verdict.ok   { background:linear-gradient(115deg,#ecfaf2,#ffffff 62%); border-color:#cdeeda; }
-.verdict.ok .glyph { background:var(--green-bg); color:var(--green); }
-.verdict.ok h2 { color:var(--green); }
-.verdict.warn { background:linear-gradient(115deg,#fdf4e6,#ffffff 62%); border-color:#f4e2c0; }
-.verdict.warn .glyph { background:var(--amber-bg); color:var(--amber); }
-.verdict.warn h2 { color:var(--amber); }
-.verdict.bad  { background:linear-gradient(115deg,#fdeeec,#ffffff 62%); border-color:#f6d3ce; }
-.verdict.bad .glyph { background:var(--red-bg); color:var(--red); }
-.verdict.bad h2 { color:var(--red); }
-.verdict.busy { background:linear-gradient(115deg,#ecf2fe,#ffffff 62%); border-color:#cfe0fb; }
-.verdict.busy .glyph { background:var(--blue-bg); color:var(--blue); }
-.verdict.busy h2 { color:var(--blue); }
-.verdict.idle .glyph { background:var(--panel-2); color:var(--ink-faint); }
+/* the problems, one tappable row each, only while they apply */
+.issues { margin-top:11px; display:flex; flex-direction:column; gap:6px; }
+.issues:empty { display:none; }
+.issue { display:flex; align-items:center; gap:10px; width:100%; padding:8px 8px 8px 9px; border-radius:13px;
+  background:var(--panel); border:1px solid var(--line); transition:background-color .15s, transform .12s; }
+.issue .ic { width:28px; height:28px; border-radius:9px; display:grid; place-items:center; flex:none; }
+.issue .ic img { width:18px; height:18px; display:block; }
+.issue.bad .ic { background:var(--red-bg); color:var(--red); }
+.issue.warn .ic { background:var(--amber-bg); color:var(--amber); }
+.issue .lbl { flex:1; min-width:0; font-weight:650; font-size:.9rem; color:var(--ink);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.issue .chips { display:flex; gap:5px; flex:none; }
+.chev { width:14px; height:14px; color:var(--ink-faint); flex:none; }
+.issue:active { background:var(--panel-2); transform:scale(.985); transition-duration:60ms; }
+@media (hover: hover) and (pointer: fine) { .issue:hover { background:var(--panel-2); } }
 
-/* ---- KPI stat tiles ---- */
-.kpis { gap:12px; }
-.kpi { background:var(--panel); border:1px solid var(--line); border-radius:16px;
-  padding:15px 16px 14px; box-shadow:var(--shadow); }
-.kpi .l { font-family:var(--sans); font-size:.77rem; font-weight:650; letter-spacing:0; text-transform:none;
-  color:var(--ink-faint); display:flex; align-items:center; gap:7px; }
-.kpi .l::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--green-solid); flex:none; }
-#kpi-mem  .l::before { background:#3b82f6; }
-#kpi-disk .l::before { background:#7c6cf0; }
-#kpi-load .l::before { background:#f5a524; }
-#kpi-up   .l::before { background:#0fb9b1; }
-.kpi .v { font-family:var(--display); font-size:1.7rem; font-weight:750; letter-spacing:-.02em;
-  color:var(--ink); margin-top:6px; font-variant-numeric:tabular-nums; }
-.kpi .v small { font-family:var(--display); font-size:.85rem; font-weight:650; color:var(--ink-faint); }
-.kpi .s { font-size:.75rem; color:var(--ink-faint); margin-top:1px; }
-.kpi.warn { border-color:#f0dcb0; } .kpi.warn .v { color:var(--amber); }
-.kpi.bad  { border-color:#f3cdc7; } .kpi.bad .v { color:var(--red); }
-/* The tiles flow into as many 150px columns as fit (gap 12px), so Uptime, the fifth, can end up
-   with empty space beside it. It stretches over the rest of its row instead: alone on its row at
-   two or four columns, beside Load at three. At five it shares the row and keeps one column. */
-.kpis { container-type:inline-size; }
-@container (max-width:473.98px) { #kpi-up { grid-column:1 / -1; } }
-@container (min-width:474px) and (max-width:635.98px) { #kpi-up { grid-column:span 2; } }
-@container (min-width:636px) and (max-width:797.98px) { #kpi-up { grid-column:1 / -1; } }
+/* ---- rings ---- */
+.rings { display:grid; grid-template-columns:repeat(4,1fr); padding:10px 4px 8px; }
+.ring { display:flex; flex-direction:column; align-items:center; gap:4px; padding:3px 0 2px; border-radius:14px;
+  transition:transform .12s, background-color .15s; }
+.ring:active { transform:scale(.95); background:var(--panel-2); transition-duration:60ms; }
+@media (hover: hover) and (pointer: fine) { .ring:hover { background:var(--panel-2); } }
+/* The ring and its figure share one grid cell: nothing positioned, nothing on its own layer. */
+.dial { display:grid; width:62px; height:62px; }
+.dial > * { grid-area:1 / 1; }
+.dial svg { width:62px; height:62px; transform:rotate(-90deg); }
+.dial circle { fill:none; stroke-linecap:round; }
+.dial .tr { stroke:var(--ring-track); }
+.dial .fg { stroke:var(--green-solid); transition:stroke-dashoffset .8s cubic-bezier(.33,.9,.4,1); }
+.dial .fg2 { stroke:var(--green-solid); opacity:.55; }
+.dial .fg2.warn { stroke:var(--amber-solid); } .dial .fg2.bad { stroke:var(--red-solid); }
+.ring.warn .fg { stroke:var(--amber-solid); }
+.ring.bad .fg { stroke:var(--red-solid); }
+.dial .v { align-self:center; justify-self:center; text-align:center; line-height:1; }
+.dial .v b { display:block; font-family:var(--display); font-size:1.02rem; font-weight:750; letter-spacing:-.02em;
+  color:var(--ink); font-variant-numeric:tabular-nums; }
+.dial .v b small { font-size:.62rem; font-weight:700; color:var(--ink-faint); margin-left:1px; }
+.dial .v span { display:block; font-size:.58rem; font-weight:700; color:var(--ink-faint); margin-top:1px; }
+.ring.two .v b { font-size:.9rem; }
+.ring.warn .v b { color:var(--amber); } .ring.bad .v b { color:var(--red); }
+.ring .rl { font-size:.78rem; font-weight:650; color:var(--ink-soft); }
+body.scrolling .dial .fg { transition:none; }
 
-/* ---- Claude usage strip ----
-   The two quota bars from the Claude tab, shrunk to one slim line under the
-   tiles: a glance at how much is left, not a second copy of that page. The
-   dot is the account's status (green, amber when warned, red when over). */
-.quota { display:flex; flex-wrap:wrap; align-items:center; gap:8px 36px; margin:-14px 0 26px;
-  padding:10px 16px; background:var(--panel); border:1px solid var(--line); border-radius:16px;
-  box-shadow:var(--shadow); color:var(--ink-faint); text-decoration:none; font-size:.78rem; }
-.quota[hidden] { display:none; }
-.quota .ql { font-weight:650; display:flex; align-items:center; gap:7px; white-space:nowrap; }
-.quota .ql::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--green-solid); }
-.quota.warn .ql::before { background:var(--amber-solid); }
-.quota.bad  .ql::before { background:var(--red-solid); }
-/* Fixed columns, so the two bars line up even when one reset reads "2h 50m"
-   and the other "5d 8h". */
-.quota .qw { display:grid; grid-template-columns:3.6em 5.2em minmax(36px,1fr) 7.4em; align-items:center;
-  gap:8px; flex:1 1 280px; min-width:0; white-space:nowrap; }
-.quota .qw > span:last-child { text-align:right; }
-.quota .qw b { font-family:var(--display); font-weight:750; color:var(--ink); font-variant-numeric:tabular-nums; }
-/* The bar itself is the shared one from usage.js; this only gives it the
-   page's colours. */
-.quota usage-bar { --ub-track:var(--line-soft); --ub-ok:var(--green-solid);
-  --ub-warn:var(--amber-solid); --ub-bad:var(--red-solid); }
+/* ---- deploys strip ---- */
+.ship { padding:4px 12px; }
+.ship[hidden] { display:none; }
+.shiprow { display:grid; grid-template-columns:30px minmax(0,1fr) auto; grid-template-areas:"ic nm ch" "ic bar bar";
+  align-items:center; gap:4px 10px; width:100%; padding:9px 0; }
+.shiprow + .shiprow { border-top:1px solid var(--line-soft); }
+.shiprow .ic { grid-area:ic; width:30px; height:30px; border-radius:9px; background:var(--tile);
+  border:1px solid var(--tile-line); display:grid; place-items:center; }
+.shiprow .ic img { width:19px; height:19px; }
+.shiprow .nm { grid-area:nm; min-width:0; display:flex; align-items:baseline; gap:8px; white-space:nowrap; overflow:hidden; }
+.shiprow .nm b { font-family:var(--display); font-weight:700; font-size:.95rem; color:var(--ink); }
+.shiprow .nm span { font-size:.78rem; color:var(--ink-faint); overflow:hidden; text-overflow:ellipsis; }
+.shiprow.run .nm span { color:var(--blue); }
+.shiprow.live .nm span { font-family:var(--mono); font-size:.72rem; }
+.shiprow .ch { grid-area:ch; display:flex; gap:5px; }
+.shiprow .bar { grid-area:bar; display:flex; gap:3px; }
+.shiprow .bar > span { height:5px; border-radius:3px; background:var(--line-soft); overflow:hidden; }
+.shiprow .bar i { display:block; height:100%; border-radius:3px; background:var(--blue-solid);
+  transform:translateX(calc(var(--p,0%) - 100%)); transition:transform 1s linear; }
+.shiprow.live .bar i { background:var(--green-solid); }
+.shiprow.fail .bar i { background:var(--red-solid); }
+.shiprow:active { opacity:.7; }
+
+/* ---- home screen ---- */
+.sh { display:flex; align-items:center; gap:8px; margin:20px 2px 10px; }
+#page > .sh { margin-top:20px; }
+.sh h3 { font-family:var(--display); font-size:1rem; font-weight:700; letter-spacing:-.01em; color:var(--ink); margin-right:auto; }
+.home { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:14px 0; }
+#page > .home { margin-top:18px; }
+/* infrastructure sits in a dock under the apps, like the bar at the foot of a home screen */
+.dock { padding:10px 0 8px; border-radius:24px; background:color-mix(in srgb, var(--ink) 5%, transparent); border:1px solid var(--line-soft); margin-top:20px !important; }
+@media (prefers-color-scheme: dark) { .dock { background:var(--panel-2); } }
+.dock .tile { box-shadow:none; }
+.app { display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0; padding:0; }
+.tile { width:52px; height:52px; border-radius:15px; display:grid; place-items:center; position:relative;
+  background:var(--tile); border:1px solid var(--tile-line); box-shadow:var(--shadow);
+  transition:transform .14s ease, box-shadow .2s; }
+.tile img { width:30px; height:30px; display:block; }
+.tile img[hidden] { display:none; }
+.tile .fallback { font-family:var(--display); font-weight:750; color:var(--ink-faint); }
+.app:active .tile { transform:scale(.9); transition-duration:70ms; }
+@media (hover: hover) and (pointer: fine) { .app:hover .tile { box-shadow:var(--shadow-lift); } }
+.app .nm { font-size:.68rem; font-weight:600; color:var(--ink-soft); max-width:calc(100% - 2px); white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; letter-spacing:-.012em; }
+/* state marks: calm says nothing; a problem rings the tile and wears a badge */
+.app.down .tile { box-shadow:0 0 0 2.5px var(--red-solid), 0 6px 18px -6px rgba(240,68,56,.55); }
+.app.down .tile img { opacity:.45; filter:grayscale(.6); }
+.app.down .nm { color:var(--red); font-weight:700; }
+.app.busy .tile { box-shadow:0 0 0 2.5px var(--blue-solid), 0 6px 18px -6px rgba(59,130,246,.55); }
+.app.busy .nm { color:var(--blue); font-weight:700; }
+.app.warn .tile { box-shadow:0 0 0 2px var(--amber-solid); }
+.app.off .tile { opacity:.42; filter:grayscale(1); box-shadow:none; }
+.badge { position:absolute; top:-6px; right:-6px; min-width:20px; height:20px; padding:0 5px; border-radius:10px;
+  display:grid; place-items:center; font-size:.68rem; font-weight:800; color:#fff; line-height:1;
+  background:var(--red-solid); box-shadow:0 0 0 2px var(--bg); font-variant-numeric:tabular-nums; }
+.badge svg.i { width:12px; height:12px; stroke-width:2.4; }
+.badge.warn { background:var(--amber-solid); }
+.badge.busy { background:var(--blue-solid); }
+.badge.busy svg { animation:spin 1.6s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.foot { display:flex; justify-content:center; gap:8px; margin-top:22px !important; }
+.foot .btn { display:inline-flex; align-items:center; gap:6px; padding:7px 13px 7px 11px; border-radius:999px;
+  border:1px solid var(--line); background:var(--panel); color:var(--ink-soft); font-size:.8rem; font-weight:650; }
+.foot .btn:active { background:var(--panel-2); transition-duration:60ms; }
+@media (hover: hover) and (pointer: fine) { .foot .btn:hover { color:var(--ink); background:var(--panel-2); } }
+
+/* ---- the sheet ----
+   It lives inside .wrap (absolute, the full 100vh), not position:fixed, because a home-screen app
+   cuts fixed layers off at 812 of 874. It slides on transform only and drops the transform once it
+   has landed, so the live figures inside it sit on no layer of their own while you read them. */
+.layer { position:absolute; inset:0; z-index:50; visibility:hidden; pointer-events:none; }
+.layer.on { visibility:visible; pointer-events:auto; }
+.scrim { position:absolute; inset:0; background:var(--scrim); opacity:0; transition:opacity .3s ease; }
+.layer.open .scrim { opacity:1; }
+.sheet { position:absolute; left:0; right:0; bottom:0; max-width:620px; margin:0 auto;
+  max-height:calc(100% - 64px - env(safe-area-inset-top)); display:flex; flex-direction:column;
+  background:var(--panel); border-radius:26px 26px 0 0; box-shadow:0 -10px 40px -10px rgba(0,0,0,.35);
+  transform:translateY(105%); transition:transform .42s var(--ease-sheet); }
+.layer.open .sheet { transform:translateY(0); }
+.layer.open.rest .sheet { transform:none; transition:none; }
+.layer.drag .sheet { transition:none; }
+.grab { flex:none; padding:8px 0 4px; touch-action:none; cursor:grab; }
+.grab::before { content:""; display:block; width:38px; height:5px; border-radius:3px; margin:0 auto; background:var(--line); }
+.sheet-in { overflow-y:auto; overscroll-behavior:contain; padding:6px 20px calc(26px + env(safe-area-inset-bottom)); }
+.sx { position:absolute; top:12px; right:14px; width:32px; height:32px; border-radius:50%; display:grid; place-items:center;
+  background:var(--panel-2); color:var(--ink-soft); }
+.sx:active { transform:scale(.92); }
+.s-head { display:flex; align-items:center; gap:13px; padding-right:40px; touch-action:none; }
+.s-head .tile { width:50px; height:50px; border-radius:14px; box-shadow:none; flex:none; }
+.s-head .tile img { width:29px; height:29px; }
+.s-head .glyph { width:50px; height:50px; border-radius:14px; background:var(--panel-2); color:var(--ink-soft); }
+.s-head h2 { font-family:var(--display); font-size:1.35rem; font-weight:750; letter-spacing:-.02em; line-height:1.15; color:var(--ink); }
+.s-head .chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; }
+.s-big { font-family:var(--display); font-weight:750; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.s-sec { margin-top:20px; }
+.s-sec h4 { font-size:.72rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--ink-faint); margin-bottom:9px; }
+.s-acts { display:flex; gap:8px; margin-top:16px; }
+.s-acts a { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:10px 12px;
+  border-radius:13px; background:var(--panel-2); color:var(--ink); text-decoration:none; font-weight:650; font-size:.88rem; }
+.s-acts a.primary { background:var(--green-solid); color:#fff; }
+.s-acts a:active { opacity:.75; }
+.callout { display:flex; align-items:center; gap:10px; margin-top:16px; padding:11px 13px; border-radius:14px; font-size:.86rem; font-weight:600; }
+.callout.bad { background:var(--red-bg); color:var(--red); }
+.callout.warn { background:var(--amber-bg); color:var(--amber); }
+.callout.busy { background:var(--blue-bg); color:var(--blue); }
+.callout svg.i { width:18px; height:18px; }
+/* gauge rows: icon, bar, figure */
+.g { display:grid; grid-template-columns:18px minmax(0,1fr) auto; align-items:center; gap:10px; color:var(--ink-faint); }
+.g + .g { margin-top:11px; }
+.track { height:8px; border-radius:4px; background:var(--panel-2); overflow:hidden; }
+.track i { display:block; height:100%; border-radius:4px; background:var(--green-solid); transform-origin:left; }
+.track i.warn { background:var(--amber-solid); } .track i.bad { background:var(--red-solid); }
+.track i.dim { background:var(--ink-faint); }
+.g .n { font-size:.82rem; font-variant-numeric:tabular-nums; white-space:nowrap; min-width:6.4em; text-align:right; }
+.g .n b { color:var(--ink); font-weight:700; }
+/* ranked list: swatch or icon, name, bar, figure */
+.rank { display:grid; grid-template-columns:auto minmax(0,1fr) 28% auto; align-items:center; gap:8px 10px; font-size:.84rem; }
+.rank .sw { width:10px; height:10px; border-radius:3px; }
+.rank img { width:16px; height:16px; }
+.rank .lb { color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rank .rail { height:6px; border-radius:3px; background:var(--panel-2); overflow:hidden; }
+.rank .rail i { display:block; height:100%; border-radius:3px; }
+.rank b { justify-self:end; font-weight:650; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.rank .div { grid-column:1 / -1; height:1px; background:var(--line-soft); margin:2px 0; }
+.stack { display:flex; height:16px; border-radius:8px; overflow:hidden; gap:2px; background:var(--panel-2); }
+.stack i { display:block; height:100%; min-width:3px; }
+.stack i.hatch { background-image:repeating-linear-gradient(45deg, rgba(255,255,255,.28) 0 3px, transparent 3px 7px) !important; }
+.chart { display:block; width:100%; height:120px; }
+.chart .ax { stroke:var(--line-soft); stroke-width:1; }
+.chart text { font-size:9px; fill:var(--ink-faint); font-family:var(--sans); }
+.cores { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.core { text-align:center; font-size:.74rem; color:var(--ink-faint); font-variant-numeric:tabular-nums; }
+.core .track { height:6px; margin-bottom:5px; }
+.split { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.stat { background:var(--panel-2); border-radius:13px; padding:9px 11px; }
+.stat .k { font-size:.7rem; font-weight:650; color:var(--ink-faint); }
+.stat .v { font-family:var(--display); font-weight:750; font-size:1.05rem; color:var(--ink); font-variant-numeric:tabular-nums; }
+.legend { display:flex; flex-wrap:wrap; gap:6px; margin-top:9px; }
+.seen-able { cursor:pointer; transition:transform .12s ease, opacity .2s ease; }
+.seen-able.going { opacity:0; transform:scale(.6); }
+.note { font-size:.86rem; color:var(--ink-soft); line-height:1.45; }
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .scrim, .dial .fg, .shiprow .bar i { transition:none; }
+  .badge.busy svg, .pill.live .lamp { animation:none; }
+}
 
 /* ---- Releases strip ----
    One line per push on its way to being live: the build and release on GitHub,
@@ -829,322 +566,54 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
   .pipe .pt { text-align:right; max-width:9em; }
 }
 
-/* ---- the level in the glass ----
-   The four measured tiles fill from the bottom like a glass, to the height of
-   the reading itself, so the row can be taken in at a glance without reading
-   four numbers first. Uptime has no percentage, so it stays plain.
 
-   The tint follows the tile's state — green normally, amber past 75%, red past
-   90% — so a tile that is filling up also changes colour rather than quietly
-   looking the same as a healthy one. */
-.kpi { position:relative; z-index:0; overflow:hidden; }
-/* Over the tint the faintest grey falls just under the 4.5:1 contrast line
-   (4.3 on green, 4.0 on red), so on these tiles the label and the small line
-   sit one shade darker — 4.6:1 at the worst point, on red at full tint. The
-   tint strength above was chosen the same way: measured, not guessed. */
-.kpi.filled .l, .kpi.filled .s { color:var(--ink-soft); }
-/* The level sits behind the tile's own text (a negative layer inside the tile's
-   stacking context), so the label, figure and small line stay ordinary flowing
-   text. The first version instead lifted each of those three onto its own layer
-   and hung a permanently moving, masked layer beside them; iOS Safari then
-   repainted a tile only over the area its *previous* text covered, so a line
-   that grew — "26d 12h" after "26d 9h" — came out chopped off halfway. Nothing
-   here is lifted onto a layer and nothing moves on its own. */
-.kpi .liquid {
-  position:absolute; left:0; right:0; top:0; bottom:0; z-index:-1; pointer-events:none;
-  overflow:hidden; border-radius:0 0 15px 15px;
-  /* Full height, pushed down by what is empty: easing a transform costs no page layout. */
-  transform:translateY(calc(100% - var(--p, 0%)));
-  --tint:52,199,89;
-  background:linear-gradient(180deg, rgba(var(--tint),.26), rgba(var(--tint),.12));
-  transition:transform 1.2s cubic-bezier(.33,.9,.4,1);
-}
-.kpi.warn .liquid { --tint:245,165,36; }
-.kpi.bad  .liquid { --tint:240,68,56; }
-/* CPU is the one that genuinely moves between two readings a second apart, so
-   its level chases the number quickly; memory, disk and load drift slowly and
-   look better easing into place than twitching every second. */
-#kpi-cpu .liquid { transition-duration:.6s; }
-/* The surface is cut out of the top of the level in the tile's own colour, and
-   a fainter crest sits just below it for depth. Both live inside the level's
-   box, so a shallow level simply shows less of them. */
-.kpi .liquid::before {
-  content:""; position:absolute; left:0; top:0; width:100%; height:10px; z-index:2;
-  background:var(--panel);
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 10' preserveAspectRatio='none'%3E%3Cpath d='M0,5 C 18,10 37,0 55,5 C 73,10 92,0 110,5 L110,0 L0,0 Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 110px 10px repeat-x;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 10' preserveAspectRatio='none'%3E%3Cpath d='M0,5 C 18,10 37,0 55,5 C 73,10 92,0 110,5 L110,0 L0,0 Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 110px 10px repeat-x;
-}
-.kpi .liquid::after {
-  content:""; position:absolute; left:0; top:9px; width:100%; height:10px; z-index:1;
-  background:rgba(var(--tint),.16);
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 10' preserveAspectRatio='none'%3E%3Cpath d='M0,5 C 18,10 37,0 55,5 C 73,10 92,0 110,5 L110,10 L0,10 Z' fill='%23000'/%3E%3C/svg%3E") -34px 0 / 96px 10px repeat-x;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 10' preserveAspectRatio='none'%3E%3Cpath d='M0,5 C 18,10 37,0 55,5 C 73,10 92,0 110,5 L110,10 L0,10 Z' fill='%23000'/%3E%3C/svg%3E") -34px 0 / 96px 10px repeat-x;
-}
-@media (prefers-reduced-motion: reduce) {
-  .kpi .liquid { transition-duration:.2s; }
-}
-/* While the page scrolls, every bar jumps straight to its new size instead of
-   easing there. A bar easing its width or height makes the browser redo the
-   page layout on every frame — with the cores, meters, memory bars and tile
-   levels all updating each second that was ~50 layouts a second, and it made
-   scrolling stutter. Easing comes back a moment after scrolling stops. */
-body.scrolling .memseg, body.scrolling .split-bar i, body.scrolling .core-bar i,
-body.scrolling .meter i, body.scrolling .card-meta .track i, body.scrolling .kpi .liquid { transition:none; }
 
-/* ---- section headers ---- */
-.sec-head { margin-bottom:13px; align-items:center; }
-h3 { font-family:var(--display); font-size:1.05rem; font-weight:700; letter-spacing:-.01em;
-  color:var(--ink); text-transform:none; display:block; }
-h3::before { display:none; }
-.sec-note { color:var(--ink-faint); font-size:.8rem; font-family:var(--sans); }
-
-/* ---- memory bar ---- */
-.membar { width:60px; min-height:240px; border-radius:12px; background:var(--line-soft); }
-.memseg:first-child { border-radius:12px 12px 0 0; } .memseg:last-child { border-radius:0 0 12px 12px; }
-.mem-legend { font-size:.79rem; }
-.mem-legend b { color:var(--ink); }
-.card-meta b, .split-legend b { color:var(--ink-soft); }
-
-/* ---- service cards ---- */
-.apps { gap:12px; }
-.card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:15px 16px;
-  box-shadow:var(--shadow); transition:transform .16s, box-shadow .16s, border-color .16s; }
-@media (hover: hover) and (pointer: fine) {
-    a.card:hover { transform:translateY(-2px); box-shadow:var(--shadow-lift); border-color:#cdeeda; }
-}
-a.card:active { transform:translateY(-2px); box-shadow:var(--shadow-lift); border-color:#cdeeda; transition-duration: 60ms; }
-.card.down { border-color:#f3cdc7; background:linear-gradient(120deg,#fdeeec,#fff 72%); }
-.card.busy { border-color:#cfe0fb; background:linear-gradient(120deg,#eef3fe,#fff 72%); }
-.card-name { font-family:var(--display); font-weight:700; font-size:1rem; }
-.card-up { display:none; font-family:var(--mono); color:var(--ink-faint); }
-.lamp { width:9px; height:9px; }
+/* ---- releases strip on the new page: a card in the column, no overlap with what is above ---- */
+#page > .pipes { margin-top:10px; margin-bottom:0; border-radius:20px; padding:4px 14px; }
+.pipe svg { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.pipe .chip svg { width:13px; height:13px; }
+.pipe .lamp { width:9px; height:9px; }
 .lamp.up   { background:var(--green-solid); box-shadow:0 0 0 3px rgba(52,199,89,.18); }
 .lamp.down { background:var(--red-solid);   box-shadow:0 0 0 3px rgba(240,68,56,.18); }
-.lamp.warn { background:var(--amber-solid);  box-shadow:0 0 0 3px rgba(245,165,36,.2); }
 .lamp.busy { background:var(--blue-solid);   box-shadow:0 0 0 3px rgba(59,130,246,.2); }
-.lamp.na   { background:var(--ink-faint); box-shadow:none; }
 
-/* status badges + load pills */
-.badge { border-radius:999px; font-weight:700; padding:3px 9px; }
-.badge.up { color:var(--green); background:var(--green-bg); }
-.badge.down { color:var(--red); background:var(--red-bg); }
-.badge.warn { color:var(--amber); background:var(--amber-bg); }
-.badge.busy { color:var(--blue); background:var(--blue-bg); }
-.badge.na { color:var(--ink-faint); background:var(--panel-2); }
-.load.calm { color:var(--ink-faint); background:var(--panel-2); }
-.load.light { color:var(--blue); background:var(--blue-bg); }
-.load.medium { color:var(--amber); background:var(--amber-bg); }
-.load.heavy { color:var(--red); background:var(--red-bg); }
-.card-ver .old { color:var(--amber); } .card-ver .new { color:var(--blue); }
+/* ---- three rings ---- */
+.rings { grid-template-columns:repeat(3,1fr); }
 
-/* switched-off services, tucked into a collapsible subsection so a fleet that is
-   mostly stopped does not bury the handful that are live. */
-.offbox { margin-top:12px; }
-.offbar { display:flex; align-items:center; gap:8px; width:100%; padding:9px 12px;
-  background:var(--line-soft); border:1px solid var(--line); border-radius:12px;
-  font-family:var(--sans); font-size:.82rem; font-weight:650; color:var(--ink-soft);
-  cursor:pointer; text-align:left; transition:background .16s, border-color .16s; }
-@media (hover: hover) and (pointer: fine) {
-    .offbar:hover { background:var(--panel-2); border-color:#cdeeda; }
-}
-.offbar:active { background:var(--panel-2); border-color:#cdeeda; transition-duration: 60ms; }
-.offchev { display:inline-block; font-size:1.05rem; line-height:1; color:var(--ink-faint);
-  transition:transform .22s ease; }
-.offbar[aria-expanded="true"] .offchev { transform:rotate(90deg); }
-/* Height animation via the grid-rows trick — the inner wrapper clips while the
-   0fr→1fr row grows, so the cards below slide instead of snapping. */
-.offfold { display:grid; grid-template-rows:0fr; transition:grid-template-rows .32s cubic-bezier(.4,0,.2,1); }
-.offbox.open .offfold { grid-template-rows:1fr; }
-.offfold-in { overflow:hidden; min-height:0; }
-.apps-off { padding:12px 6px 6px; }
-@media (prefers-reduced-motion: reduce) { .offfold { transition:none; } }
-/* Memory and Storage start folded to their one-line header (title + "used of"
-   total); a tap on the header opens the bars. Same fold as the switched-off box. */
-.foldsec > .sec-head { cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent; }
-.foldsec .offchev { margin-left:4px; vertical-align:-1px; }
-.foldsec > .sec-head[aria-expanded="true"] .offchev { transform:rotate(90deg); }
-.foldsec.open .offfold { grid-template-rows:1fr; }
-/* The gap under the heading lives inside the fold, so it opens and closes with
-   it instead of snapping in or out on the tap. */
-.foldsec > .sec-head { margin-bottom:0; }
-.foldsec .offfold-in::before { content:""; display:block; height:13px; }
-@media (hover: hover) and (pointer: fine) {
-    .foldsec > .sec-head:hover h3 { color:var(--ink-soft); }
-}
-.foldsec > .sec-head:active h3 { color:var(--ink-soft); transition-duration:60ms; }
+/* ---- the Claude card ---- */
+.c-claude { display:flex; align-items:center; gap:14px; width:100%; padding:12px 14px 12px 12px; color:var(--ink);
+  transition:background-color .15s, transform .12s; }
+.c-claude[hidden] { display:none; }
+.c-claude:active { transform:scale(.99); background:var(--panel-2); transition-duration:60ms; }
+@media (hover: hover) and (pointer: fine) { .c-claude:hover { background:var(--panel-2); } }
+.c-ring { width:58px; height:58px; flex:none; display:grid; }
+.c-ring > * { grid-area:1 / 1; }
+.c-ring svg.r { width:100%; height:100%; transform:rotate(-90deg); }
+.c-ring circle { fill:none; stroke-linecap:round; transition:stroke-dasharray .8s cubic-bezier(.33,.9,.4,1); }
+.c-ring .trk { stroke:var(--ring-track); }
+.c-ring .o { stroke:var(--green-solid); }
+.c-ring .in { stroke:color-mix(in srgb, var(--green-solid) 55%, var(--panel)); }
+.c-ring.warn .o { stroke:var(--amber-solid); } .c-ring.bad .o { stroke:var(--red-solid); }
+.c-ring .cl { width:17px; height:17px; fill:#d97757; align-self:center; justify-self:center; }
+.c-q { flex:1; min-width:0; display:grid; grid-template-columns:auto auto 1fr; column-gap:10px; row-gap:7px; align-items:center; }
+.c-qk { display:flex; align-items:center; gap:7px; font-size:.8rem; font-weight:650; color:var(--ink-soft); }
+.c-qk i { width:9px; height:9px; border-radius:50%; background:var(--green-solid); }
+.c-qk i.warn { background:var(--amber-solid); } .c-qk i.bad { background:var(--red-solid); }
+.c-qk i.in { background:color-mix(in srgb, var(--green-solid) 55%, var(--panel)); }
+.c-q b { font-family:var(--display); font-size:1.05rem; font-weight:760; font-variant-numeric:tabular-nums; }
+.c-q b small { font-size:.72rem; color:var(--ink-faint); font-weight:650; margin-left:2px; }
+.c-q b.warn { color:var(--amber); } .c-q b.bad { color:var(--red); }
+.c-q .chip { justify-self:end; }
+body.scrolling .c-ring circle { transition:none; }
+/* On a wide screen the page stays one readable column. */
+@media (min-width: 900px) { #page > * { max-width:820px; margin-inline:auto; } }
+/* Six infrastructure tiles fit one dock row on a phone. */
+.dock { grid-template-columns:repeat(6, minmax(0,1fr)); }
+.dock .tile { width:46px; height:46px; border-radius:13px; }
+.dock .tile img { width:26px; height:26px; }
+.dock .app .nm { font-size:.64rem; }
+.legend .lamp { width:8px; height:8px; }
 
-/* meters + cores */
-.meter i { background:var(--green-solid); } .meter i.warn { background:var(--amber-solid); } .meter i.bad { background:var(--red-solid); }
-.core-bar i { background:var(--blue-solid); } .core-bar i.warn { background:var(--amber-solid); } .core-bar i.bad { background:var(--red-solid); }
-
-/* infra + resource panels */
-.infra { background:var(--line-soft); border:1px solid var(--line); border-radius:16px;
-  box-shadow:var(--shadow); overflow:hidden; }
-.panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); }
-.panel-head .t { font-family:var(--display); font-weight:700; letter-spacing:-.01em; text-transform:none;
-  font-size:.92rem; color:var(--ink); }
-.panel-head .v { font-family:var(--display); font-weight:700; font-variant-numeric:tabular-nums; }
-.foot { color:var(--ink-faint); font-family:var(--sans); font-size:.76rem; }
-
-@media (max-width:560px) {
-  header.console .host { display:none; }
-  header.console .nav { width:100%; margin-left:0; }
-  /* On phones the nav is a full-width left-aligned wrap. Rather than let the pill
-     sit in the tab row (where its width would shove the tabs) or take its own row
-     the four tabs, in the same place, on every page. */
-  .verdict { padding:18px; } .verdict .glyph { width:44px; height:44px; font-size:20px; }
-
-  /* Services: two square blocks per row. Each shows only the bare values —
-     name, status, version and how long it's been up. min-width:0 lets a long
-     single-word service name shrink instead of forcing the column (and the
-     page) wider than the screen. A tap expands the block to full width for the
-     memory, health and container breakdown. */
-  .apps { grid-template-columns:1fr 1fr; gap:10px; }
-  .card { cursor:pointer; min-width:0; overflow:hidden; }
-  /* Open or closed, a block has the same padding and the same lines in the same
-     order (top row, name, version, uptime), so opening it only adds the fold
-     below them. */
-  .apps .card { display:flex; flex-direction:column; gap:6px; padding:12px 13px; }
-  .apps .card .card-ver { order:1; } .apps .card .card-up { order:2; } .apps .card .card-fold { order:3; }
-  .card-top { gap:6px; min-width:0; }
-  /* The logo sits beside the status dot on the top row; the name has its own line. */
-  .card .ico { width:22px; height:22px; }
-  /* Put the lamp + status badge + chevron on a compact top row, and give the
-     name its own full-width line below so it reads in full (only the longest
-     names wrap, and then at the hyphen). */
-  /* The header row is the same open or closed, so expanding never jerks the name
-     or badge sideways — only the detail fold below moves. */
-  .apps .card .card-top { flex-wrap:wrap; row-gap:9px; }
-  .apps .card .card-top .badge { margin-left:auto; }
-  .apps .card .card-name { order:2; flex-basis:100%;
-    white-space:normal; overflow:visible; overflow-wrap:break-word;
-    line-height:1.2; font-size:.96rem; }
-  .card .badge { font-size:.56rem; padding:2px 6px; }
-  .card-chev { display:inline-block; padding-left:1px; color:var(--ink-faint);
-    font-weight:700; font-size:1rem; line-height:1; transition:transform .25s ease; }
-  .card[aria-expanded="true"] .card-chev { transform:rotate(90deg); }
-
-  /* The details (memory, health, container split) sit in a fold that opens at
-     once; the tap handler glides the block and everything around it from the old
-     layout to the new one (glide() in dom.js), and the details fade in. */
-  .card-fold { display:grid; grid-template-rows:0fr; }
-  .card-fold-in { overflow:hidden; min-height:0; opacity:0;
-    transition:opacity .22s ease .06s; }
-  .apps .card:not(.expanded) .card-fold { margin-top:-6px; }  /* absorb the flex gap while closed */
-  .card.expanded .card-fold { grid-template-rows:1fr; }
-  .card[aria-expanded="true"] .card-fold-in { opacity:1; }
-  /* Uptime already shows under the name, so its chip would say it twice. */
-  .apps .card-meta .chip.clock { display:none; }
-  .apps .card-meta .chips:not(:has(.chip:not(.clock))) { display:none; }
-  @media (prefers-reduced-motion: reduce) {
-    .card-fold-in, .card-chev { transition:none; }
-  }
-
-  .apps .card .card-ver:not([hidden]) { display:block; margin-top:auto; padding:0; border:0;
-    font-size:.74rem; color:#4f6f9c; }
-  .apps .card .card-up { display:block; font-size:.74rem; font-weight:600;
-    color:var(--green); }
-  .card.expanded { grid-column:1 / -1; }
-  /* The block that sat beside one being opened takes the next row on its own, at
-     its old width: the blocks after it keep their columns and just slide down,
-     instead of all swapping sides. */
-  .apps .card[data-alone]:not(.expanded) { grid-column:1 / -1; width:calc(50% - 5px); }
-
-  /* Memory & Storage are always open — there is no collapsing them.
-     On a phone the stacked bar already carries the proportions, so drop the mini
-     bars and lay the key out as plain name-left / value-right rows that fit the
-     narrow width without wrapping the value. */
-  #mem-section .mem-legend, #storage-section .mem-legend { display:grid; grid-template-columns:auto 1fr auto; flex:1; min-width:0; }
-  #mem-section .mem-legend .rail, #storage-section .mem-legend .rail { display:none; }
-}
-/* When the phone is set to dark: the same dashboard at night. Near-black green panels, light
-   ink, and the status colours lifted a shade so they read on dark. The service hues and the
-   charts' series colours are mid-tones that work on both, so they stay. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme:dark;
-    --bg:#0e1411; --bg-2:#131b17; --panel:#161e1a; --panel-2:#1c2621; --panel2:#1c2621;
-    --line:#26312b; --line-soft:#1f2924;
-    --ink:#e4ede7; --ink-soft:#a2b1a8; --soft:#a2b1a8; --ink-faint:#85948b; --faint:#85948b;
-    --green:var(--brand-ink); --green-bg:rgba(52,199,89,.15);
-    --amber:#f2b04f; --amber-bg:rgba(245,165,36,.15);
-    --red:#ff7a6e; --red-bg:rgba(240,68,56,.15);
-    --blue:#7aa7ff; --blue-bg:rgba(59,130,246,.16);
-    --pink:#e67fc0; --cyan:#3cc4b6; --signal:#30d158;
-    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
-    --shadow-lift:0 2px 6px rgba(0,0,0,.35), 0 16px 32px -14px rgba(0,0,0,.7);
-  }
-  body { background:
-      radial-gradient(900px 380px at 88% -120px, rgba(52,199,89,.10), transparent 70%),
-      radial-gradient(760px 320px at 6% -80px, rgba(59,130,246,.08), transparent 70%),
-      var(--bg); }
-  header.console { background:#0e1411; }
-  .verdict.ok   { background:linear-gradient(115deg, rgba(52,199,89,.16), var(--panel) 62%); border-color:#1f4a34; }
-  .verdict.warn { background:linear-gradient(115deg, rgba(245,165,36,.16), var(--panel) 62%); border-color:#4d3c1c; }
-  .verdict.bad  { background:linear-gradient(115deg, rgba(240,68,56,.16), var(--panel) 62%); border-color:#55291f; }
-  .verdict.busy { background:linear-gradient(115deg, rgba(59,130,246,.16), var(--panel) 62%); border-color:#22365a; }
-  .kpi.warn { border-color:#4d3c1c; }
-  .kpi.bad  { border-color:#55291f; }
-  a.card:hover, a.card:active, .offbar:hover, .offbar:active { border-color:#1f4a34; }
-  .card.down { border-color:#55291f; background:linear-gradient(120deg, rgba(240,68,56,.14), var(--panel) 72%); }
-  .card.busy { border-color:#22365a; background:linear-gradient(120deg, rgba(59,130,246,.14), var(--panel) 72%); }
-  .apps .card .card-ver:not([hidden]) { color:#8fb0dc; }
-}
-/* Six tabs fit on one line on a phone only with tighter spacing. */
-/* The tabs are icons (nav.js draws them). They sit on the left, and Configs
-   alone on the right. */
-header.console .nav { flex:1 1 auto; }
-.navlink { display:inline-flex; align-items:center; justify-content:center; }
-.navlink svg { width:18px; height:18px; display:block; fill:currentColor; }
-.navlink[href="/config"] { margin-left:auto; }
-@media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:2px; }
-  .navlink{ padding:8px 12px; } }
-body { height:100vh; height:100dvh; overflow:hidden; margin:0; }
-.wrap { height:100vh; height:100dvh; padding-bottom:0; display:flex; flex-direction:column; }
-/* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
-   anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the
-   real height there, so the body and the page take that instead (as Care does), and the badge is
-   lowered by the same difference. */
-@media (display-mode: standalone) {
-  html, body { overflow:hidden; }
-  body { height:100vh; }
-  .wrap { position:absolute; top:0; left:0; right:0; height:100vh; margin:0 auto; }
-  html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh); }
-}
-
-/* ---- fixed header, scrolling page ----
-   The window itself never scrolls: the header stays put and only #page under it moves, so the
-   scroll bar runs beside the content, not the whole dashboard. #page spans the full window width
-   (negative margins, matching padding) so it scrolls from anywhere across the screen; its scroll
-   bar is hidden, and swiping or the wheel still scrolls it. */
-header.console { flex:none; position:relative; margin-bottom:0; }
-/* As an iPhone home-screen app, iOS 27 blurs the top ~98pt of the screen on its own; start the
-   header lower so the name and tabs sit below that band, as Transport does. */
-@media (display-mode:standalone) and (orientation:portrait) {
-  header.console { padding-top:calc(12px + 1.75rem); }
-}
-#page {
-  flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;
-  margin:0 calc(50% - 50vw); padding:22px calc(50vw - 50%) calc(84px + env(safe-area-inset-bottom));
-  /* Rows fade out under the header instead of being cut off at a hard line. */
-  -webkit-mask-image:linear-gradient(to bottom, transparent, #000 14px);
-  mask-image:linear-gradient(to bottom, transparent, #000 14px);
-}
-#page::-webkit-scrollbar{display:none}
-
-
-/* ── Faint shapes where the content will appear, until the first answer, with a soft shine sweeping across ──
-   The same block as every other osmosis app; the shapes sit in the page's real classes, so nothing moves when the content arrives. */
-.ghost { display: contents; pointer-events: none; }
-i.g { display: block; position: relative; overflow: hidden; width: var(--w, 100%); height: var(--h, 14px); border-radius: 7px;
-    background: color-mix(in srgb, currentColor 9%, transparent); }
-/* The shine is a sheet three bars wide slid across by a transform, so it runs on the graphics chip
-   and keeps gliding while the page is busy loading. */
-i.g::after { content: ""; position: absolute; top: 0; bottom: 0; left: -200%; width: 300%;
-    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, currentColor 9%, transparent) 50%, transparent 70%);
-    animation: ghost 1.6s linear infinite; }
-@keyframes ghost { to { transform: translateX(66.667%); } }
-@media (prefers-reduced-motion: reduce) { i.g::after { animation: none; } }
 </style>
 </head>
 <body>
@@ -1166,8 +635,10 @@ i.g::after { content: ""; position: absolute; top: 0; bottom: 0; left: -200%; wi
   <main id="page">
 
   <div class="pushask" id="pushask" hidden>
-    <span id="pushsay">Get Health's alerts as quiet notifications.</span>
-    <span class="pushbtns"><button class="btn" id="pushon" type="button">Turn on</button><button class="btn" id="pushlater" type="button">Not now</button></span>
+    <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.2 1.5H2.8zM6.5 14h3"/></svg>
+    <span class="t" id="pushsay">Alerts as notifications</span>
+    <button class="on" id="pushon" type="button">Turn on</button>
+    <button class="x" id="pushlater" type="button" aria-label="Not now"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </div>
   <script>
   // Alerts on the phone. Only the home-screen app can get them on iOS, so a browser tab never asks.
@@ -1227,1508 +698,563 @@ i.g::after { content: ""; position: absolute; top: 0; bottom: 0; left: -200%; wi
       if (Notification.permission === 'granted') subscribe(reg); else ask(reg, Notification.permission === 'denied');
     }).catch(function () {});
   })();
+
   </script>
 
-  <div class="verdict idle" id="verdict" role="status" aria-live="polite">
-    <div class="glyph" id="verdict-glyph"></div>
-    <div>
-      <h2 id="verdict-title"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:150px;--h:16px"></i><br><i class="g" style="display:inline-block;vertical-align:middle;--w:110px;--h:16px"></i></span></h2>
-      <p id="verdict-sub" style="display:none"></p>
+  <!-- 1. The verdict: all good, or one tappable row per thing that needs the owner. -->
+  <section class="card hero" id="hero" role="status" aria-live="polite">
+    <div class="hero-top">
+      <div class="glyph" id="v-glyph"></div>
+      <div class="ht"><h2 id="v-title">Connecting…</h2><p class="sub" id="v-sub"></p></div>
+      <button class="pill stale" type="button" id="conn" data-open="server" title="Server uptime, load and network"><span class="lamp"></span><span id="conn-t">connecting…</span></button>
     </div>
-    <span class="pill" id="conn"><span class="lamp na"></span><span id="conn-text"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:26px;--h:10px;margin:0"></i></span></span></span>
-  </div>
-
-  <div class="kpis">
-    <div class="kpi filled" id="kpi-load">
-      <div class="liquid" id="fill-load"></div>
-      <div class="l">Load</div>
-      <div class="v num" id="k-load"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:70px;--h:22px;margin:0"></i></span></div>
-      <div class="s" id="k-load-sub"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:90%;--h:10px"></i><br><i class="g" style="display:inline-block;vertical-align:middle;--w:40%;--h:10px"></i></span></div>
-    </div>
-    <div class="kpi filled" id="kpi-cpu">
-      <div class="liquid" id="fill-cpu"></div>
-      <div class="l">CPU</div>
-      <div class="v num"><span id="k-cpu"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60px;--h:22px;margin:0"></i></span></span><small>%</small></div>
-      <div class="s" id="k-cpu-sub"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60%;--h:10px"></i></span></div>
-    </div>
-    <div class="kpi filled" id="kpi-disk">
-      <div class="liquid" id="fill-disk"></div>
-      <div class="l">Disk</div>
-      <div class="v num"><span id="k-disk"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60px;--h:22px;margin:0"></i></span></span><small>%</small></div>
-      <div class="s" id="k-disk-sub"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60%;--h:10px"></i></span></div>
-    </div>
-    <div class="kpi filled" id="kpi-mem">
-      <div class="liquid" id="fill-mem"></div>
-      <div class="l">Memory</div>
-      <div class="v num"><span id="k-mem"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60px;--h:22px;margin:0"></i></span></span><small>%</small></div>
-      <div class="s" id="k-mem-sub"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:60%;--h:10px"></i></span></div>
-    </div>
-    <div class="kpi" id="kpi-up">
-      <div class="l">Uptime</div>
-      <div class="v num" id="k-up"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:80px;--h:22px;margin:0"></i></span></div>
-      <div class="s" id="k-up-sub"><span class="ghost" aria-hidden="true"><i class="g" style="display:inline-block;vertical-align:middle;--w:45%;--h:10px"></i></span></div>
-    </div>
-  </div>
-
-  <div class="ghost" id="quotaghost" aria-hidden="true"><div class="quota"><i class="g" style="--w:100px;--h:12px;margin:3.33px 0"></i><i class="g" style="--w:100%;--h:12px;margin:3.33px 0"></i><i class="g" style="--w:100%;--h:12px;margin:3.33px 0"></i></div></div>
-  <a class="quota" id="quota" href="/claude" hidden>
-    <span class="ql">Claude usage</span>
-    <span class="qw" id="q-5h">5-hour <b></b><usage-bar span="18000"></usage-bar><span></span></span>
-    <span class="qw" id="q-7d">Weekly <b></b><usage-bar span="604800"></usage-bar><span></span></span>
-  </a>
-
-  <section class="pipes" id="pipes" hidden aria-label="Releases in progress"></section>
-
-  <div class="mem-grid">
-  <section id="mem-section" class="foldsec">
-    <div class="sec-head" role="button" tabindex="0" aria-expanded="false" aria-controls="mem-fold">
-      <h3>Memory <span class="offchev" aria-hidden="true">›</span></h3>
-      <span class="sec-note" id="mem-note"></span>
-    </div>
-    <div class="offfold" id="mem-fold"><div class="offfold-in">
-    <div class="mem-row">
-      <div class="mem-legend" id="mem-legend"></div>
-      <div class="membar" id="membar"></div>
-    </div>
-    </div></div>
+    <div class="issues" id="issues"></div>
   </section>
 
-  <section id="storage-section" class="foldsec">
-    <div class="sec-head" role="button" tabindex="0" aria-expanded="false" aria-controls="storage-fold">
-      <h3>Storage <span class="offchev" aria-hidden="true">›</span></h3>
-      <span class="sec-note" id="storage-note"></span>
-    </div>
-    <div class="offfold" id="storage-fold"><div class="offfold-in">
-    <div class="mem-row">
-      <div class="membar" id="storagebar"></div>
-      <div class="mem-legend" id="storage-legend"></div>
-    </div>
-    </div></div>
-  </section>
-  </div>
+  <!-- 2. The server in three rings; each opens its detail. -->
+  <section class="card rings" id="rings" aria-label="Server"></section>
 
-  <section>
-    <div class="sec-head">
-      <h3>Services</h3>
-      <span class="sec-note" id="apps-note"></span>
-    </div>
-    <div class="apps" id="apps"><div class="empty">Loading…</div></div>
-    <div class="offbox" id="offbox" hidden>
-      <button type="button" class="offbar" id="offbar" aria-expanded="false" aria-controls="apps-off">
-        <span class="offchev" aria-hidden="true">›</span>
-        <span class="offlabel" id="offlabel"></span>
-      </button>
-      <div class="offfold"><div class="offfold-in">
-        <div class="apps apps-off" id="apps-off"></div>
-      </div></div>
-    </div>
-  </section>
+  <!-- 3. Claude: what is left of the 5-hour window (outer) and the week (inner). -->
+  <button class="card c-claude" type="button" id="claude" data-open="claude" hidden aria-label="Claude usage"></button>
 
-  <section>
-    <div class="sec-head">
-      <h3>Infrastructure</h3>
-      <span class="sec-note">Keeps the VPS serving</span>
-    </div>
-    <div class="infra" id="infra"></div>
-  </section>
+  <!-- 4. Releases on their way to live, only while something moves. -->
+  <div class="pipes" id="pipes" hidden aria-label="Releases"></div>
 
-  <section>
-    <div class="sec-head">
-      <h3>Resources</h3>
-      <span class="sec-note">Last 60 seconds</span>
-    </div>
-    <div class="charts">
-
-      <div class="panel">
-        <div class="panel-head">
-          <span class="t">CPU</span>
-          <span class="v num"><span id="cpu-val">—</span><small>%</small></span>
-        </div>
-        <div class="chart"><canvas id="cpu-chart"></canvas></div>
-        <div class="cores-wrap"><span class="cores-label">Cores</span><div class="cores" id="cores"></div></div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <span class="t"><span class="tname">CPU by service</span><small>10-second average</small></span>
-          <span class="v num" title="All services added up, same scale as CPU — a 10-second average, so it lags a spike."><span id="svccpu-val">—</span><small>%</small></span>
-        </div>
-        <div class="chart"><canvas id="svccpu-chart"></canvas></div>
-        <div class="svc-key" id="svccpu-legend"></div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <span class="t">Memory</span>
-          <span class="v num"><span id="mem-val">—</span><small id="mem-of"></small></span>
-        </div>
-        <div class="chart"><canvas id="mem-chart"></canvas></div>
-        <div class="meter" style="margin-top:10px"><i id="mem-bar" style="--p:0%"></i></div>
-        <div class="legend">
-          <span><i style="background:#f0883e"></i>Used <b id="l-used">—</b></span>
-          <span><i style="background:#16a34a"></i>Cached <b id="l-cached">—</b></span>
-          <span><i style="background:#8b7cf6"></i>Buffers <b id="l-buf">—</b></span>
-          <span id="l-swap-wrap" hidden>Swap <b id="l-swap">—</b></span>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <span class="t">Network</span>
-          <span class="v num" id="net-val">—</span>
-        </div>
-        <div class="chart"><canvas id="net-chart"></canvas></div>
-        <div class="legend" id="net-legend"></div>
-      </div>
-
-    </div>
-  </section>
-
-  <p class="foot" id="foot">—</p>
+  <!-- 5. The apps as a home screen, the infrastructure as its dock. -->
+  <div class="home" id="apps" aria-label="Apps"></div>
+  <div class="home dock" id="infra" aria-label="Infrastructure"></div>
   </main>
+
+  <div class="layer" id="layer">
+    <div class="scrim" id="scrim"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="s-title">
+      <div class="grab" id="grab"></div>
+      <button class="sx" type="button" id="sx" aria-label="Close"><svg class="i" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+      <div class="sheet-in" id="sheet-in"></div>
+    </div>
+  </div>
 </div>
 
 <script>
 "use strict";
-
-const WINDOW = 60;                       // samples kept per series (1/s → one minute)
-const $ = (id) => document.getElementById(id);
-// Phones show services as two compact blocks per row and the memory legend
-// collapsed; a tap expands them. Wider screens are untouched (cards stay links).
-const isNarrow = () => window.matchMedia('(max-width: 560px)').matches;
-
-/* ── formatting ─────────────────────────────────────────── */
-const fmt1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
-const fmtInt = (n) => Math.round(n).toLocaleString();
-
-function fmtBytesMB(mb) {                // memory: MB in, human out
-  if (mb >= 1024) return (mb / 1024).toFixed(1) + ' GB';
-  return Math.round(mb) + ' MB';
-}
-function fmtGB(gb) {
-  if (gb >= 1000) return (gb / 1000).toFixed(2) + ' TB';
-  if (gb >= 1) return gb.toFixed(1) + ' GB';
-  return Math.round(gb * 1024) + ' MB';
-}
-// Storage is reported in bytes; scale to the unit that reads cleanly (decimal, to
-// match df and the disk KPI).
-function fmtBytes(b) {
-  if (b >= 1e9) return (b / 1e9).toFixed(1) + ' GB';
-  if (b >= 1e6) return Math.round(b / 1e6) + ' MB';
-  if (b >= 1e3) return Math.round(b / 1e3) + ' KB';
-  return Math.round(b) + ' B';
-}
-// The VPS idles at a few KB/s, which reads as a flat "0.0 MB/s" — scale the unit
-// to the traffic instead of forcing everything into megabytes.
-function fmtRate(mbs) {
-  const kbs = mbs * 1024;
-  if (kbs < 1) return Math.round(kbs * 1024) + ' B/s';
-  if (kbs < 1024) return (kbs < 10 ? kbs.toFixed(1) : Math.round(kbs)) + ' KB/s';
-  return fmt1(mbs) + ' MB/s';
-}
-// A service's CPU, as its share of the whole VPS. One decimal while the number is
-// small, because the difference between a service idling at 0.1% and one quietly
-// burning 3% is the entire reason to show it; whole numbers once it is big enough
-// that the decimal is just noise.
-function fmtPct(p) {
-  if (!p || p < 0.05) return '0%';
-  if (p < 10) return p.toFixed(1) + '%';
-  return Math.round(p) + '%';
-}
-function fmtDuration(sec) {
-  if (!sec || sec < 0) return '—';
-  const d = Math.floor(sec / 86400);
-  const h = Math.floor((sec % 86400) / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  if (d > 0) return `${d}d ${h}h`;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m`;
-  return `${Math.floor(sec)}s`;
-}
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-const level = (pct) => pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '';
-
-// Fill a stat tile to its reading. Load can pass 100% — more work queued than
-// cores to run it — and a glass cannot be more than full, so it stops there;
-// the number above it still tells the true story. Rounded to whole percent so a
-// reading that jitters in its second decimal does not restart the animation
-// every second.
-function setFill(id, pct) {
-  const el = $(id);
-  if (el) setPct(el, Math.max(0, Math.min(100, Math.round(pct))) + '%');
-}
-
-// How full a bar is, as the --p the CSS slides it by. Written only on a change so an unchanged
-// reading restarts nothing.
-function setPct(el, v) {
-  if (el.style.getPropertyValue('--p') !== v) el.style.setProperty('--p', v);
-}
-
-/* ── writing to the DOM ─────────────────────────────────────
-   setText, setClass, setHidden, setHTML, setStyle, setAttr, h and syncList all
-   live in /dom.js now, shared with the Claude and Deploy tabs, which repaint on
-   their own timers and had the same problem. Nothing here changed; the comments
-   explaining why each write is guarded moved with them.                        */
-
-/* ── series + canvas charts ─────────────────────────────────
-   Prefilled with nulls so the newest sample always sits on the right edge and
-   history drains off the left, instead of a line that grows out of the corner.
-   Hand-drawn on a canvas: a health page should not need a CDN to render.      */
-const series = () => new Array(WINDOW).fill(null);
-function push(arr, v) { arr.push(v); if (arr.length > WINDOW) arr.shift(); }
-
-// The chart grid and axis labels follow the phone's light or dark setting.
-const DARK = matchMedia('(prefers-color-scheme: dark)');
-const gridColour = () => DARK.matches ? '#26312b' : '#e9ede9';
-const axisColour = () => DARK.matches ? '#6f7e75' : '#9aa79f';
-
-/* The parts every chart here has in common: a canvas sized for the screen's pixel
-   density, a plot area, and the horizontal grid with its labels. Hands back the
-   two functions that turn a sample into a point, so the chart itself only has to
-   say what shape to draw. Returns null when the canvas has no size yet — a panel
-   on a tab that has not been looked at. */
-function chartFrame(canvas, opts) {
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (!w || !h) return null;
-  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-  }
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-
-  const padL = opts.padL ?? 44, padR = 2, padT = 6, padB = 4;
-  const plotW = w - padL - padR, plotH = h - padT - padB;
-  if (plotW <= 0 || plotH <= 0) return null;
-
-  const max = Math.max(opts.max, 1e-9);
-  const x = (i) => padL + (plotW * i) / (WINDOW - 1);
-  const y = (v) => padT + plotH * (1 - Math.min(v, max) / max);
-
-  // horizontal grid + labels
-  ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  const ticks = 4;
-  for (let t = 0; t <= ticks; t++) {
-    const v = (max * t) / ticks;
-    const yy = Math.round(y(v)) + 0.5;
-    ctx.strokeStyle = gridColour();
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(padL, yy);
-    ctx.lineTo(w - padR, yy);
-    ctx.stroke();
-    if (t % 2 === 0) {
-      ctx.fillStyle = axisColour();
-      ctx.fillText(opts.tick(v), padL - 7, yy);
-    }
-  }
-
-  return { ctx, x, y, padT, plotH };
-}
-
-function drawChart(canvas, opts) {
-  const f = chartFrame(canvas, opts);
-  if (!f) return;
-  const { ctx, x, y, padT, plotH } = f;
-
-  for (const s of opts.series) {
-    const data = s.data;
-
-    if (s.fill) {
-      const g = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-      g.addColorStop(0, s.fill);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      let started = false, firstX = 0, lastX = 0;
-      for (let i = 0; i < data.length; i++) {
-        if (data[i] == null) continue;
-        if (!started) { firstX = x(i); ctx.moveTo(x(i), y(data[i])); started = true; }
-        else ctx.lineTo(x(i), y(data[i]));
-        lastX = x(i);
-      }
-      if (started) {
-        ctx.lineTo(lastX, padT + plotH);
-        ctx.lineTo(firstX, padT + plotH);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-
-    ctx.strokeStyle = s.color;
-    ctx.lineWidth = s.width ?? 2;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.setLineDash(s.dash || []);
-    ctx.beginPath();
-    let pen = false;
-    for (let i = 0; i < data.length; i++) {
-      if (data[i] == null) { pen = false; continue; }
-      if (!pen) { ctx.moveTo(x(i), y(data[i])); pen = true; }
-      else ctx.lineTo(x(i), y(data[i]));
-    }
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // head dot: makes "now" unmistakable on a line that is otherwise all history
-    const lastIdx = data.length - 1;
-    if (data[lastIdx] != null) {
-      ctx.fillStyle = s.color;
-      ctx.beginPath();
-      ctx.arc(x(lastIdx), y(data[lastIdx]), 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
-/* Bands stacked on top of each other, each one sitting on the running total of
-   the bands below it, so the height of the whole stack is what the VPS is doing
-   and each ribbon is one service's share of it.
-
-   `from` is where the history actually starts. The bands are drawn as solid
-   ribbons rather than lines, so a gap cannot be left blank the way a line chart
-   leaves it — without this the empty part of the minute before the page was
-   opened would be drawn as a confident flat zero. */
-function drawStack(canvas, opts) {
-  const f = chartFrame(canvas, opts);
-  if (!f) return;
-  const { ctx, x, y } = f;
-  const from = opts.from || 0;
-  if (from >= WINDOW - 1) return;
-
-  // Each band's top, as a running total of everything at or below it.
-  const tops = [];
-  const below = new Array(WINDOW).fill(0);
-  for (const b of opts.bands) {
-    for (let i = 0; i < WINDOW; i++) below[i] += Math.max(0, b.data[i] ?? 0);
-    tops.push(below.slice());
-  }
-  const floor = new Array(WINDOW).fill(0);
-  const ribbon = (top, under) => {
-    ctx.beginPath();
-    for (let i = from; i < WINDOW; i++) ctx[i === from ? 'moveTo' : 'lineTo'](x(i), y(top[i]));
-    for (let i = WINDOW - 1; i >= from; i--) ctx.lineTo(x(i), y(under[i]));
-    ctx.closePath();
-  };
-
-  opts.bands.forEach((b, k) => {
-    ribbon(tops[k], k ? tops[k - 1] : floor);
-    ctx.fillStyle = resolveColour(b.colour);
-    ctx.fill();
-  });
-
-  /* A hairline in the panel's own colour between one band and the next, so two
-     of them meeting still read apart — the same 2px gap the memory bar puts
-     between its slices, drawn rather than left empty.
-
-     Only between two bands that are actually thick enough to be seen. Most
-     services idle at a fraction of a percent, which is well under a pixel on
-     this scale: separating those would draw a line across a band that is not
-     there, and erase the one below it. */
-  const thick = tops.map((top, k) => {
-    const under = k ? tops[k - 1] : floor;
-    let most = 0;
-    for (let i = from; i < WINDOW; i++) most = Math.max(most, y(under[i]) - y(top[i]));
-    return most >= 3;
-  });
-  ctx.strokeStyle = resolveColour('var(--panel)');
-  ctx.lineWidth = 1.5;
-  ctx.lineJoin = 'round';
-  for (let k = 1; k < opts.bands.length; k++) {
-    if (!thick[k] || !thick[k - 1]) continue;
-    ctx.beginPath();
-    for (let i = from; i < WINDOW; i++) ctx[i === from ? 'moveTo' : 'lineTo'](x(i), y(tops[k - 1][i]));
-    ctx.stroke();
-  }
-}
-
-/* Canvas cannot read a CSS variable, so the service colours — which live in the
-   stylesheet, where the bar and the legend get them — are looked up once and
-   remembered. None of them moves with the colour scheme today; the listener is
-   there so the cache is not the reason that cannot change. */
-const resolvedColours = new Map();
-function resolveColour(c) {
-  const v = /^var\((--[\w-]+)\)$/.exec(c);
-  if (!v) return c;
-  if (!resolvedColours.has(c)) {
-    resolvedColours.set(c, getComputedStyle(document.documentElement).getPropertyValue(v[1]).trim() || '#8b949e');
-  }
-  return resolvedColours.get(c);
-}
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => resolvedColours.clear());
-
-/* ── data ───────────────────────────────────────────────── */
-const cpuData = series();
-const memUsed = series(), memCached = series(), memBuffers = series();
-const netRx = {}, netTx = {};
-let memTotal = 1, netMax = 0.05;
-
-/* Which service is burning the CPU, over the same minute as the chart beside it.
-   One band per service, in the colour it already has on the memory bar, so a
-   swatch means the same thing everywhere on this page.
-
-   Two things here differ from the CPU chart next door, both on purpose:
-   • Services are read every ten seconds, not every second, so a band is a
-     ten-second average — a one-second spike shows up next door and is smoothed
-     out here.
-   • The scale follows the tallest stack in view instead of standing at 100%.
-     The VPS mostly idles at a few percent, and a fixed axis would draw every
-     service as a flat line along the floor.                                   */
-const svcCPU = new Map();   // service name -> its last 60 readings
-let svcCPUBands = [];       // what the chart draws, bottom band first
-let svcCPUSamples = 0;      // how much of the minute we have actually seen
-let svcCPUMax = 5;
-
-const charts = [];
-function redraw() { charts.forEach(fn => fn()); }
-
-charts.push(() => drawChart($('cpu-chart'), {
-  max: 100,
-  tick: (v) => Math.round(v) + '%',
-  series: [{ data: cpuData, color: '#16b364', width: 2, fill: 'rgba(16,179,100,.16)' }],
-}));
-
-charts.push(() => drawStack($('svccpu-chart'), {
-  max: svcCPUMax,
-  // Under a few percent the whole chart lives in the first tick, so the labels
-  // need the decimal to say anything at all.
-  tick: (v) => (svcCPUMax <= 5 ? v.toFixed(1) : Math.round(v)) + '%',
-  bands: svcCPUBands,
-  from: Math.max(0, WINDOW - svcCPUSamples),
-}));
-
-charts.push(() => drawChart($('mem-chart'), {
-  max: memTotal,
-  tick: (v) => (memTotal >= 2048 ? (v / 1024).toFixed(1) + 'G' : Math.round(v) + 'M'),
-  series: [
-    { data: memUsed,    color: '#f0883e', width: 2,   fill: 'rgba(240,136,62,.15)' },
-    { data: memCached,  color: '#16a34a', width: 1.5 },
-    { data: memBuffers, color: '#8b7cf6', width: 1.5, dash: [3, 3] },
-  ],
-}));
-
-charts.push(() => {
-  const s = [];
-  Object.keys(netRx).forEach((iface) => {
-    s.push({ data: netRx[iface], color: '#16a34a', width: 2, fill: 'rgba(22,163,74,.14)' });
-    s.push({ data: netTx[iface], color: '#2f6fed', width: 1.5, dash: [4, 3] });
-  });
-  drawChart($('net-chart'), { max: netMax, tick: (v) => fmtRate(v).replace('/s', ''), series: s, padL: 54 });
-});
-
-/* ── services ───────────────────────────────────────────── */
-let deployInfo = {};   // name -> release info, only when signed in
-
-// Five different things can look like "not up", and conflating them is how a
-// dashboard cries wolf:
-//   off       — the unit is disabled; it is not running because you said so
-//   unknown   — systemd could not be asked; we do not know anything
-//   deploying — the deployer is restarting it right now; it is down on purpose
-//   down      — systemd says it is stopped or failed. This is the real alarm.
-//   sick      — running, but its own HTTP endpoint will not answer.
-//
-// A deploy stops the unit and swaps the artifact under it, so mid-deploy it reads
-// as inactive and its health check refuses connections — indistinguishable from a
-// crash, if you only look at systemd. Hence the flag from the deployer, and hence
-// down and sick check it: everything downstream (cards, sort order, the verdict,
-// the tab title) asks those two, so this is the only place it has to be said.
-const isOff       = (s) => !!s.unit && !s.enabled && s.state !== 'active';
-const isDeploying = (s) => !!s.deploying;
-const isUnknown   = (s) => !!s.unit && s.state === 'unknown';
-const isDown      = (s) => !!s.unit && !isOff(s) && !isDeploying(s) && (s.state === 'inactive' || s.state === 'failed');
-const isSick      = (s) => !isDeploying(s) && s.state === 'active' && s.has_health && !s.http_ok;
-// A service with no systemd unit has no process for us to introspect, so there is
-// nothing for us to report as down — which is exactly how the deployer scores it
-// too (no unit, no health ⇒ up). Two flavours: a served static site (has a public
-// URL, e.g. osmosis-index) and an externally-managed agent (no URL, e.g. qa-reports,
-// driven by its own control script). Neither should render in the grey "off" state
-// and read as disabled next to a switched-off service.
-const isUnitless  = (s) => !s.unit;
-const isStaticSite = (s) => isUnitless(s) && !!s.url;
-const isUp        = (s) => isUnitless(s) || (s.active && (!s.has_health || s.http_ok));
-const needsHelp   = (s) => isDown(s) || isSick(s);
-
-// Switched-off services sink to the bottom, live ones rise — then within each
-// group, heaviest first. A down-but-enabled service still floats to the top of
-// the live group (trouble) so a health view never buries it mid-list, but a
-// disabled service is always below every live one no matter what.
-//
-// The memory is rounded to 10 MB before it is compared. Sorting on a live figure
-// means the order is itself live, and two services a few MB apart would trade
-// places on every poll — cards jumping around under the cursor, and every moved
-// node restarting its CSS animation. Rounding makes the order change only when
-// something actually changes.
-const offRank = (s) => isOff(s) ? 1 : 0;
-const trouble = (s) => isDown(s) ? 0 : isSick(s) ? 1 : isUnknown(s) ? 2 : 3;
-const heft = (s) => Math.round((s.mem_mb || 0) / 10);
-const byEnabledThenMemory = (a, b) =>
-  offRank(a) - offRank(b) ||
-  trouble(a) - trouble(b) ||
-  heft(b) - heft(a) ||
-  serviceLabel(a.name).localeCompare(serviceLabel(b.name));
-
-function svcLamp(s) {
-  if (isDeploying(s)) return 'busy';
-  if (isDown(s)) return 'down';
-  if (isSick(s) || isUnknown(s) || s.state === 'activating') return 'warn';
-  if (isUp(s)) return 'up';
-  return 'na';
-}
-// The badge is a class and a word rather than a blob of HTML, so it can be
-// written into a node that is already there instead of replacing it.
-function svcBadge(s) {
-  if (isDeploying(s)) return ['busy', 'Deploying'];
-  if (isDown(s)) return ['down', 'Down'];
-  if (isOff(s)) return ['na', 'Off'];
-  if (isUnknown(s)) return ['warn', 'Unknown'];
-  if (s.state === 'activating') return ['warn', 'Starting'];
-  if (isSick(s)) return ['warn', 'Not answering'];
-  // Serving, but say what it is: a static site rather than a running process.
-  if (isStaticSite(s)) return ['up', 'Static'];
-  if (isUp(s)) return ['up', 'Up'];
-  return ['na', '—'];
-}
-
-/* ── service colours ─────────────────────────────────────
-   A colour belongs to a service, not to a position in the list. If it were
-   assigned by rank, a service overtaking another would repaint them both and
-   the swatch you learned five seconds ago would now mean something else. So a
-   service claims a slot the first time it is seen and keeps it. */
-const SLOTS = ['var(--svc-1)',  'var(--svc-2)',  'var(--svc-3)',  'var(--svc-4)',
-               'var(--svc-5)',  'var(--svc-6)',  'var(--svc-7)',  'var(--svc-8)',
-               'var(--svc-9)',  'var(--svc-10)', 'var(--svc-11)', 'var(--svc-12)',
-               'var(--svc-13)', 'var(--svc-14)'];
-const REST = 'var(--svc-rest)';
-const svcColour = new Map();   // name -> colour, for the life of the page
-
-function colourFor(name) {
-  return svcColour.get(name) || REST;
-}
-
-// Every service that shows up anywhere gets a colour of its own. There are more
-// colours than services, so in practice nothing is ever left over — but the
-// order slots are handed out in still matters, because it decides who keeps a
-// colour and who falls back to grey if that ever stops being true.
-//
-// Memory used to decide this on its own, which meant a service that worked the
-// processor hard while holding almost no memory had no colour to be drawn in.
-// Both now count: the heaviest few in memory claim first, because they are the
-// ones the memory bar draws as visible blocks, then whatever is busiest, then
-// everybody else.
-const MEM_FIRST = 6;
-
-function assignColours(services) {
-  // Let a slot go when its service does. Without this, deleting a service (as
-  // timer-service was once) would leave its colour permanently claimed and the
-  // next service along would be stuck with the grey fallback.
-  const live = new Set(services.map(s => s.name));
-  for (const name of svcColour.keys()) {
-    if (!live.has(name)) svcColour.delete(name);
-  }
-
-  const claim = (list) => {
-    for (const s of list) {
-      if (svcColour.has(s.name)) continue;
-      const taken = new Set(svcColour.values());
-      const free = SLOTS.find(c => !taken.has(c));
-      if (free) svcColour.set(s.name, free);
-    }
-  };
-
-  const byMem = services.filter(s => s.mem_mb > 0).sort((a, b) => b.mem_mb - a.mem_mb);
-  const byCPU = services.filter(s => s.cpu_pct > 0).sort((a, b) => b.cpu_pct - a.cpu_pct);
-  claim(byMem.slice(0, MEM_FIRST));
-  claim(byCPU);
-  claim(byMem);
-}
-
-/* The memory and storage bars are the same drawing over different units — one
-   carries megabytes, the other bytes — so both read their size through here. */
-const segVal = x => (x.mb !== undefined ? x.mb : x.bytes);
-
-// The stacked bar: one div per slice, sized by flex-grow so the stack divides
-// whatever height the row settles at. Patched rather than rebuilt, which also
-// lets the CSS transition on flex-grow actually run — a rebuilt div starts at
-// its final size and animates nothing.
-function syncBar(host, segs, total, fmt) {
-  syncList(host, segs.map(x => ({ key: x.label, x })),
-    () => h('div'),
-    (el, { x }) => {
-      const v = segVal(x);
-      setClass(el, 'memseg' + (x.hatch ? ' hatch' : ''));
-      setStyle(el, 'flexGrow', String(v));
-      setStyle(el, 'flexShrink', '0');
-      setStyle(el, 'flexBasis', '0%');
-      setStyle(el, 'backgroundColor', x.colour);
-      setAttr(el, 'title', `${x.label} — ${fmt(v)} (${(100 * v / total).toFixed(1)}%)`);
-    });
-}
-
-// The ranked key beside the bar: a swatch, the label, a mini bar scaled to the
-// largest slice, and the figure. `display:contents` on the row wrapper keeps the
-// four cells in the legend's own grid, so grouping the row costs no layout.
-function syncLegend(host, primary, tail, fmt) {
-  const segs = [...primary, ...tail];
-  const max = Math.max(...segs.map(segVal), 1);
-  const items = [
-    ...primary.map(x => ({ key: 'r:' + x.label, x })),
-    ...(primary.length ? [{ key: 'divider' }] : []),
-    ...tail.map(x => ({ key: 'r:' + x.label, x })),
-  ];
-  syncList(host, items,
-    (it) => {
-      if (!it.x) return h('div', 'legend-div');
-      const row = h('div', 'lrow');
-      const rail = h('span', 'rail');
-      rail.appendChild(h('i'));
-      row.append(h('i', 'sw'), h('span', 'lbl'), rail, h('b'));
-      return row;
-    },
-    (el, it) => {
-      const x = it.x;
-      if (!x) return;
-      const [sw, lbl, rail, val] = el.children;
-      const hat = x.hatch ? ' hatch' : '';
-      const v = segVal(x);
-      setClass(sw, 'sw' + hat);
-      setStyle(sw, 'backgroundColor', x.colour);
-      setText(lbl, x.label);
-      setAttr(lbl, 'title', x.title || x.label);
-      const fill = rail.firstChild;
-      setClass(fill, hat.trim());
-      setStyle(fill, 'width', Math.max(2, 100 * v / max).toFixed(1) + '%');
-      setStyle(fill, 'backgroundColor', x.colour);
-      setText(val, fmt(v));
-    });
-}
-
-function renderMemBar(d) {
-  const total = d.mem.total_mb;
-  if (!total) return;
-
-  assignColours(d.services || []);
-  const services = (d.services || []).filter(s => s.mem_mb > 0);
-  const sorted = [...services].sort((a, b) => b.mem_mb - a.mem_mb);
-
-  const named = sorted.filter(s => svcColour.has(s.name));
-  const rest  = sorted.filter(s => !svcColour.has(s.name));
-  const restMB = rest.reduce((a, s) => a + s.mem_mb, 0);
-
-  const cache = d.mem.cached_mb + d.mem.buffers_mb;
-  const free = d.mem.free_mb;
-  // Whatever is left is the rest of the VPS: the OS, postgres, dockerd, the
-  // kernel. Naming it honestly beats quietly folding it into a service.
-  const other = Math.max(0, total - free - cache - sorted.reduce((a, s) => a + s.mem_mb, 0));
-
-  const segs = [
-    ...named.map(s => ({ label: serviceLabel(s.name), mb: s.mem_mb, colour: colourFor(s.name) })),
-    // Only if there were ever more services than there are colours — every one
-    // of them is named in its own right now, so this normally has nothing in it
-    // and drops out below.
-    { label: rest.length === 1 ? rest[0].name : `${rest.length} other services`,
-      mb: restMB, colour: REST, sys: true },
-    { label: 'Everything else', title: 'Everything else running on the VPS — the OS, postgres, dockerd, the kernel', mb: other, colour: 'var(--sys)', sys: true },
-    { label: 'Cached (reclaimable)', title: 'Cached files — yours back the moment you ask, at the cost of a disk read', mb: cache, colour: 'var(--free)', hatch: true, sys: true },
-    { label: 'Free', mb: free, colour: 'var(--free)', sys: true },
-  ].filter(x => x.mb > 0);
-
-  // Bar is drawn top-down in reverse of the ranked order, so free/cache (green)
-  // sit at the top and the biggest service anchors the bottom.
-  syncBar($('membar'), [...segs].reverse(), total, fmtBytesMB);
-
-  // An unstacked, ranked read of the bar: one row per slice with a mini bar scaled
-  // to the largest slice, so rank is obvious. Named services first, then a divider,
-  // then the slices that are not a service at all (system / cache / free).
-  const svcSegs = segs.filter(x => !x.sys), sysSegs = segs.filter(x => x.sys);
-  syncLegend($('mem-legend'), svcSegs, sysSegs, fmtBytesMB);
-
-  // Cache is reclaimable, so it doesn't count as "used" here — used is what the
-  // apps and the OS actually hold: total minus free minus cache.
-  setText($('mem-note'), `${fmtBytesMB(Math.max(0, total - free - cache))} used of ${fmtBytesMB(total)}`);
-}
-
-/* The bands the CPU-by-service chart draws, rebuilt from the frame that just
-   arrived. One band per service that used any processor time in the minute on
-   screen — each named, none of them added together into an anonymous heap.
-
-   The axis climbs through these, so a busy minute is drawn against a round
-   number rather than against itself. Every one of them halves into a round
-   number too, because the label halfway up the chart is drawn from exactly
-   that — a top of 75% would put "38%" in the middle of the axis. */
-const CPU_STEPS = [2, 5, 10, 20, 40, 60, 80, 100];
-
-function renderServiceCPU(services) {
-  // A service that has gone — renamed, or dropped from the deployer — takes its
-  // history with it, so the chart cannot go on drawing a band for something
-  // that no longer exists.
-  const live = new Set(services.map(s => s.name));
-  for (const name of svcCPU.keys()) if (!live.has(name)) svcCPU.delete(name);
-  for (const s of services) {
-    if (!svcCPU.has(s.name)) svcCPU.set(s.name, series());
-    push(svcCPU.get(s.name), s.cpu_pct || 0);
-  }
-  svcCPUSamples = Math.min(WINDOW, svcCPUSamples + 1);
-
-  const peak = (data) => data.reduce((m, v) => (v != null && v > m ? v : m), 0);
-  const now = (data) => data[data.length - 1] || 0;
-
-  // Stacked bottom-up in order of the highest each one reached in the minute on
-  // screen, not of what it is doing this second. Ordering on the live figure
-  // would let two similar services trade places every few seconds, and every
-  // swap drags every band above it up and down with it — a stack that looks
-  // like it is churning while nothing has actually changed. Rounded first, for
-  // the same reason the service cards round their memory before sorting on it.
-  const named = [], rest = [];
-  for (const [name, data] of svcCPU) {
-    if (peak(data) <= 0) continue;
-    (svcColour.has(name) ? named : rest).push({ name, data });
-  }
-  named.sort((a, b) => Math.round(peak(b.data) * 10) - Math.round(peak(a.data) * 10)
-                    || serviceLabel(a.name).localeCompare(serviceLabel(b.name)));
-
-  const bands = named.map(b => ({
-    key: b.name, label: serviceLabel(b.name), colour: colourFor(b.name), data: b.data, now: now(b.data),
-    peak: peak(b.data),
-  }));
-
-  // There are more colours than services, so this is normally empty. It only
-  // fills if the VPS ever grows past fourteen of them, and then it says how many
-  // and which of them is busiest rather than going quiet about it.
-  if (rest.length) {
-    const data = new Array(WINDOW).fill(0);
-    for (const r of rest) for (let i = 0; i < WINDOW; i++) data[i] += r.data[i] || 0;
-    const busiest = [...rest].sort((a, b) => now(b.data) - now(a.data)).slice(0, 3)
-      .map(r => `${r.name} ${fmtPct(now(r.data))}`).join(', ');
-    bands.push({
-      key: '__rest', label: `${rest.length} other services`, colour: REST,
-      data, now: now(data), peak: peak(data),
-      title: busiest ? 'Busiest right now: ' + busiest : '',
-    });
-  }
-  svcCPUBands = bands;
-
-  let tallest = 0;
-  for (let i = 0; i < WINDOW; i++) {
-    let stack = 0;
-    for (const b of bands) stack += b.data[i] || 0;
-    if (stack > tallest) tallest = stack;
-  }
-  svcCPUMax = CPU_STEPS.find(n => n >= tallest * 1.15) || 100;
-
-  // The headline is every service added up, including the ones folded into the
-  // grey band and the ones too small to have made it into the chart at all.
-  setText($('svccpu-val'), fmt1(services.reduce((a, s) => a + (s.cpu_pct || 0), 0)));
-
-  // The key: the same services in the same order as the bands they name, one to
-  // a row, so the figures read down a column instead of being scattered along a
-  // wrapped line.
-  syncList($('svccpu-legend'), bands,
-    () => { const el = h('div', 'krow'); el.append(h('i'), h('span', 'lbl'), h('b')); return el; },
-    (el, it) => {
-      const [sw, lbl, val] = el.children;
-      // A service that did nothing all minute still keeps its row — one that came
-      // and went would shove every row beside it sideways every ten seconds — but
-      // it steps back so the eye lands on whatever is actually working.
-      setClass(el, 'krow' + (it.peak < 0.05 ? ' quiet' : ''));
-      setStyle(sw, 'background', it.colour);
-      setText(lbl, it.label);
-      setAttr(el, 'title', it.title || `${it.label} — ${fmtPct(it.now)} of the VPS,` +
-                                       ` up to ${fmtPct(it.peak)} in the last minute`);
-      setText(val, fmtPct(it.now));
-    });
-}
-
-/* ── storage (root filesystem, by category) ─────────────────
-   Same shape as the memory bar: a stacked bar of where the disk goes, plus a
-   ranked key. Categories group by purpose, not by directory, because the space
-   for one concern is scattered across roots (apps in /opt, the dev container in
-   /var/lib/docker, the OS in /usr). Colours are assigned per category name. */
-const STORAGE_COLOURS = {
-  'Workspace & containers': '#58a6ff',
-  'Applications':           '#7d8fd6',
-  'System & OS':            '#656c76',
-  'Admin & scratch':        '#f0883e',
-  'Databases':              '#f778ba',
-  'Logs':                   '#39c5cf',
+/* ── helpers ─────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+// Short names under the tiles; the sheet title uses serviceLabel's full name.
+const SHORT = { 'coder-workspace':'Workspace', 'coder-favicon-proxy':'Icons', 'build-watchdog':'Watchdog', 'hetzner-deals':'Hetzner' };
+const label = n => SHORT[n] || serviceLabel(n);
+const longLabel = n => serviceLabel(n);
+const P = {
+  mem:'<path d="M2 5h12v6H2zM5 11v2M8 11v2M11 11v2M5 7.5v1M8 7.5v1M11 7.5v1"/>',
+  cpu:'<path d="M4.5 4.5h7v7h-7zM6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/>',
+  clock:'<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>',
+  restart:'<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/>',
+  oom:'<path d="M8 2.2L14.3 13.3H1.7z"/><path d="M8 6.3v3.2M8 11.4v.1"/>',
+  wait:'<path d="M4.5 2h7M4.5 14h7M5.5 2c0 3.5 5 3.5 5 6s-5 2.5-5 6M10.5 2c0 3.5-5 3.5-5 6"/>',
+  off:'<path d="M8 2v5.5M4.6 4.4a5 5 0 1 0 6.8 0"/>',
+  file:'<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>',
+  timer:'<circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 2h3M12.2 4.8l1-1"/>',
+  claude:'<path d="M8 2v12M2.8 5l10.4 6M2.8 11l10.4-6"/>',
+  disk:'<ellipse cx="8" cy="4" rx="5.5" ry="2"/><path d="M2.5 4v8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V4M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/>',
+  check:'<path d="M3.5 8.5l3 3 6-7"/>',
+  bang:'<path d="M8 3v6.5M8 12.6v.1"/>',
+  up:'<path d="M8 13V3.5M4 7l4-4 4 4"/>',
+  sync:'<path d="M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11M3.5 2.5V5H6M12.5 13.5V11H10"/>',
+  chev:'<path d="M6 3.5l4.5 4.5L6 12.5"/>',
+  ext:'<path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5M11.5 9.5v4h-9v-9h4"/>',
+  load:'<path d="M2 12.5h12M3.5 10l3-3.5 2.5 2 4-5"/>',
+  net:'<path d="M5 2.5v10M2.5 10L5 12.5 7.5 10M11 13.5v-10M8.5 6L11 3.5 13.5 6"/>',
+  tag:'<path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.3" cy="5.3" r=".9"/>',
 };
-const STORAGE_OTHER = '#8b949e';
-
-function renderStorageBar(d) {
-  const s = d.storage;
-  // du runs a few seconds after boot and then every 15 min; until the first scan
-  // lands there is nothing to draw.
-  if (!s || !s.total_bytes) { setText($('storage-note'), 'measuring…'); return; }
-  const total = s.total_bytes;
-
-  const segs = [
-    ...(s.categories || []).map(c => ({ label: c.name, bytes: c.bytes, colour: STORAGE_COLOURS[c.name] || STORAGE_OTHER })),
-    { label: 'Other', title: 'Used space no category claimed — the package DB, apt lists, and other bits of /var', bytes: s.other_bytes, colour: STORAGE_OTHER, sys: true },
-    { label: 'Free', bytes: s.free_bytes, colour: 'var(--free)', sys: true },
-  ].filter(x => x.bytes > 0);
-
-  // Reversed so Free (green) sits at the top, biggest category at the bottom.
-  syncBar($('storagebar'), [...segs].reverse(), total, fmtBytes);
-
-  // A ranked read of the same bar (mini bars scaled to the largest slice), with a
-  // divider between the real categories and the Other/Free tail.
-  const catSegs = segs.filter(x => !x.sys), tailSegs = segs.filter(x => x.sys);
-  syncLegend($('storage-legend'), catSegs, tailSegs, fmtBytes);
-
-  setText($('storage-note'), `${fmtBytes(s.used_bytes)} used of ${fmtBytes(total)}`);
+const ico = (k, cls = 'i') => `<svg class="${cls}" viewBox="0 0 16 16" aria-hidden="true">${P[k]}</svg>`;
+// The releases strip below draws its chips with icon(k), as on the other tabs.
+const icon = k => `<svg viewBox="0 0 16 16" aria-hidden="true">${P[k]}</svg>`;
+const GH = '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>';
+const chip = (k, txt, cls = '', tip = '') => `<span class="chip ${cls}"${tip ? ` title="${tip}"` : ''}>${k ? ico(k) : ''}${txt}</span>`;
+const lampChip = (colour, txt, cls) => chip('', `<span class="lamp" style="background:var(--${colour}-solid)"></span>${txt}`, cls);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]);
+function dur(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m${m < 10 && s ? ' ' + s + 's' : ''}` : `${s}s`;
 }
+const short = sec => { sec = Math.round(sec); return sec >= 86400 ? Math.floor(sec/86400) + 'd' : sec >= 3600 ? Math.floor(sec/3600) + 'h' : Math.max(1, Math.round(sec/60)) + 'm'; };
+const gb = mb => mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB';
+const GB = b => (b / 1e9).toFixed(b >= 1e10 ? 0 : 1) + ' GB';
+const level = (pct, warn = 75, bad = 90) => pct >= bad ? 'bad' : pct >= warn ? 'warn' : '';
+const iconImg = (name, cls = '') => `<img class="${cls}" src="/icons/${name}.svg${ICON_V ? '?v=' + ICON_V : ''}" alt="" onerror="this.hidden=true">`;
+const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
+// How full a bar is, as the --p the CSS slides it by (the releases strip uses it).
+function setPct(el, v) { if (el.style.getPropertyValue('--p') !== v) el.style.setProperty('--p', v); }
 
-/* ── what is inside a container ──────────────────────────
-   The workspace is the largest thing on this page every time you load it, and one
-   number for "three Claude sessions and whatever they started" only ever says "it
-   is big" — never "a Gradle daemon has been sitting on a lot of memory for hours".
+/* ── state ───────────────────────────────────────────────── */
+let F = null;          // the latest frame from /events
+let L = null;          // the latest Claude quota from /api/limits
+let deployInfo = {};   // release per service from /api/status (signed-in owner only)
+const H = { cpu:[], mem:[], rx:[], tx:[] };   // the last minute, one sample a second
+const N = 60;
+const push = (a, v) => { a.push(v); if (a.length > N) a.shift(); };
+let cpuHighSince = null;
+const downSince = {};   // only for a stop seen while the page was open
+const nowS = () => F ? F.ts : Date.now() / 1000;
 
-   The parts are drawn in tints of the service's own colour, so the strip reads as
-   that slice of the bar above, opened up — rather than as five new services that
-   just appeared. Tints descend with size, which makes the ramp itself the
-   ordering, and spends no new hues: past about eight, hues stop being telling
-   apart under colour blindness, and those are already spent on the bar. */
-const TINTS = [100, 74, 56, 42, 32, 24];
-
-function tint(colour, i) {
-  if (i === 0) return colour;
-  // Mixed toward the same neutral that means "everything else": same hue, quieter.
-  return `color-mix(in oklab, ${colour} ${TINTS[i] ?? 18}%, var(--sys))`;
-}
-
-function renderSplit(el, s) {
-  const parts = s.breakdown || [];
-  const total = parts.reduce((a, p) => a + p.mem_mb, 0);
-  setHidden(el, !total);
-  if (!total) return;
-
-  // The kernel's own memory is not a program and never gets the app's colour.
-  const base = colourFor(s.name);
-  const colour = (p, i) => p.name.startsWith('Kernel') ? 'var(--sys)' : tint(base, i);
-  const pct = p => (100 * p.mem_mb / total).toFixed(2);
-
-  setHTML(el, `<div class="split-bar">${parts.map((p, i) =>
-      `<i style="width:${pct(p)}%;background:${colour(p, i)}"
-          title="${esc(p.name)} — ${fmtBytesMB(p.mem_mb)}"></i>`).join('')}</div>
-    <div class="split-legend">${parts.map((p, i) =>
-      `<span><i class="sw" style="background:${colour(p, i)}"></i>${esc(p.name)}${
-        p.count > 1 ? ` <em>×${p.count}</em>` : ''} <b>${fmtBytesMB(p.mem_mb)}</b></span>`).join('')}</div>`);
-}
-
-// Point the icon at this service and let it appear only if it actually loads.
-// Starting hidden and revealing on load means a missing icon leaves no broken
-// image and no gap where one used to be.
-
-// The facts on a service card, in reading order. Memory load is shown on every card
-// that has a cgroup to read so the current level is always visible — calm included,
-// just styled quiet. Absent only when there is no pressure to read at all (a static
-// site, or a kernel without per-cgroup PSI). The word is graded on the server
-// (calm/light/medium/heavy); the tooltip carries the PSI numbers it was graded from.
-/* A card's facts, readable at a glance rather than read: memory and CPU as two bars
-   with their figures, how long it has been up as a clock chip, and a coloured icon
-   chip for each problem, only while there is one. Normal states say nothing: the
-   badge above already says up or failing. */
-const ICON = {
-  mem: '<path d="M2 5h12v6H2zM5 11v2M8 11v2M11 11v2M5 7.5v1M8 7.5v1M11 7.5v1"/>',
-  cpu: '<path d="M4.5 4.5h7v7h-7zM6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/>',
-  clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>',
-  restart: '<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/>',
-  oom: '<path d="M8 2.2L14.3 13.3H1.7z"/><path d="M8 6.3v3.2M8 11.4v.1"/>',
-  wait: '<path d="M4.5 2h7M4.5 14h7M5.5 2c0 3.5 5 3.5 5 6s-5 2.5-5 6M10.5 2c0 3.5-5 3.5-5 6"/>',
-  off: '<path d="M8 2v5.5M4.6 4.4a5 5 0 1 0 6.8 0"/>',
-  file: '<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>',
-  timer: '<circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 2h3M12.2 4.8l1-1"/>',
-  claude: '<path d="M8 2v12M2.8 5l10.4 6M2.8 11l10.4-6"/>',
-  tag: '<path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.3" cy="5.3" r=".9"/>',
-};
-const icon = (k) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[k]}</svg>`;
-const times = (n) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
-const sameUnit = (a, b) => a.split(' ')[1] === b.split(' ')[1] ? a.split(' ')[0] : a;
-
-function metaChips(s) {
-  const out = [];
-  if (isStaticSite(s)) out.push({ k: 'file', cls: '', txt: 'Static', tip: 'A static site, served straight from disk' });
-  if (s.uptime_sec) out.push({ k: 'clock', cls: s.uptime_sec < 600 ? 'fresh' : '', txt: fmtDuration(s.uptime_sec),
-    tip: 'Up since its last start or deploy' });
-  const p = s.mem_pressure;
-  if (p && (p.level === 'medium' || p.level === 'heavy')) out.push({ k: 'wait', cls: p.level === 'heavy' ? 'bad' : 'warn',
-    txt: p.some.toFixed(0) + '%', tip: `Stalled on memory ${p.some.toFixed(0)}% of the last minute` });
-  // Out-of-memory kills and restarts count up from the start, so once someone has
-  // seen them a tap clears them (the server remembers) until the next one happens.
-  const quiet = cleared[s.unit] && cleared[s.unit].until > Date.now() ? cleared[s.unit] : {};
-  if (s.oom_kills > (quiet.oom || 0)) out.push({ k: 'oom', cls: 'bad seen-able', txt: '×' + s.oom_kills,
-    tip: `Ran out of memory ${times(s.oom_kills)}; tap to clear` });
-  if (s.restarts > (quiet.restart || 0)) out.push({ k: 'restart', cls: 'warn seen-able', txt: '×' + s.restarts,
-    tip: `Restarted ${times(s.restarts)}; tap to clear` });
-  if (isOff(s)) out.push({ k: 'off', cls: 'warn', txt: 'Off', tip: 'Will not start on its own' });
-  return out.map((o) => ({ key: o.k, ...o }));
-}
-
-function meterHTML(k, tip) {
-  return `<div class="gauge m-${k}" title="${tip}">${icon(k)}<div class="track"><i></i></div><span class="num"></span></div>`;
-}
+// Which state a service is in. Unitless static sites have nothing to be down.
+const isOff       = s => !!s.unit && !s.enabled && s.state !== 'active';
+const isDeploying = s => !!s.deploying;
+const isDown      = s => !!s.unit && !isOff(s) && !isDeploying(s) && (s.state === 'inactive' || s.state === 'failed');
+const isSick      = s => !isDeploying(s) && s.state === 'active' && s.has_health && !s.http_ok;
+const isStatic    = s => !s.unit;
+const stateOf = s => isOff(s) ? 'off' : isDeploying(s) ? 'busy' : isDown(s) ? 'down' : isSick(s) ? 'sick' : 'up';
 
 // What was just tapped away, held for a few seconds so a frame already on its
 // way, sent before the server heard, does not bring the chip back.
 const cleared = {};
-function clearWarnings(chip, unit, s) {
+const unseen = s => {
+  const q = cleared[s.unit] && cleared[s.unit].until > Date.now() ? cleared[s.unit] : {};
+  return { oom: s.oom_kills > (q.oom || 0) ? s.oom_kills : 0, restarts: s.restarts > (q.restart || 0) ? s.restarts : 0 };
+};
+function clearWarnings(chipEl, unit, s) {
   cleared[unit] = { oom: s.oom_kills, restart: s.restarts, until: Date.now() + 5000 };
-  chip.parentNode.querySelectorAll('.seen-able').forEach((c) => c.classList.add('going'));
+  chipEl.parentNode.querySelectorAll('.seen-able').forEach(c => c.classList.add('going'));
   fetch('/api/warnings-seen/' + encodeURIComponent(unit), { method: 'POST' })
-    .then((r) => { if (!r.ok) throw r; })
-    .catch(() => { delete cleared[unit]; chip.parentNode && chip.parentNode.querySelectorAll('.going').forEach((c) => c.classList.remove('going')); });
+    .then(r => { if (!r.ok) throw r; })
+    .catch(() => { delete cleared[unit]; });
+  setTimeout(renderAll, 220);
 }
 
-function syncMeta(host, s) {
-  host._s = s;
-  if (!host.firstChild) {
-    host.innerHTML = meterHTML('mem', 'Memory, against the limit it is stopped at') +
-      meterHTML('cpu', 'CPU, as a share of the whole VPS') + '<div class="chips"></div>';
+const memPct = () => F.mem.used_mb / (F.mem.total_mb || 1) * 100;
+const swapPct = () => F.mem.swap_total_mb ? F.mem.swap_used_mb / F.mem.swap_total_mb * 100 : 0;
+const disk = () => (F.disks || []).reduce((a, b) => (!a || b.used_pct > a.used_pct ? b : a), null);
+const left = w => Math.max(0, Math.round(100 - 100 * ((w && w.utilization) || 0)));
+const quotaLvl = l => l <= 10 ? 'bad' : l <= 25 ? 'warn' : '';
+const pipes = () => window.__pipes || [];
+const pipeOf = n => pipes().find(p => p.name === n);
+const running = p => ['queued','building','releasing','waiting','deploying'].includes(p.stage);
+const failedPipe = p => ['build_failed','deploy_failed'].includes(p.stage);
+const vnum = tag => String(tag || '').split('-')[0];
+
+/* Everything that needs the owner, worst first. A normal value never becomes an item. */
+function issues() {
+  const out = [], NOW = nowS();
+  for (const s of F.services) {
+    const st = stateOf(s), w = unseen(s);
+    if (st === 'down') out.push({ sev:'bad', img:s.name, lbl:`${label(s.name)} is down`, open:s.name,
+      chips: downSince[s.name] ? [chip('clock', short(NOW - downSince[s.name]), 'bad', 'Down this long')] : [] });
+    if (st === 'sick') out.push({ sev:'bad', img:s.name, lbl:`${label(s.name)} not answering`, open:s.name, chips:[] });
+    if (w.oom) out.push({ sev:'bad', icon:'oom', lbl:`${label(s.name)} ran out of memory`, open:s.name, chips:[chip('', '×' + w.oom, 'bad')] });
+    if (w.restarts) out.push({ sev:'warn', icon:'restart', lbl:`${label(s.name)} restarted`, open:s.name, chips:[chip('', '×' + w.restarts, 'warn')] });
+    const p = s.mem_pressure && s.mem_pressure.level;
+    if (p === 'heavy' || p === 'medium') out.push({ sev:p === 'heavy' ? 'bad' : 'warn', icon:'wait', lbl:`${label(s.name)} short of memory`, open:s.name, chips:[] });
   }
-  const [mem, cpu, chips] = host.children;
-  if (!chips._tapBound) {
-    chips._tapBound = true;
-    chips.addEventListener('touchstart', () => {}, { passive: true });  // lets iOS apply :active
-    chips.addEventListener('click', (e) => {
-      const chip = e.target.closest('.seen-able');
-      if (!chip) return;
-      // Not a tap on the card: neither open it nor follow its link.
-      e.preventDefault();
-      e.stopPropagation();
-      clearWarnings(chip, host._s.unit, host._s);
-    });
+  for (const p of pipes()) if (failedPipe(p)) out.push({ sev:'bad', icon:'up', lbl:`${label(p.name)} ${p.stage === 'build_failed' ? 'build' : 'deploy'} failed`, open:p.name, chips:[] });
+  const cpu = F.cpu.overall, H1 = F.host;
+  if (cpuHighSince && NOW - cpuHighSince >= 120) out.push({ sev:'bad', icon:'cpu', lbl:`CPU ${Math.round(cpu)}%`, open:'cpu',
+    chips:[chip('timer', short(NOW - cpuHighSince), 'bad', 'Above 90% this long'),
+      ...(H1.load1 > H1.cores ? [chip('load', H1.load1.toFixed(1) + '/' + H1.cores, 'bad', `Jobs waiting on a core, of ${H1.cores}`)] : [])] });
+  const m = memPct();
+  if (m >= 85) out.push({ sev:m >= 90 ? 'bad' : 'warn', icon:'mem', lbl:`Memory ${Math.round(m)}%`, open:'memory', chips:[chip('', gb(F.mem.total_mb - F.mem.used_mb) + ' free', m >= 90 ? 'bad' : 'warn')] });
+  if (swapPct() >= 90) out.push({ sev:'warn', icon:'mem', lbl:'Swap nearly full', open:'memory', chips:[] });
+  const dk = disk();
+  if (dk && dk.used_pct >= 85) out.push({ sev:dk.used_pct >= 90 ? 'bad' : 'warn', icon:'disk', lbl:`Disk ${Math.round(dk.used_pct)}%`, open:'disk', chips:[] });
+  if (L && L.fetched > 0) {
+    const l5 = left(L.five_h), l7 = left(L.seven_d);
+    if (l5 <= 25) out.push({ sev:l5 <= 10 ? 'bad' : 'warn', icon:'claude', lbl:`Claude ${l5}% left`, open:'claude',
+      chips:[chip('clock', short(L.five_h.reset - Date.now() / 1000), l5 <= 10 ? 'bad' : 'warn', 'Until the 5-hour window resets')] });
+    if (l7 <= 10) out.push({ sev:'warn', icon:'claude', lbl:`Claude week ${l7}% left`, open:'claude', chips:[] });
   }
-  const hasMem = !!s.mem_mb;
-  setHidden(mem, !hasMem);
-  setHidden(cpu, !hasMem);
-  if (hasMem) {
-    const pct = s.mem_max_mb ? Math.min(100, 100 * s.mem_mb / s.mem_max_mb) : 0;
-    const lvl = s.mem_pressure && s.mem_pressure.level;
-    const cls = pct >= 90 || lvl === 'heavy' ? 'bad' : pct >= 75 || lvl === 'medium' ? 'warn' : '';
-    const used = fmtBytesMB(s.mem_mb);
-    // Without a ceiling there is nothing to fill against, so the track stays empty.
-    setHTML(mem.lastChild, s.mem_max_mb
-      ? `<b>${sameUnit(used, fmtBytesMB(s.mem_max_mb))}</b> / ${fmtBytesMB(s.mem_max_mb)}` : `<b>${used}</b>`);
-    setClass(mem, 'gauge m-mem ' + cls);
-    setStyle(mem.children[1].firstChild, 'transform', `scaleX(${(pct / 100).toFixed(3)})`);
-    setStyle(mem.children[1].firstChild, 'background', cls === 'bad' ? 'var(--red)' : cls === 'warn' ? 'var(--amber)' : colourFor(s.name));
-    // CPU is never alarm-coloured: a service using CPU is doing work, and the alarm
-    // for the whole VPS lives at the top of the page.
-    const c = Math.min(100, s.cpu_pct || 0);
-    setHTML(cpu.lastChild, `<b>${fmtPct(c)}</b>`);
-    setStyle(cpu.children[1].firstChild, 'transform', `scaleX(${(c / 100).toFixed(3)})`);
-  }
-  syncList(chips, metaChips(s),
-    () => h('span', 'chip'),
-    (el, it) => {
-      setClass(el, 'chip ' + it.k + (it.cls ? ' ' + it.cls : ''));
-      setAttr(el, 'title', it.tip);
-      setHTML(el, icon(it.k) + `<span>${it.txt}</span>`);
-    });
-  setHidden(chips, !chips.children.length);
+  return out.sort((a, b) => (a.sev === 'bad' ? 0 : 1) - (b.sev === 'bad' ? 0 : 1));
 }
 
-function svcVer(s) {
-  const d = deployInfo[s.name] || {};
-  const stale = d.tag && d.latest && !d.up_to_date;
-  // The incoming tag rides on the public feed, so the version being installed
-  // shows even when signed out — unlike d.tag, which needs a session.
-  if (isDeploying(s) && s.deploy_tag) {
-    return `${d.tag ? `${esc(d.tag)} → ` : ''}<span class="new">${esc(s.deploy_tag)}</span>`;
-  }
-  if (!d.tag) return '';
-  return stale ? `<span class="old">${esc(d.tag)}</span> → ${esc(d.latest)}` : esc(d.tag);
+/* ── first screen ────────────────────────────────────────── */
+function renderHero() {
+  const list = issues();
+  const worst = list.some(i => i.sev === 'bad') ? 'bad' : list.length ? 'warn' : 'ok';
+  setClass($('hero'), 'card hero ' + worst);
+  setHTML($('v-glyph'), ico(worst === 'ok' ? 'check' : 'bang'));
+  setText($('v-title'), worst === 'ok' ? 'All good' : list.length === 1 ? (worst === 'bad' ? '1 problem' : '1 thing to check') : `${list.length} things need you`);
+  const busy = F.services.filter(isDeploying);
+  const deploying = busy.length === 1 ? `Deploying ${label(busy[0].name)}${busy[0].deploy_tag ? ' ' + vnum(busy[0].deploy_tag) : ''}`
+    : busy.length ? `Deploying ${busy.length} apps` : '';
+  setText($('v-sub'), worst === 'ok' ? (deploying || 'Nothing needs you') : 'Tap one for details');
+  // The title counts; each row names one thing and opens it.
+  setHTML($('issues'), list.map(i => `<button class="issue ${i.sev}" type="button" data-open="${i.open}">
+    <span class="ic">${i.img ? iconImg(i.img) : ico(i.icon)}</span><span class="lbl">${esc(i.lbl)}</span>
+    <span class="chips">${i.chips.join('')}</span>${ico('chev', 'i chev')}</button>`).join(''));
+  document.title = list.length ? `(${list.length}) Health` : 'Health';
 }
 
-// Cards live across frames, keyed by service name, and get patched. Rebuilding
-// the grid every second is what made the page impossible to read: it wiped any
-// selection, dropped hover, and restarted the deploying lamp's pulse mid-blink.
-const appCards = new Map();     // live service name -> card element
-const offAppCards = new Map();  // switched-off service name -> card element
-const infraRows = new Map();    // service name -> row element
-
-// A card is an <a> when there is somewhere to go and a <div> when there is not,
-// so the element itself is remade only if that ever changes.
-//
-// The parts are resolved once, here, and kept: the state classes we write later
-// collide with the structural ones. A healthy lamp is class "lamp up", so asking
-// a built row for ".up" finds the lamp rather than the uptime — which is exactly
-// how the uptime ended up rendered inside the lamp.
-function shell(s, cls, inner, store, refs) {
-  let el = store.get(s.name);
-  const want = s.url ? 'A' : 'DIV';
-  if (el && el.tagName !== want) { el.remove(); el = null; }
-  if (!el) {
-    el = document.createElement(want === 'A' ? 'a' : 'div');
-    el.className = cls;
-    if (s.url) { el.href = s.url; el.target = '_blank'; el.rel = 'noopener'; }
-    el.innerHTML = inner;
-    el._parts = {};
-    for (const [key, sel] of Object.entries(refs)) el._parts[key] = el.querySelector(sel);
-    store.set(s.name, el);
-  }
-  return el;
-}
-
-function appCard(s, store) {
-  return shell(s, 'card', `
-    <div class="card-top">
-      <span class="lamp"></span>
-      <img class="ico" alt="" hidden>
-      <span class="card-name"></span>
-      <span class="badge"></span>
-      <button type="button" class="gh" hidden title="View source on GitHub" aria-label="View source on GitHub"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></button>
-      <span class="card-chev" aria-hidden="true" title="Memory breakdown">›</span>
-    </div>
-    <div class="card-fold"><div class="card-fold-in">
-      <div class="card-meta"></div>
-      <div class="split" hidden></div>
-    </div></div>
-    <div class="card-ver"></div>
-    <div class="card-up"></div>`,
-    store,
-    { lamp: '.lamp', ico: '.ico', name: '.card-name', badge: '.badge', gh: '.gh', chev: '.card-chev',
-      meta: '.card-meta', split: '.split', ver: '.card-ver', up: '.card-up' });
-}
-
-function infraRow(s) {
-  return shell(s, 'irow', `
-    <span class="lamp"></span>
-    <img class="ico" alt="" hidden>
-    <span class="nm"></span>
-    <span class="up"></span>`,
-    infraRows,
-    { lamp: '.lamp', ico: '.ico', name: '.nm', note: '.up' });
-}
-
-// Put the children in the given order, touching the DOM only where it is already
-// wrong, and drop the ones that no longer exist. Moving a node restarts its CSS
-// animations, so a pulsing "deploying" lamp must not be re-inserted on a frame
-// that changed nothing about it.
-function place(parent, els, store) {
-  els.forEach((el, i) => {
-    if (parent.children[i] !== el) parent.insertBefore(el, parent.children[i] || null);
-  });
-  for (const [name, el] of store) {
-    if (!els.includes(el)) { el.remove(); store.delete(name); }
-  }
-}
-
-// Build and refresh one service card, patching the reused element in `store`.
-// Opening a block on the phone moves the blocks around it (it takes the full
-// width) and everything under the grid. glide() carries each of them from its old
-// place to its new one; the block's own lines move inside it as it goes. Closing
-// keeps the open layout until the glide ends, as a block can't be clipped larger
-// than it is. The chevron turns and the details fade at once, on the tap.
-function toggleCard(card) {
-  const open = !card.classList.contains('expanded');
-  const grid = card.parentElement, sec = grid.closest('section');
-  const after = (el) => { const out = []; for (let n = el && el.nextElementSibling; n; n = n.nextElementSibling) out.push(n); return out; };
-  const p = card._parts;
-  const els = [...grid.children, p.lamp, p.ico, p.name, p.badge, p.gh, p.chev, p.ver, p.up,
-    ...after(grid), ...after(sec)];
-  card.setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (open) {
-    // A block in the left column has a neighbour on its right in the same row.
-    const next = isNarrow() && card.nextElementSibling;
-    const mate = next && next.offsetTop === card.offsetTop && next.offsetLeft > card.offsetLeft ? next : null;
-    glide(els, () => { card.classList.add('expanded'); if (mate) { mate.dataset.alone = ''; card._mate = mate; } });
-  } else {
-    const mate = card._mate;
-    const alone = (on) => { if (mate) mate.toggleAttribute('data-alone', on); };
-    glide(els, () => { card.classList.remove('expanded'); alone(false); card._mate = null; },
-      { undo: () => { card.classList.add('expanded'); alone(true); } });
-  }
-}
-
-function fillCard(s, store) {
-  const card = appCard(s, store);
-  const p = card._parts;
-  // On phones a tap expands the block; bind once (the element is reused across
-  // frames). On desktop only the chevron opens it (shown on cards with a memory
-  // split), so the rest of the card keeps working as a link to the service.
-  if (!card._tapBound) {
-    card._tapBound = true;
-    card.addEventListener('click', (e) => {
-      if (!isNarrow() && !e.target.closest('.card-chev')) return;
-      e.preventDefault();
-      toggleCard(card);
-    });
-  }
-  const [badgeCls, badgeText] = svcBadge(s);
-  // Keep the expanded state across the per-second re-render: setClass rewrites
-  // the whole className, which would otherwise drop the tapped-open state.
-  const openCls = card.classList.contains('expanded') ? ' expanded' : '';
-  setClass(card, 'card' + (isDeploying(s) ? ' busy' : isDown(s) ? ' down' : '') + openCls);
-  setClass(p.lamp, 'lamp ' + svcLamp(s));
-  setIcon(p.ico, s.name);
-  setText(p.name, serviceLabel(s.name));
-  p.name.title = s.name;   // the card is narrow; the name may be cut short
-  setClass(p.badge, 'badge ' + badgeCls);
-  setText(p.badge, badgeText);
-  // A small GitHub mark links to the service's repo. It sits inside the card
-  // (which is itself a link to the running service), so the click must be caught
-  // and stopped from opening the service too.
-  setHidden(p.gh, !s.repo);
-  if (s.repo) {
-    p.gh.dataset.repo = s.repo;
-    if (!p.gh._bound) {
-      p.gh._bound = true;
-      p.gh.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        window.open('https://github.com/' + p.gh.dataset.repo, '_blank', 'noopener');
-      });
-    }
-  }
-  syncMeta(p.meta, s);
-  renderSplit(p.split, s);
-  card.toggleAttribute('data-more', !p.split.hidden);
-
-  const verHTML = svcVer(s);
-  setHTML(p.ver, verHTML);
-  setHidden(p.ver, !verHTML);   // an empty version line must not take its margin
-
-  // How long it has been up — i.e. running since its last (re)start or deploy.
-  // Shown as a bare value on the compact mobile block; hidden on desktop.
-  setText(p.up, s.uptime_sec ? 'up ' + fmtDuration(s.uptime_sec) : '');
-  setHidden(p.up, !s.uptime_sec);
-  return card;
-}
-
-function renderApps(services) {
-  const apps = services.filter(s => s.group === 'app');
-  const el = $('apps');
-  if (!apps.length) {
-    setHTML(el, '<div class="empty">No services configured.</div>');
-    appCards.clear();
-    setHidden($('offbox'), true);
-    return;
-  }
-  el.querySelector('.empty')?.remove();
-
-  // Heaviest first — on a VPS this tight, "what is eating the RAM" is the question
-  // you come here to answer. But anything broken still outranks it: a down service
-  // reports 0 MB, so sorting on memory alone would bury the one thing you must see.
-  apps.sort(byEnabledThenMemory);
-
-  // Switched-off services go under a collapsed subsection so a mostly-stopped
-  // fleet does not crowd out the handful that are live.
-  const live = apps.filter(s => !isOff(s));
-  const off  = apps.filter(isOff);
-
-  place(el, live.map(s => fillCard(s, appCards)), appCards);
-  if (live.length === 0) setHTML(el, '<div class="empty">All services are switched off.</div>');
-
-  place($('apps-off'), off.map(s => fillCard(s, offAppCards)), offAppCards);
-  setHidden($('offbox'), off.length === 0);
-  setText($('offlabel'), `${off.length} switched off`);
-  bindOffToggle();
-
-  // "Healthy" counts only the live services that are actually up — never the
-  // switched-off ones (they moved to their own subsection). Trouble first.
-  const down = live.filter(needsHelp).length;
-  const busy = live.filter(isDeploying).length;
-  const healthy = live.filter(isUp).length;
-  setText($('apps-note'), down
-    ? `${down} ${down === 1 ? 'needs' : 'need'} attention`
-    : busy
-    ? `${busy} deploying`
-    : `${healthy} healthy`);
-}
-
-// Memory and Storage open and close from their headers; the state is a class on
-// the static section, so the per-second repaint leaves it alone.
-for (const sec of document.querySelectorAll('.foldsec')) {
-  const head = sec.querySelector('.sec-head');
-  const toggle = () => head.setAttribute('aria-expanded', sec.classList.toggle('open') ? 'true' : 'false');
-  head.addEventListener('click', toggle);
-  head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
-  head.addEventListener('touchstart', () => {}, { passive:true });  // lets iOS apply :active
-}
-
-// The switched-off subsection expands on click. The open state lives on the
-// static #offbox element, so it survives the per-second re-render on its own.
-function bindOffToggle() {
-  const bar = $('offbar');
-  if (!bar || bar._bound) return;
-  bar._bound = true;
-  bar.addEventListener('click', () => {
-    const open = $('offbox').classList.toggle('open');
-    bar.setAttribute('aria-expanded', open ? 'true' : 'false');
+// The rings are built once; each frame moves the arc and rewrites the figure.
+const R = 29, C = 2 * Math.PI * R;
+const RINGS = [
+  { k:'cpu', lbl:'CPU' }, { k:'memory', lbl:'Memory' }, { k:'disk', lbl:'Disk' },
+];
+function renderRings() {
+  const host = $('rings');
+  if (scaffold(host, RINGS.map(r => `<button class="ring" type="button" data-open="${r.k}">
+    <span class="dial"><svg viewBox="0 0 68 68" aria-hidden="true"><circle class="tr" cx="34" cy="34" r="${R}" stroke-width="6"/>
+    <circle class="fg" cx="34" cy="34" r="${R}" stroke-width="6" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}"/></svg>
+    <span class="v"><b></b></span></span><span class="rl">${r.lbl}</span></button>`).join(''))) {}
+  const dk = disk() || { used_pct:0, free_gb:0 };
+  const cpu = F.cpu.overall, m = memPct();
+  const vals = {
+    cpu:    { pct:cpu, lvl:level(cpu), tip:`Load ${F.host.load1.toFixed(1)} of ${F.host.cores} cores` },
+    memory: { pct:m, lvl:level(m, 85, 90), tip:`${gb(F.mem.used_mb)} of ${gb(F.mem.total_mb)} in use` },
+    disk:   { pct:dk.used_pct, lvl:level(dk.used_pct, 85, 90), tip:`${dk.free_gb.toFixed(1)} GB free` },
+  };
+  [...host.children].forEach((el, i) => {
+    const v = vals[RINGS[i].k], pct = Math.max(0, Math.min(100, v.pct));
+    setClass(el, 'ring ' + v.lvl);
+    setAttr(el, 'title', v.tip);
+    setAttr(el.querySelector('.fg'), 'stroke-dashoffset', (C * (1 - Math.round(pct) / 100)).toFixed(1));
+    setHTML(el.querySelector('.v b'), `${Math.round(pct)}<small>%</small>`);
   });
 }
 
-function renderInfra(services) {
-  const infra = services.filter(s => s.group === 'infra').sort(byEnabledThenMemory);
-  const rows = infra.map(s => {
-    const row = infraRow(s);
-    const p = row._parts;
-    setClass(p.lamp, 'lamp ' + svcLamp(s));
-    setIcon(p.ico, s.name);
-    setText(p.name, serviceLabel(s.name));
-    // Show the memory these are now ordered by, carrying the same swatch as its
-    // slice of the bar. An order whose key is invisible just reads as arbitrary;
-    // uptime only fills in when there is no reading to show.
-    // The figure ticks every second; give it its own text node so the swatch
-    // beside it is not thrown away and rebuilt along with it.
-    if (!p.note._sw) {
-      p.note.textContent = '';
-      p.note._sw = h('i', 'sw');
-      p.note._txt = document.createTextNode('');
-      p.note._cpu = h('span', 'cpu');
-      p.note.append(p.note._sw, p.note._txt, p.note._cpu);
-    }
-    setHidden(p.note._sw, !s.mem_mb);
-    if (s.mem_mb) setStyle(p.note._sw, 'background', colourFor(s.name));
-    // These rows are one line each and stay that way; CPU joins the note only when
-    // there is something to say. Infrastructure is idle almost always, so a
-    // permanent "0% cpu" on four rows would be four rows of noise — but the build
-    // watchdog starts a Claude session when master breaks, and that is exactly the
-    // spike worth seeing without opening anything.
-    const cpuTxt = s.cpu_pct >= 1 ? `${fmtPct(s.cpu_pct)} cpu` : '';
-    const noteTxt = (s.mem_mb ? ' ' + fmtBytesMB(s.mem_mb)
-      : isDown(s) ? 'down'
-      : isOff(s) ? 'off'
-      : isUnknown(s) ? 'unknown'
-      : s.note ? s.note
-      : s.uptime_sec ? fmtDuration(s.uptime_sec)
-      : '—');
-    if (p.note._txt.nodeValue !== noteTxt) p.note._txt.nodeValue = noteTxt;
-    setText(p.note._cpu, cpuTxt);
-    setClass(row, noteTxt.length + cpuTxt.length > 22 ? 'irow long' : 'irow');
-    return row;
+// The Claude card: outer arc the 5-hour window, inner arc the week; the mark in the middle.
+const claudeMark = () => {
+  const raw = (typeof NAV_ICONS !== 'undefined' && NAV_ICONS['/claude']) || '';
+  const [vb, path] = raw.includes('|') ? raw.split('|') : ['0 0 24 24', raw];
+  return `<svg class="cl" viewBox="${vb}" aria-hidden="true">${path}</svg>`;
+};
+function renderClaude() {
+  const el = $('claude');
+  if (!L || !(L.fetched > 0)) { setHidden(el, true); return; }
+  const l5 = left(L.five_h), lw = left(L.seven_d), now = Date.now() / 1000;
+  const circ = r => 2 * Math.PI * r;
+  const arc = (r, p, cls, w) => `<circle class="trk" cx="32" cy="32" r="${r}" stroke-width="${w}"/><circle class="${cls}" cx="32" cy="32" r="${r}" stroke-width="${w}" stroke-dasharray="${(circ(r) * p / 100).toFixed(1)} ${circ(r).toFixed(1)}"/>`;
+  setHTML(el, `<span class="c-ring ${quotaLvl(l5)}"><svg class="r" viewBox="0 0 64 64" aria-hidden="true">${arc(27, l5, 'o', 6)}${arc(18, lw, 'in', 5)}</svg>${claudeMark()}</span>
+    <span class="c-q"><span class="c-qk"><i class="${quotaLvl(l5)}"></i>5-hour</span><b class="${quotaLvl(l5)}">${l5}%<small>left</small></b>${chip('clock', dur(L.five_h.reset - now), '', 'Until it resets')}
+    <span class="c-qk"><i class="in"></i>Weekly</span><b class="${quotaLvl(lw)}">${lw}%<small>left</small></b>${chip('clock', dur(L.seven_d.reset - now), '', 'Until it resets')}</span>${ico('chev', 'i chev')}`);
+  setHidden(el, false);
+}
+
+// One tile per service, kept across frames so a tap never lands on a rebuilt node.
+function syncTiles(host, list) {
+  syncList(host, list.map(s => ({ key:s.name, s })), () => {
+    const b = h('button', 'app'); b.type = 'button';
+    const tile = h('span', 'tile'), img = h('img'); img.alt = ''; img.hidden = true;
+    tile.append(img, h('span'));
+    b.append(tile, h('span', 'nm'));
+    return b;
+  }, (b, { s }) => {
+    const st = stateOf(s), w = unseen(s);
+    let cls = st === 'down' || st === 'sick' ? 'down' : st === 'busy' ? 'busy' : st === 'off' ? 'off' : '';
+    let badge = '', bcls = '';
+    if (st === 'down' || st === 'sick') badge = ico('bang');
+    else if (st === 'busy') { badge = ico('sync'); bcls = ' busy'; }
+    else if (w.oom) { badge = String(w.oom); cls = 'warn'; }
+    else if (w.restarts) { badge = String(w.restarts); cls = 'warn'; bcls = ' warn'; }
+    setClass(b, 'app ' + cls);
+    b.dataset.open = s.name;
+    setAttr(b, 'aria-label', longLabel(s.name));
+    const [img, bd] = b.firstChild.children;
+    setIcon(img, s.name);
+    setClass(bd, badge ? 'badge' + bcls : '');
+    setHidden(bd, !badge);
+    setHTML(bd, badge);
+    setText(b.lastChild, label(s.name));
   });
-  place($('infra'), rows, infraRows);
+}
+const INFRA = ['caddy','coder','coder-workspace','coder-favicon-proxy','build-watchdog','hetzner-deals'];
+function renderHome() {
+  const apps = F.services.filter(s => s.group !== 'infra' && s.name !== 'coder-workspace')
+    .sort((a, b) => label(a.name).localeCompare(label(b.name)));
+  const infra = F.services.filter(s => s.group === 'infra' || s.name === 'coder-workspace')
+    .sort((a, b) => INFRA.indexOf(a.name) - INFRA.indexOf(b.name));
+  syncTiles($('apps'), apps);
+  syncTiles($('infra'), infra);
 }
 
-/* ── verdict ────────────────────────────────────────────── */
-function renderVerdict(d) {
-  const svcs = d.services || [];
-  const broken = svcs.filter(needsHelp);
-  const unknown = svcs.filter(isUnknown);
-  const off = svcs.filter(isOff);
-  const busy = svcs.filter(isDeploying);
-  const memPct = d.mem.total_mb > 0 ? 100 * d.mem.used_mb / d.mem.total_mb : 0;
-  const fullDisk = (d.disks || []).filter(x => x.used_pct >= 90);
-
-  const v = $('verdict');
-  let cls, glyph, title, sub;
-
-  if (broken.length) {
-    cls = 'bad'; glyph = '!';
-    title = `${broken.length} service${broken.length > 1 ? 's' : ''} need${broken.length > 1 ? '' : 's'} attention`;
-    // Naming every one of them turns a headline into a paragraph; name a few and
-    // let the cards below carry the rest.
-    const named = broken.slice(0, 3).map(s => `${s.name} — ${isDown(s) ? (s.state || 'down') : 'not answering'}`);
-    if (broken.length > named.length) named.push(`and ${broken.length - named.length} more`);
-    sub = named.join(', ');
-  } else if (unknown.length) {
-    cls = 'warn'; glyph = '?';
-    title = `Cannot read ${unknown.length} service${unknown.length > 1 ? 's' : ''}`;
-    sub = `systemd did not answer for ${unknown.map(s => serviceLabel(s.name)).join(', ')}`;
-  } else if (fullDisk.length || memPct >= 95) {
-    cls = 'warn'; glyph = '!';
-    title = 'Running low on room';
-    sub = fullDisk.length
-      ? fullDisk.map(x => `${x.mount} is ${fmt1(x.used_pct)}% full`).join(' and ')
-      : `memory is ${fmt1(memPct)}% used`;
-  // A deploy is not a warning — but saying "all systems operational" while a
-  // service is visibly stopped reads as a dashboard that has not noticed.
-  } else if (busy.length) {
-    cls = 'busy'; glyph = '↻';
-    title = busy.length === 1 ? `Deploying ${busy[0].name}` : `Deploying ${busy.length} services`;
-    sub = busy.map(s => s.deploy_tag ? `${serviceLabel(s.name)} → ${s.deploy_tag}` : serviceLabel(s.name)).join(', ');
-  } else {
-    cls = 'ok'; glyph = '✓';
-    title = 'All systems operational';
-    // No subline when everything is fine: the counts it recited are all visible
-    // a few hundred pixels below (Services lists every one, with its state), and
-    // host uptime is on the host card. "All systems operational" says it already.
-    sub = '';
+/* ── sheets ──────────────────────────────────────────────── */
+// A line chart of the last minute. Several series share one axis (same unit).
+function lineChart(series, max, h = 120) {
+  const W = 360, n = N - 1;
+  const y = v => h - 4 - Math.min(1, v / max) * (h - 12);
+  let out = `<svg class="chart" viewBox="0 0 ${W} ${h}" preserveAspectRatio="none" style="height:${h}px" aria-hidden="true">
+    <line class="ax" x1="0" x2="${W}" y1="${y(max / 2)}" y2="${y(max / 2)}"/><line class="ax" x1="0" x2="${W}" y1="${h - 4}" y2="${h - 4}"/>`;
+  for (const { data, colour, fill } of series) {
+    if (data.length < 2) continue;
+    const x0 = (n - (data.length - 1)) / n * W;
+    const pts = data.map((v, i) => [x0 + i / n * W, y(v)]);
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    if (fill) out += `<path d="${d} L${W} ${h - 4} L${x0.toFixed(1)} ${h - 4}Z" fill="${colour}" opacity=".16"/>`;
+    out += `<path d="${d}" fill="none" stroke="${colour}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
   }
+  return out + '</svg>';
+}
+const gauge = (k, pct, lvl, num, tip) => `<div class="g" title="${tip || ''}">${ico(k)}<span class="track"><i class="${lvl}" style="width:${Math.max(1.5, Math.min(100, pct))}%"></i></span><span class="n">${num}</span></div>`;
+const head = (iconHtml, title, chips) => `<div class="s-head">${iconHtml}<div><h2 id="s-title">${title}</h2><div class="chips">${chips}</div></div></div>`;
+// A service keeps its colour whatever it weighs: it follows the service, never its rank.
+const colourOf = n => `var(--svc-${(Math.max(0, F.services.findIndex(s => s.name === n)) % 14) + 1})`;
+const lvlColour = lv => lv === 'bad' ? 'var(--red-solid)' : lv === 'warn' ? 'var(--amber-solid)' : 'var(--green-solid)';
 
-  setClass(v, 'verdict ' + cls);
-  setText($('verdict-glyph'), glyph);
-  setText($('verdict-title'), title);
-  setText($('verdict-sub'), sub);
-  // An empty <p> still occupies its line-height and margin, which leaves the
-  // healthy card looking bottom-heavy — take it out of flow entirely.
-  const vsub = $('verdict-sub');
-  if (vsub) vsub.style.display = sub ? '' : 'none';
-
-  const docTitle = broken.length ? `(${broken.length}) Health` : 'Health';
-  if (document.title !== docTitle) document.title = docTitle;
+function sheetApp(s) {
+  const st = stateOf(s), w = unseen(s), v = deployInfo[s.name], p = pipeOf(s.name), NOW = nowS();
+  let chips = { up:lampChip('green', 'Up', 'ok'), down:lampChip('red', 'Down', 'bad'), sick:lampChip('amber', 'Not answering', 'warn'),
+    busy:lampChip('blue', 'Deploying', 'busy'), off:chip('off', 'Off', 'warn') }[st];
+  const tag = v && v.tag;
+  if (s.deploying && s.deploy_tag) chips += chip('tag', `${tag ? vnum(tag) + ' → ' : ''}${vnum(s.deploy_tag)}`, 'busy', 'Release now going live');
+  else if (tag) chips += chip('tag', vnum(tag), '', 'Release ' + tag);
+  if (isStatic(s)) chips += chip('file', 'Static', '', 'A static site, served straight from disk');
+  else if (s.uptime_sec && st !== 'down') chips += chip('clock', dur(s.uptime_sec), s.uptime_sec < 600 ? 'busy' : '', 'Up since its last start or deploy');
+  let out = head(`<span class="tile">${iconImg(s.name)}</span>`, esc(longLabel(s.name)), chips);
+  if (st === 'down') out += `<div class="callout bad">${ico('off')}<span>${downSince[s.name] ? `Stopped ${short(NOW - downSince[s.name])} ago` : 'Stopped'}, not restarting</span></div>`;
+  if (st === 'sick') out += `<div class="callout bad">${ico('oom')}<span>Running, but its health check fails</span></div>`;
+  if (st === 'off') out += `<div class="callout warn">${ico('off')}<span>Switched off; will not start on its own</span></div>`;
+  if (p) {
+    const run = running(p), fail = failedPipe(p);
+    const stage = ({ queued:'Queued', building:'Building', releasing:'Releasing', waiting:'Waiting to deploy', deploying:'Deploying',
+      live:'Live', build_failed:'Build failed', deploy_failed:'Deploy failed' })[p.stage] || p.stage;
+    const t = run ? chip('timer', dur(Date.now() / 1000 - p.started), 'busy', 'Since the push')
+      : p.live_at ? chip('clock', short(Date.now() / 1000 - p.live_at), '', 'Went live this long ago') : '';
+    out += `<div class="s-sec"><h4>${run ? 'Deploying now' : fail ? 'Last release' : 'Just shipped'}</h4>
+      <div class="legend" style="margin:0">${chip(run ? 'sync' : fail ? 'oom' : 'check', stage, run ? 'busy' : fail ? 'bad' : 'ok')}${p.version ? chip('tag', esc(p.version)) : ''}${t}</div>
+      <p class="note" style="margin-top:8px">${esc(p.title || p.sha)}</p>
+      <div class="legend">${p.by ? chip('claude', esc(p.by), '', 'Pushed by this Claude session') : ''}${p.url ? `<a class="chip" href="${esc(p.url)}" target="_blank" rel="noopener" style="text-decoration:none">${GH}${esc(p.sha)}</a>` : ''}</div></div>`;
+  }
+  if (!isStatic(s) && s.mem_mb > 0) {
+    const mp = s.mem_max_mb ? s.mem_mb / s.mem_max_mb * 100 : 0;
+    out += `<div class="s-sec"><h4>Now</h4>
+      ${gauge('mem', s.mem_max_mb ? mp : 0, s.mem_max_mb ? level(mp) : '', `<b>${gb(s.mem_mb)}</b>${s.mem_max_mb ? ' / ' + gb(s.mem_max_mb) : ''}`, 'Memory, against the limit it is stopped at')}
+      ${gauge('cpu', s.cpu_pct, 'dim', `<b>${s.cpu_pct < 1 ? s.cpu_pct.toFixed(1) : Math.round(s.cpu_pct)}%</b> of VPS`, 'Share of the whole VPS')}</div>`;
+  }
+  const warn = [];
+  if (w.oom) warn.push(`<span class="chip bad seen-able" data-seen="${esc(s.unit)}" title="Ran out of memory ${times(w.oom)}; tap to clear">${ico('oom')}×${w.oom}</span>`);
+  if (w.restarts) warn.push(`<span class="chip warn seen-able" data-seen="${esc(s.unit)}" title="Restarted ${times(w.restarts)}; tap to clear">${ico('restart')}×${w.restarts}</span>`);
+  const pr = s.mem_pressure;
+  if (pr && (pr.level === 'medium' || pr.level === 'heavy')) warn.push(chip('wait', pr.some.toFixed(0) + '%', pr.level === 'heavy' ? 'bad' : 'warn', `Stalled on memory ${pr.some.toFixed(0)}% of the last minute`));
+  if (warn.length) out += `<div class="s-sec"><h4>Warnings</h4><div class="legend" style="margin:0">${warn.join('')}</div></div>`;
+  if (s.breakdown && s.breakdown.length) {
+    const max = Math.max(...s.breakdown.map(b => b.mem_mb), 1);
+    const shade = i => `color-mix(in srgb, ${colourOf(s.name)} ${[100, 80, 64, 50, 38, 28][Math.min(i, 5)]}%, var(--panel-2))`;
+    out += `<div class="s-sec"><h4>Inside it</h4><div class="stack" style="margin-bottom:12px">${s.breakdown.map((b, i) =>
+      `<i style="flex:${b.mem_mb};background:${shade(i)}"></i>`).join('')}</div>
+      <div class="rank">${s.breakdown.map((b, i) => `<span class="sw" style="background:${shade(i)}"></span>
+        <span class="lb">${esc(b.name)}${b.count > 1 ? ` <span style="color:var(--ink-faint)">×${b.count}</span>` : ''}</span>
+        <span class="rail"><i style="width:${b.mem_mb / max * 100}%;background:${colourOf(s.name)}"></i></span><b>${gb(b.mem_mb)}</b>`).join('')}</div></div>`;
+  }
+  if (s.note) out += `<div class="s-sec"><h4>Last check</h4><p class="note">${esc(s.note)}</p></div>`;
+  const acts = [];
+  if (s.url) acts.push(`<a class="primary" href="${esc(s.url)}" target="_blank" rel="noopener">${ico('ext')}Open</a>`);
+  if (s.repo) acts.push(`<a href="https://github.com/${esc(s.repo)}" target="_blank" rel="noopener">${GH}GitHub</a>`);
+  if (s.name === 'hetzner-deals') acts.push(`<a class="primary" href="/hetzner">${ico('chev')}Hetzner tab</a>`);
+  if (acts.length) out += `<div class="s-acts">${acts.join('')}</div>`;
+  return out;
+}
+function rankRows(rows, max) {
+  return rows.map(r => `${r.img ? iconImg(r.img) : `<span class="sw" style="background:${r.colour}${r.dim ? ';opacity:.55' : ''}"></span>`}<span class="lb">${esc(r.lbl)}</span>
+    <span class="rail"><i style="width:${Math.min(100, r.v / (max || 1) * 100)}%;background:${r.colour}"></i></span><b>${r.txt}</b>`).join('');
+}
+function sheetCpu() {
+  const cpu = F.cpu.overall, lv = level(cpu), NOW = nowS();
+  let chips = chip('load', `load ${F.host.load1.toFixed(1)} of ${F.host.cores}`, F.host.load1 > F.host.cores ? 'bad' : '', 'Jobs waiting on a core');
+  if (cpuHighSince) chips += chip('timer', `high ${short(NOW - cpuHighSince)}`, 'bad', 'Above 90% this long');
+  let out = head(`<span class="glyph">${ico('cpu')}</span>`, `CPU <span class="s-big" style="color:${lv ? lvlColour(lv) : 'var(--ink)'}">${Math.round(cpu)}%</span>`, chips);
+  out += `<div class="s-sec"><h4>Last minute</h4>${lineChart([{ data:H.cpu, colour:lvlColour(lv), fill:true }], 100)}</div>`;
+  out += `<div class="s-sec"><h4>Cores</h4><div class="cores">${(F.cpu.cores || []).map(c => `<div class="core"><div class="track"><i class="${level(c)}" style="width:${c}%;${level(c) ? '' : 'background:var(--blue-solid)'}"></i></div>${Math.round(c)}%</div>`).join('')}</div></div>`;
+  const by = F.services.filter(s => s.cpu_pct > 0).sort((a, b) => b.cpu_pct - a.cpu_pct), top = by.slice(0, 6), rest = by.slice(6).reduce((a, s) => a + s.cpu_pct, 0);
+  const max = Math.max(...top.map(s => s.cpu_pct), rest, 0.1);
+  const rows = top.map(s => ({ img:s.name, lbl:longLabel(s.name), v:s.cpu_pct, colour:colourOf(s.name), txt:s.cpu_pct.toFixed(1) + '%' }));
+  if (by.length > 6) rows.push({ lbl:`${by.length - 6} others`, v:rest, colour:'var(--sys)', txt:rest.toFixed(1) + '%' });
+  if (rows.length) out += `<div class="s-sec"><h4>By service</h4><div class="rank">${rankRows(rows, max)}</div></div>`;
+  out += `<div class="s-sec"><h4>Load</h4><div class="split">${[['1 min', F.host.load1], ['5 min', F.host.load5], ['15 min', F.host.load15]].map(([k, v]) =>
+    `<div class="stat"><div class="k">${k}</div><div class="v" style="color:${v > F.host.cores ? 'var(--red)' : 'var(--ink)'}">${v.toFixed(1)}</div></div>`).join('')}</div></div>`;
+  return out;
+}
+function sheetMemory() {
+  const M = F.mem, m = memPct(), lv = level(m, 85, 90), sw = swapPct();
+  const svcs = F.services.filter(s => s.mem_mb > 0).sort((a, b) => b.mem_mb - a.mem_mb);
+  const svcTot = svcs.reduce((a, s) => a + s.mem_mb, 0), other = Math.max(0, M.used_mb - svcTot);
+  const cache = M.cached_mb + M.buffers_mb;
+  let out = head(`<span class="glyph">${ico('mem')}</span>`, `Memory <span class="s-big" style="color:${lv ? lvlColour(lv) : 'var(--ink)'}">${Math.round(m)}%</span>`,
+    chip('', `${gb(M.used_mb)} of ${gb(M.total_mb)}`) + (sw >= 75 ? chip('disk', `swap ${Math.round(sw)}%`, sw >= 90 ? 'bad' : 'warn', 'Swap in use') : ''));
+  const top = svcs.slice(0, 8), restS = svcs.slice(8).reduce((a, s) => a + s.mem_mb, 0);
+  out += `<div class="s-sec"><h4>Where it goes</h4><div class="stack">${top.map(s => `<i style="flex:${s.mem_mb};background:${colourOf(s.name)}" title="${esc(longLabel(s.name))} ${gb(s.mem_mb)}"></i>`).join('')}
+    <i style="flex:${restS + other};background:var(--sys)" title="Everything else"></i><i class="hatch" style="flex:${cache};background:var(--cache)" title="Cached"></i><i style="flex:${M.free_mb};background:var(--free);opacity:.55" title="Free"></i></div></div>`;
+  const rows = top.map(s => ({ lbl:longLabel(s.name), v:s.mem_mb, colour:colourOf(s.name), txt:gb(s.mem_mb) }));
+  const tail = [{ lbl:'Everything else', v:restS + other, colour:'var(--sys)', txt:gb(restS + other) },
+    { lbl:'Cached', v:cache, colour:'var(--cache)', txt:gb(cache) }, { lbl:'Free', v:M.free_mb, colour:'var(--free)', dim:true, txt:gb(M.free_mb) }];
+  const max = Math.max(...rows.map(r => r.v), ...tail.map(r => r.v), 1);
+  out += `<div class="s-sec"><div class="rank">${rankRows(rows, max)}<span class="div"></span>${rankRows(tail, max)}</div></div>`;
+  if (M.swap_total_mb) out += `<div class="s-sec"><h4>Swap</h4>${gauge('disk', sw, level(sw), `<b>${gb(M.swap_used_mb)}</b> / ${gb(M.swap_total_mb)}`, 'Memory parked on disk')}</div>`;
+  out += `<div class="s-sec"><h4>Last minute</h4>${lineChart([{ data:H.mem, colour:lv ? lvlColour(lv) : 'var(--svc-2)', fill:true }], 100, 80)}</div>`;
+  return out;
+}
+function sheetDisk() {
+  const st = F.storage, dk = disk();
+  if (!dk) return null;
+  let out = head(`<span class="glyph">${ico('disk')}</span>`, `Disk <span class="s-big">${Math.round(dk.used_pct)}%</span>`,
+    chip('', `${dk.free_gb.toFixed(1)} GB free`, 'ok') + chip('', `of ${Math.round(dk.total_gb)} GB`));
+  if (st && st.categories) {
+    const COL = ['#7c6cf0', '#0095d5', '#d06829', '#00a49d', '#aa8400', '#d15d7d', '#4a50a2', '#836100'];
+    const cats = st.categories.map((c, i) => ({ lbl:c.name, v:c.bytes, colour:COL[i % COL.length], txt:GB(c.bytes) }));
+    const tail = [{ lbl:'Other', v:st.other_bytes, colour:'var(--sys)', txt:GB(st.other_bytes) }, { lbl:'Free', v:st.free_bytes, colour:'var(--free)', dim:true, txt:GB(st.free_bytes) }];
+    const max = Math.max(...cats.map(c => c.v), ...tail.map(c => c.v), 1);
+    out += `<div class="s-sec"><h4>Where it goes</h4><div class="stack">${cats.map(c => `<i style="flex:${c.v};background:${c.colour}"></i>`).join('')}
+      <i style="flex:${st.other_bytes};background:var(--sys)"></i><i style="flex:${st.free_bytes};background:var(--free);opacity:.55"></i></div></div>`;
+    out += `<div class="s-sec"><div class="rank">${rankRows(cats, max)}<span class="div"></span>${rankRows(tail, max)}</div></div>`;
+  }
+  if ((F.disks || []).length > 1) out += `<div class="s-sec"><h4>Drives</h4>${F.disks.map(d => gauge('disk', d.used_pct, level(d.used_pct, 85, 90), `<b>${Math.round(d.used_pct)}%</b> ${esc(d.mount)}`, `${d.free_gb.toFixed(1)} GB free on ${d.device}`)).join('')}</div>`;
+  return out;
+}
+function sheetClaude() {
+  if (!L || !(L.fetched > 0)) return null;
+  const now = Date.now() / 1000;
+  const row = (k, w) => { const l = left(w), lv = quotaLvl(l);
+    return `<div class="s-sec"><h4>${k}</h4>${gauge('claude', l, lv, `<b style="${lv ? `color:var(--${lv === 'bad' ? 'red' : 'amber'})` : ''}">${l}%</b> left`)}
+      <div class="legend">${chip('clock', 'resets in ' + dur(w.reset - now), '', new Date(w.reset * 1000).toLocaleString([], { weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false }))}</div></div>`; };
+  const st = L.status === 'rejected' ? chip('oom', 'Over the limit', 'bad') : L.status === 'allowed_warning' ? chip('oom', 'Near the limit', 'warn') : lampChip('green', 'Allowed', 'ok');
+  let out = head(`<span class="glyph">${claudeMark()}</span>`, 'Claude', st + (L.ok ? '' : chip('clock', 'last check failed', 'warn', 'Showing the previous reading')));
+  out += row('5-hour', L.five_h) + row('Weekly', L.seven_d);
+  for (const m of L.models || []) out += `<div class="s-sec"><h4>${esc(m.name)} weekly</h4>${gauge('claude', left(m), '', `<b>${left(m)}%</b> left`)}</div>`;
+  out += `<div class="s-acts"><a class="primary" href="/claude">${ico('chev')}Claude tab</a></div>`;
+  return out;
+}
+function sheetServer() {
+  const Hs = F.host;
+  let out = head(`<span class="glyph">${ico('load')}</span>`, 'Server', chip('clock', 'up ' + dur(Hs.uptime_sec), '', 'Since the last reboot') + chip('tag', esc(Hs.kernel), 'mono', 'Linux kernel'));
+  const kb = v => v >= 1 ? v.toFixed(1) + ' MB/s' : Math.round(v * 1000) + ' KB/s';
+  const nets = F.nets || [], eth = nets.find(n => n.iface === 'eth0');
+  if (eth) {
+    const max = Math.max(0.05, ...H.rx, ...H.tx) * 1.15;
+    out += `<div class="s-sec"><h4>Network</h4>
+      ${lineChart([{ data:H.rx, colour:'#16a34a', fill:true }, { data:H.tx, colour:'#3b82f6', fill:false }], max, 100)}
+      <div class="legend">${chip('', `<span class="lamp" style="background:#16a34a"></span>in ${kb(eth.rx_mbs)}`, '', 'Arriving on eth0')}${chip('', `<span class="lamp" style="background:#3b82f6"></span>out ${kb(eth.tx_mbs)}`, '', 'Leaving on eth0')}${nets.filter(n => n.iface !== 'eth0').map(n => chip('net', `tunnel ${kb(n.rx_mbs + n.tx_mbs)}`, '', `WireGuard to the Pi (${esc(n.iface)})`)).join('')}</div></div>`;
+  }
+  out += `<div class="s-sec"><h4>Load</h4><div class="split">${[['1 min', Hs.load1], ['5 min', Hs.load5], ['15 min', Hs.load15]].map(([k, v]) =>
+    `<div class="stat"><div class="k">${k}</div><div class="v" style="color:${v > Hs.cores ? 'var(--red)' : 'var(--ink)'}">${v.toFixed(1)}</div></div>`).join('')}</div></div>`;
+  out += `<div class="legend" style="margin-top:16px">${chip('clock', 'updated ' + new Date(F.ts * 1000).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false }))}</div>`;
+  return out;
+}
+function sheetFor(k) {
+  if (!F) return null;
+  if (k === 'cpu') return sheetCpu();
+  if (k === 'memory') return sheetMemory();
+  if (k === 'disk') return sheetDisk();
+  if (k === 'claude') return sheetClaude();
+  if (k === 'server') return sheetServer();
+  const s = F.services.find(x => x.name === k);
+  return s ? sheetApp(s) : null;
 }
 
-/* ── KPIs ───────────────────────────────────────────────── */
-function renderKPIs(d) {
-  const memPct = d.mem.total_mb > 0 ? 100 * d.mem.used_mb / d.mem.total_mb : 0;
-  const disks = d.disks || [];
-  const worst = disks.reduce((a, b) => (b.used_pct > (a?.used_pct ?? -1) ? b : a), null);
-  const cores = d.host.cores || 1;
-  const loadPct = 100 * d.host.load1 / cores;
-
-  setText($('k-cpu'), fmt1(d.cpu.overall));
-  setText($('k-cpu-sub'), `${cores} core${cores === 1 ? '' : 's'}`);
-  setClass($('kpi-cpu'), 'kpi filled ' + level(d.cpu.overall));
-  setFill('fill-cpu', d.cpu.overall);
-
-  setText($('k-mem'), fmt1(memPct));
-  setText($('k-mem-sub'), `${fmtBytesMB(d.mem.used_mb)} of ${fmtBytesMB(d.mem.total_mb)}`);
-  setClass($('kpi-mem'), 'kpi filled ' + level(memPct));
-  setFill('fill-mem', memPct);
-
-  if (worst) {
-    setText($('k-disk'), fmt1(worst.used_pct));
-    // Naming the mount only earns its place when there is more than one disk to
-    // tell apart; on a single-filesystem host "on /" is noise.
-    setText($('k-disk-sub'),
-      `${fmtGB(worst.free_gb)} free` + (disks.length > 1 ? ` on ${worst.mount}` : ''));
-    setClass($('kpi-disk'), 'kpi filled ' + level(worst.used_pct));
-    setFill('fill-disk', worst.used_pct);
-  }
-
-  // Load average has no unit: it counts the processes running or waiting for a
-  // CPU (and, on Linux, waiting on disk). A bare "0.4" says nothing on its own —
-  // it only means something against the number of cores there are to run on, and
-  // 0.4 is idle here but would be a queue on a single-core machine. So show the
-  // ceiling next to it, which is also the number the amber/red thresholds use.
-  const kl = $('k-load');
-  if (!kl._n) { kl.textContent = ''; kl._n = document.createTextNode(''); kl._s = h('small'); kl.append(kl._n, kl._s); }
-  const l1 = fmt1(d.host.load1);
-  if (kl._n.nodeValue !== l1) kl._n.nodeValue = l1;
-  setText(kl._s, ` of ${cores}`);
-  // The small line has been through two goes at this. It used to read
-  // "3% of 4 cores · 0.2 · 0.2 (5m · 15m)", then "9% busy · 5 min 0.3 · 15 min
-  // 0.2" — but a labelled load average is still a load average, and that means
-  // nothing to anyone who has not met one before. So the two averages are no
-  // longer printed as numbers at all: their only real job is to say whether the
-  // machine is getting busier or quieter, and that is now said in a word. The
-  // figures themselves are one hover away.
-  setText($('k-load-sub'), `${Math.round(loadPct)}% of capacity`);
-  setAttr($('kpi-load'), 'title',
-    `Jobs waiting on a core, over ${cores}: now ${fmt1(d.host.load1)}, `
-    + `5 min ${fmt1(d.host.load5)}, 15 min ${fmt1(d.host.load15)}.`);
-  setClass($('kpi-load'), 'kpi filled ' + level(loadPct));
-  setFill('fill-load', loadPct);
-
-  setText($('k-up'), fmtDuration(d.host.uptime_sec));
-  setText($('k-up-sub'), d.host.kernel || '');
-}
-
-/* ── per-core strip ─────────────────────────────────────── */
-function renderCores(cores) {
-  const el = $('cores');
-  if (el.children.length !== cores.length) {
-    el.innerHTML = cores.map((_, i) =>
-      `<div class="core"><div class="core-bar"><i id="core-${i}" style="--p:0%"></i></div><div class="core-l" id="core-l-${i}">${i}</div></div>`
-    ).join('');
-  }
-  cores.forEach((c, i) => {
-    const bar = $(`core-${i}`);
-    if (!bar) return;
-    setPct(bar, c.toFixed(0) + '%');
-    setClass(bar, level(c));
-    setText($(`core-l-${i}`), Math.round(c) + '%');
+/* Refreshing an open sheet: only the sections whose markup changed are swapped,
+   so a chip being tapped or text being selected elsewhere in it stays put; and
+   nothing is swapped while a finger is down in the sheet. */
+let holding = false;
+function patchSheet(html) {
+  const host = $('sheet-in');
+  if (host._src === html) return;
+  host._src = html;
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  const next = [...t.content.children], cur = [...host.children];
+  next.forEach((n, i) => {
+    const src = n.outerHTML, c = cur[i];
+    if (c && c._src === src) return;
+    n._src = src;
+    if (c) c.replaceWith(n); else host.append(n);
   });
+  cur.slice(next.length).forEach(c => c.remove());
+}
+
+const layer = $('layer'), sheet = $('sheet');
+let openKey = null;
+function openSheet(k) {
+  const html = sheetFor(k);
+  if (!html) return;
+  openKey = k;
+  const host = $('sheet-in');
+  host._src = null; host.innerHTML = '';
+  patchSheet(html);
+  host.scrollTop = 0;
+  layer.classList.add('on');
+  requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('open')));
+}
+function refreshSheet() {
+  if (!openKey || holding || !layer.classList.contains('open')) return;
+  const html = sheetFor(openKey);
+  if (html) patchSheet(html);
+}
+sheet.addEventListener('transitionend', e => {
+  if (e.target !== sheet || e.propertyName !== 'transform') return;
+  if (layer.classList.contains('open')) layer.classList.add('rest');      // landed: drop the layer
+  else { layer.classList.remove('on'); openKey = null; }
+});
+function closeSheet() {
+  if (!layer.classList.contains('open')) return;
+  layer.classList.remove('rest', 'drag'); sheet.style.transform = '';
+  requestAnimationFrame(() => layer.classList.remove('open'));
+}
+$('scrim').addEventListener('click', closeSheet);
+$('sx').addEventListener('click', closeSheet);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+// Drag the handle (or the title, at the top) down to close.
+let drag = null;
+function dragStart(e) {
+  if (e.target.closest('.sx')) return;
+  drag = { y:e.clientY, t:performance.now(), dy:0 };
+  layer.classList.remove('rest'); layer.classList.add('drag');
+  e.currentTarget.setPointerCapture && e.currentTarget.setPointerCapture(e.pointerId);
+}
+function dragMove(e) {
+  if (!drag) return;
+  drag.dy = Math.max(0, e.clientY - drag.y);
+  sheet.style.transform = `translateY(${drag.dy}px)`;
+}
+function dragEnd() {
+  if (!drag) return;
+  const v = drag.dy / Math.max(1, performance.now() - drag.t), dy = drag.dy; drag = null;
+  layer.classList.remove('drag'); sheet.style.transform = '';
+  if (dy > 110 || v > .6) closeSheet(); else layer.classList.add('rest');
+}
+for (const el of [$('grab'), $('sheet-in')]) {
+  el.addEventListener('pointerdown', e => {
+    if (el.id === 'sheet-in' && (!e.target.closest('.s-head') || $('sheet-in').scrollTop > 0)) return;
+    dragStart(e);
+  });
+  el.addEventListener('pointermove', dragMove);
+  el.addEventListener('pointerup', dragEnd);
+  el.addEventListener('pointercancel', dragEnd);
+}
+sheet.addEventListener('pointerdown', () => { holding = true; });
+document.addEventListener('pointerup', () => { holding = false; });
+document.addEventListener('pointercancel', () => { holding = false; });
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-open]');
+  if (t && !t.closest('#sheet')) { e.preventDefault(); openSheet(t.dataset.open); return; }
+  const seen = e.target.closest('.seen-able');
+  if (seen && F) {
+    const s = F.services.find(x => x.unit === seen.dataset.seen);
+    if (s) clearWarnings(seen, s.unit, s);
+  }
+});
+document.addEventListener('touchstart', () => {}, { passive:true });   // lets iOS apply :active
+
+function renderAll() {
+  if (!F) return;
+  renderHero(); renderRings(); renderClaude(); renderHome(); refreshSheet();
 }
 
 /* ── stream ─────────────────────────────────────────────── */
 function apply(d) {
-  // CPU
-  push(cpuData, d.cpu.overall);
-  setText($('cpu-val'), fmt1(d.cpu.overall));
-  if (d.cpu.cores) renderCores(d.cpu.cores);
-
-  // Memory
-  memTotal = d.mem.total_mb || 1;
-  push(memUsed, d.mem.used_mb);
-  push(memCached, d.mem.cached_mb);
-  push(memBuffers, d.mem.buffers_mb);
-  const memPct = 100 * d.mem.used_mb / memTotal;
-  setText($('mem-val'), fmtBytesMB(d.mem.used_mb));
-  setText($('mem-of'), ` of ${fmtBytesMB(d.mem.total_mb)}`);
-  const bar = $('mem-bar');
-  setPct(bar, memPct.toFixed(1) + '%');
-  setClass(bar, level(memPct));
-  setText($('l-used'), fmtBytesMB(d.mem.used_mb));
-  setText($('l-cached'), fmtBytesMB(d.mem.cached_mb));
-  setText($('l-buf'), fmtBytesMB(d.mem.buffers_mb));
-  if (d.mem.swap_total_mb > 0) {
-    $('l-swap-wrap').hidden = false;
-    setText($('l-swap'), `${fmtBytesMB(d.mem.swap_used_mb)} / ${fmtBytesMB(d.mem.swap_total_mb)}`);
+  F = d;
+  push(H.cpu, d.cpu.overall);
+  push(H.mem, d.mem.used_mb / (d.mem.total_mb || 1) * 100);
+  const eth = (d.nets || []).find(n => n.iface === 'eth0');
+  if (eth) { push(H.rx, eth.rx_mbs); push(H.tx, eth.tx_mbs); }
+  if (d.cpu.overall >= 90) { if (!cpuHighSince) cpuHighSince = d.ts; } else cpuHighSince = null;
+  for (const s of d.services) {
+    if (isDown(s)) { if (!downSince[s.name]) downSince[s.name] = d.ts; } else delete downSince[s.name];
   }
-
-  // Network — rescale to the busiest sample in view, with a floor so an idle VPS
-  // does not draw noise as if it were a spike.
-  const nets = d.nets || [];
-  nets.forEach(n => {
-    if (!netRx[n.iface]) { netRx[n.iface] = series(); netTx[n.iface] = series(); }
-    push(netRx[n.iface], n.rx_mbs);
-    push(netTx[n.iface], n.tx_mbs);
-  });
-  let peak = 0;
-  Object.keys(netRx).forEach(i => {
-    for (const v of netRx[i]) if (v != null && v > peak) peak = v;
-    for (const v of netTx[i]) if (v != null && v > peak) peak = v;
-  });
-  netMax = Math.max(peak * 1.25, 0.05);
-  if (nets.length) {
-    const rx = nets.reduce((a, n) => a + n.rx_mbs, 0);
-    const tx = nets.reduce((a, n) => a + n.tx_mbs, 0);
-    setText($('net-val'), fmtRate(rx + tx));
-    // Both figures move every second; keyed rows mean only the two <b>s are
-    // rewritten, not the whole legend around them.
-    const netItems = [];
-    for (const n of nets) {
-      netItems.push({ key: n.iface + ':in',  colour: '#16a34a', label: n.iface + ' in ',  val: fmtRate(n.rx_mbs) });
-      netItems.push({ key: n.iface + ':out', colour: '#2f6fed', label: n.iface + ' out ', val: fmtRate(n.tx_mbs) });
-    }
-    syncList($('net-legend'), netItems,
-      () => { const s = h('span'); s.append(h('i'), document.createTextNode(''), h('b')); return s; },
-      (el, it) => {
-        const [sw, txt, val] = [el.children[0], el.childNodes[1], el.children[1]];
-        setStyle(sw, 'background', it.colour);
-        if (txt.nodeValue !== it.label) txt.nodeValue = it.label;
-        setText(val, it.val);
-      });
-  }
-
-  // Services, verdict
-  renderKPIs(d);
-  renderMemBar(d);
-  renderStorageBar(d);
-  if (d.services?.length) {
-    // After the memory bar, which is where a service is handed its colour — the
-    // bar and this chart have to agree about which swatch means which service.
-    renderServiceCPU(d.services);
-    renderApps(d.services);
-    renderInfra(d.services);
-    renderVerdict(d);
-  }
-
-  // Just the timestamp: the "live" pill already says the stream is connected, and
-  // watching the clock tick tells you the cadence better than naming it does.
-  setText($('foot'), `Updated ${new Date(d.ts * 1000).toLocaleTimeString()}`);
-  redraw();
+  renderAll();
 }
 
 function setConn(live, text) {
-  const pill = $('conn');
-  setClass(pill, 'pill ' + (live ? 'live' : 'stale'));
-  setClass(pill.querySelector('.lamp'), 'lamp');
-  setText($('conn-text'), text);
+  setClass($('conn'), 'pill ' + (live ? 'live' : 'stale'));
+  setText($('conn-t'), text);
 }
 
-// Marks the page as scrolling until it has been still for 200ms (see the
-// "While the page scrolls" styles). One timer per pause rather than one per
-// scroll event: spa.js keeps every timer a page starts until the page is left.
+// Marks the page as scrolling until it has been still for 200ms, so the rings'
+// transitions pause. One timer per pause: spa.js keeps every timer a page starts.
 (() => {
   let last = 0, waiting = false;
   const check = () => {
@@ -2745,29 +1271,15 @@ function setConn(live, text) {
   }, { passive: true });
 })();
 
-// Claude usage strip — the quota is re-read every minute on the server, so
-// asking more often than that would only fetch the same numbers again.
+// Claude quota: re-read every minute on the server, so asking more often fetches the same numbers.
 (() => {
-  const fill = (el, w) => {
-    const [pct, bar, reset] = el.children;
-    setText(pct, Math.round(100 - 100 * (w.utilization || 0)) + '% left');
-    bar.update(w);
-    setText(reset, 'resets in ' + customElements.get('usage-bar').until(w.reset));
-  };
   const load = async () => {
     try {
       const r = await fetch('/api/limits', { cache:'no-store' });
       if (!r.ok) return;
-      const L = await r.json();
-      const box = $('quota');
-      if (!box || !(L.fetched > 0)) return;
-      fill($('q-5h'), L.five_h || {});
-      fill($('q-7d'), L.seven_d || {});
-      setClass(box, 'quota' + (L.status === 'rejected' ? ' bad' : L.status === 'allowed_warning' ? ' warn' : ''));
-      setAttr(box, 'title', L.ok ? 'Live quota, the same figures as /usage' : 'Last check failed, showing the previous reading');
-      box.hidden = false;
+      L = await r.json();
+      renderAll();
     } catch (_) {}
-    finally { const g = $('quotaghost'); if (g) g.remove(); }
   };
   load();
   setInterval(load, 60000);
@@ -2936,6 +1448,7 @@ function setConn(live, text) {
       const keep = new Set(list.map(p => p.name + '|' + p.sha));
       for (const k of opened) if (!keep.has(k)) opened.delete(k);
       paint();
+      window.__pipes = list; renderAll();
     } catch (_) {}
   };
   load();
@@ -3002,7 +1515,7 @@ window.addEventListener('pageshow', comeBack);
 window.addEventListener('focus', comeBack);
 
 // Release versions are only for whoever can act on them; anonymous visitors get
-// a 401 here and simply see no version line.
+// a 401 here and simply see no version.
 async function loadDeployInfo() {
   try {
     const r = await fetch('/api/status');
@@ -3011,8 +1524,6 @@ async function loadDeployInfo() {
     deployInfo = Object.fromEntries(rows.map(x => [x.name, x]));
   } catch (_) { /* not signed in, or the API is unhappy — the page works without it */ }
 }
-
-window.addEventListener('resize', redraw);
 
 loadDeployInfo();
 setInterval(loadDeployInfo, 60000);
