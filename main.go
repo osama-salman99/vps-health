@@ -188,7 +188,6 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	mux.Public("/favicon.svg", serveFavicon)
 	mux.Public("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
 	mux.Public("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
-	mux.Public("/startup-light.png", serveStaticFile("static/startup-light.png", "image/png"))
 	mux.Public("/startup-dark.png", serveStaticFile("static/startup-dark.png", "image/png"))
 	// The app's colour, written with its icons by the icon generator; the launcher reads it like the favicon.
 	mux.Public("/brand.css", serveStaticFile("static/brand.css", "text/css; charset=utf-8"))

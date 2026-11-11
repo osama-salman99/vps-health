@@ -34,7 +34,7 @@ var wantRoutes = map[string]string{
 	"/api/decommission/": "deploy", "/api/push/subscription": "deploy",
 	// Public before privileges existed, public now.
 	"/version": "public", "/favicon.svg": "public", "/favicon.png": "public", "/apple-touch-icon.png": "public",
-	"/startup-light.png": "public", "/startup-dark.png": "public", "/brand.css": "public",
+	"/startup-dark.png": "public", "/brand.css": "public",
 	"/manifest.json": "public", "/icon-192.png": "public", "/icon-512.png": "public",
 	"/icon-maskable-512.png": "public", "/icons/": "public", "/spa.js": "public", "/dom.js": "public",
 	"/nav.js": "public", "/usage.js": "public", "/sw.js": "public", "/islands.js": "public",
