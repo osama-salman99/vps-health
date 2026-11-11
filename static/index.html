@@ -615,6 +615,19 @@ body.scrolling .c-ring circle { transition:none; }
 .dock .app .nm { font-size:.64rem; }
 .legend .lamp { width:8px; height:8px; }
 
+
+/* ---- before the first reading: shapes where things will be, not words ---- */
+.hero.wait .glyph { background:var(--ring-track); }
+.hero.wait h2, .hero.wait .sub { color:transparent; overflow:hidden; border-radius:7px; background:var(--ring-track); }
+.hero.wait h2 { width:58%; height:17px; margin:2px 0 7px; }
+.hero.wait .sub { width:36%; height:11px; }
+#apps:empty::before, #infra:empty::before { content:''; grid-column:1 / -1; background:var(--ring-track); }
+#apps:empty::before { height:249px;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 88'%3E%3Crect x='10' width='52' height='52' rx='15'/%3E%3Crect x='20' y='60' width='32' height='9' rx='4.5'/%3E%3C/svg%3E") 0 0 / 20% 88px repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 88'%3E%3Crect x='10' width='52' height='52' rx='15'/%3E%3Crect x='20' y='60' width='32' height='9' rx='4.5'/%3E%3C/svg%3E") 0 0 / 20% 88px repeat; }
+#infra:empty::before { height:66px;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 66'%3E%3Crect x='7' width='46' height='46' rx='13'/%3E%3Crect x='15' y='53' width='30' height='8' rx='4'/%3E%3C/svg%3E") 0 0 / calc(100% / 6) 66px repeat-x;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 66'%3E%3Crect x='7' width='46' height='46' rx='13'/%3E%3Crect x='15' y='53' width='30' height='8' rx='4'/%3E%3C/svg%3E") 0 0 / calc(100% / 6) 66px repeat-x; }
 </style>
 </head>
 <body>
@@ -703,7 +716,7 @@ body.scrolling .c-ring circle { transition:none; }
   </script>
 
   <!-- 1. The verdict: all good, or one tappable row per thing that needs the owner. -->
-  <section class="card hero" id="hero" role="status" aria-live="polite">
+  <section class="card hero wait" id="hero" role="status" aria-live="polite">
     <div class="hero-top">
       <div class="glyph" id="v-glyph"></div>
       <div class="ht"><h2 id="v-title">Connecting…</h2><p class="sub" id="v-sub"></p></div>
@@ -888,12 +901,16 @@ const R = 29, C = 2 * Math.PI * R;
 const RINGS = [
   { k:'cpu', lbl:'CPU' }, { k:'memory', lbl:'Memory' }, { k:'disk', lbl:'Disk' },
 ];
-function renderRings() {
-  const host = $('rings');
-  if (scaffold(host, RINGS.map(r => `<button class="ring" type="button" data-open="${r.k}">
+// The rings' frame needs no data, so it is drawn before the first reading too: empty rings, not a blank card.
+function ringsScaffold() {
+  scaffold($('rings'), RINGS.map(r => `<button class="ring" type="button" data-open="${r.k}">
     <span class="dial"><svg viewBox="0 0 68 68" aria-hidden="true"><circle class="tr" cx="34" cy="34" r="${R}" stroke-width="6"/>
     <circle class="fg" cx="34" cy="34" r="${R}" stroke-width="6" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}"/></svg>
-    <span class="v"><b></b></span></span><span class="rl">${r.lbl}</span></button>`).join(''))) {}
+    <span class="v"><b></b></span></span><span class="rl">${r.lbl}</span></button>`).join(''));
+}
+function renderRings() {
+  const host = $('rings');
+  ringsScaffold();
   const dk = disk() || { used_pct:0, free_gb:0 };
   const cpu = F.cpu.overall, m = memPct();
   const vals = {
@@ -1526,6 +1543,7 @@ async function loadDeployInfo() {
   } catch (_) { /* not signed in, or the API is unhappy — the page works without it */ }
 }
 
+ringsScaffold();
 loadDeployInfo();
 setInterval(loadDeployInfo, 60000);
 connect();
