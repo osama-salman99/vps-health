@@ -252,7 +252,10 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .chip { display:inline-flex; align-items:center; gap:4px; padding:3px 8px 3px 6px; border-radius:999px;
   font-size:.74rem; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums;
   color:var(--ink-soft); background:var(--panel-2); }
-.chip svg.i { width:13px; height:13px; }
+.chip svg.i { width:13px; height:13px; flex:none; }
+/* A long name ends in "…" inside its chip instead of pushing the chip off the screen. */
+.chip { max-width:100%; }
+.chip > .cx { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .chip.ok { color:var(--green); background:var(--green-bg); }
 .chip.warn { color:var(--amber); background:var(--amber-bg); }
 .chip.bad { color:var(--red); background:var(--red-bg); }
@@ -525,7 +528,9 @@ body.scrolling .dial .fg { transition:none; }
 .pipe .pgh:active { color:var(--ink); }
 .pipe + .pipe { border-top:1px solid var(--line-soft); }
 .pipe .lamp { grid-area:lamp; }
-.pipe .pn { grid-area:name; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pipe .pn { grid-area:name; min-width:0; display:flex; align-items:center; white-space:nowrap; }
+.pipe .pn b { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.pipe .pn .ico, .pipe .pch { flex:none; }
 .pipe .pn b { color:var(--ink); font-weight:650; margin-right:8px; }
 .pipe .pn .ico { display:inline-block; width:16px; height:16px; vertical-align:-3px; margin-right:7px; }
 .pipe .pn .ico[hidden] { display:none; }
@@ -798,8 +803,10 @@ const ico = (k, cls = 'i') => `<svg class="${cls}" viewBox="0 0 16 16" aria-hidd
 // The releases strip below draws its chips with icon(k), as on the other tabs.
 const icon = k => `<svg viewBox="0 0 16 16" aria-hidden="true">${P[k]}</svg>`;
 const GH = '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>';
-const chip = (k, txt, cls = '', tip = '') => `<span class="chip ${cls}"${tip ? ` title="${tip}"` : ''}>${k ? ico(k) : ''}${txt}</span>`;
-const lampChip = (colour, txt, cls) => chip('', `<span class="lamp" style="background:var(--${colour}-solid)"></span>${txt}`, cls);
+const chip = (k, txt, cls = '', tip = '') => `<span class="chip ${cls}"${tip ? ` title="${tip}"` : ''}>${k ? ico(k) : ''}<span class="cx">${txt}</span></span>`;
+// A chip led by a coloured dot instead of an icon.
+const dotChip = (bg, txt, cls = '', tip = '') => `<span class="chip ${cls}"${tip ? ` title="${tip}"` : ''}><span class="lamp" style="background:${bg}"></span><span class="cx">${txt}</span></span>`;
+const lampChip = (colour, txt, cls) => dotChip(`var(--${colour}-solid)`, txt, cls);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]);
 function dur(sec) {
   sec = Math.max(0, Math.round(sec));
@@ -1068,7 +1075,7 @@ function sheetApp(s) {
       : p.live_at ? `${ico('timer')}<b>${dur(p.live_at - p.started)}</b>` : '';
     const chips = (p.version ? chip('tag', esc(p.version), '', p.tag ? 'Release ' + p.tag : 'Will be released as ' + p.version) : '')
       + (p.by ? chip('claude', esc(p.by), '', 'Pushed by this Claude session') : '')
-      + (p.url ? `<a class="chip" href="${esc(p.url)}" target="_blank" rel="noopener" style="text-decoration:none">${GH}${esc(p.sha)}</a>` : '')
+      + (p.url ? `<a class="chip" href="${esc(p.url)}" target="_blank" rel="noopener" style="text-decoration:none">${GH}<span class="cx">${esc(p.sha)}</span></a>` : '')
       + (!run && (p.live_at || p.started) ? chip('clock', short(now - (p.live_at || p.started)) + ' ago', '', fail ? 'Failed this long ago' : 'Went live this long ago') : '');
     out += `<div class="s-sec"><h4>${run ? 'Deploying now' : fail ? 'Last release' : 'Just shipped'}</h4>
       <div class="ship ${lv}">
@@ -1185,7 +1192,7 @@ function sheetServer() {
     const max = Math.max(0.05, ...H.rx, ...H.tx) * 1.15;
     out += `<div class="s-sec"><h4>Network</h4>
       ${lineChart([{ data:H.rx, colour:'#16a34a', fill:true }, { data:H.tx, colour:'#3b82f6', fill:false }], max, 100)}
-      <div class="legend">${chip('', `<span class="lamp" style="background:#16a34a"></span>in ${kb(eth.rx_mbs)}`, '', 'Arriving on eth0')}${chip('', `<span class="lamp" style="background:#3b82f6"></span>out ${kb(eth.tx_mbs)}`, '', 'Leaving on eth0')}${nets.filter(n => n.iface !== 'eth0').map(n => chip('net', `tunnel ${kb(n.rx_mbs + n.tx_mbs)}`, '', `WireGuard to the Pi (${esc(n.iface)})`)).join('')}</div></div>`;
+      <div class="legend">${dotChip('#16a34a', `in ${kb(eth.rx_mbs)}`, '', 'Arriving on eth0')}${dotChip('#3b82f6', `out ${kb(eth.tx_mbs)}`, '', 'Leaving on eth0')}${nets.filter(n => n.iface !== 'eth0').map(n => chip('net', `tunnel ${kb(n.rx_mbs + n.tx_mbs)}`, '', `WireGuard to the Pi (${esc(n.iface)})`)).join('')}</div></div>`;
   }
   out += `<div class="s-sec"><h4>Load</h4><div class="split">${[['1 min', Hs.load1], ['5 min', Hs.load5], ['15 min', Hs.load15]].map(([k, v]) =>
     `<div class="stat"><div class="k">${k}</div><div class="v" style="color:${v > Hs.cores ? 'var(--red)' : 'var(--ink)'}">${v.toFixed(1)}</div></div>`).join('')}</div></div>`;
