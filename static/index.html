@@ -628,6 +628,21 @@ body.scrolling .c-ring circle { transition:none; }
 #infra:empty::before { height:66px;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 66'%3E%3Crect x='7' width='46' height='46' rx='13'/%3E%3Crect x='15' y='53' width='30' height='8' rx='4'/%3E%3C/svg%3E") 0 0 / calc(100% / 6) 66px repeat-x;
           mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 66'%3E%3Crect x='7' width='46' height='46' rx='13'/%3E%3Crect x='15' y='53' width='30' height='8' rx='4'/%3E%3C/svg%3E") 0 0 / calc(100% / 6) 66px repeat-x; }
+.ship { padding:13px 14px 12px; border-radius:16px; background:var(--panel-2); border:1px solid var(--line-soft); }
+.ship-top { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:.88rem; font-weight:650; }
+.ship-st { display:inline-flex; align-items:center; gap:7px; color:var(--blue); }
+.ship.ok .ship-st { color:var(--green); } .ship.bad .ship-st { color:var(--red); }
+.ship-st svg, .ship-tm svg { width:15px; height:15px; flex:none; }
+.ship-tm { display:inline-flex; align-items:center; gap:5px; color:var(--ink-faint); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ship-tm b { color:var(--ink); font-weight:650; }
+.ship-bar { display:flex; gap:3px; margin:11px 0 12px; }
+.ship-bar > span { height:8px; min-width:14px; border-radius:4px; overflow:hidden; background:var(--ring-track); }
+.ship-bar i { display:block; height:100%; border-radius:4px; background:var(--blue-solid); }
+.ship.ok .ship-bar i { background:var(--green-solid); } .ship.bad .ship-bar i { background:var(--red-solid); }
+.ship-t { color:var(--ink); font-size:.95rem; font-weight:600; line-height:1.35;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.ship .legend { margin-top:10px; }
+.ship .chip { background:var(--panel); }
 </style>
 </head>
 <body>
@@ -844,6 +859,31 @@ const pipes = () => window.__pipes || [];
 const pipeOf = n => pipes().find(p => p.name === n);
 const running = p => ['queued','building','releasing','waiting','deploying'].includes(p.stage);
 const failedPipe = p => ['build_failed','deploy_failed'].includes(p.stage);
+// A finished push's two legs as they really were: the deploy took what the
+// deployer measured, and the build is everything before it (the wait for a
+// runner included), so the two add up to the "took" time beside them.
+const liveLegs = p => {
+  if (!p.live_at || !p.started) return null;
+  const total = Math.max(0, p.live_at - p.started);
+  const d = Math.min(total, p.typical_deploy_sec || 0);
+  return { b: total - d, d };
+};
+// A push's two legs, build then deploy: how long each usually takes (or really
+// took, once live) and how far along each is. A leg in progress creeps toward
+// its usual length and stops just short, so a slow one never claims to be done.
+function pipeLegs(p, now) {
+  let B = p.typical_build_sec || 60, D = p.typical_deploy_sec || 60;
+  const legs = p.stage === 'live' && liveLegs(p);
+  if (legs && legs.b + legs.d > 0) { B = legs.b; D = legs.d; }
+  const near = f => Math.min(0.97, Math.max(0, f));
+  let b = 1, d = 0;
+  // A build waiting for a free runner has not started, so its bar stays empty.
+  if (p.stage === 'queued') b = 0;
+  else if (['building','releasing'].includes(p.stage)) b = p.build_started ? near((now - p.build_started) / B) : 0;
+  else if (p.stage === 'deploying') d = near((now - (p.deploy_since || p.built_at)) / D);
+  else if (p.stage === 'live') d = 1;
+  return { B, D, b, d };
+}
 const vnum = tag => String(tag || '').split('-')[0];
 
 /* Everything that needs the owner, worst first. A normal value never becomes an item. */
@@ -1019,15 +1059,24 @@ function sheetApp(s) {
   if (st === 'sick') out += `<div class="callout bad">${ico('oom')}<span>Running, but its health check fails</span></div>`;
   if (st === 'off') out += `<div class="callout warn">${ico('off')}<span>Switched off; will not start on its own</span></div>`;
   if (p) {
-    const run = running(p), fail = failedPipe(p);
+    const run = running(p), fail = failedPipe(p), now = Date.now() / 1000, L = pipeLegs(p, now);
     const stage = ({ queued:'Queued', building:'Building', releasing:'Releasing', waiting:'Waiting to deploy', deploying:'Deploying',
       live:'Live', build_failed:'Build failed', deploy_failed:'Deploy failed' })[p.stage] || p.stage;
-    const t = run ? chip('timer', dur(Date.now() / 1000 - p.started), 'busy', 'Since the push')
-      : p.live_at ? chip('clock', short(Date.now() / 1000 - p.live_at), '', 'Went live this long ago') : '';
+    const lv = run ? 'busy' : fail ? 'bad' : 'ok', about = t => t < 60 ? Math.round(t) + 's' : Math.round(t / 60) + 'm';
+    // Running: time since the push against the usual total. Done: what it took.
+    const clock = run ? `${ico('timer')}<b>${dur(now - p.started)}</b><span>/ ~${about(L.B + L.D)}</span>`
+      : p.live_at ? `${ico('timer')}<b>${dur(p.live_at - p.started)}</b>` : '';
+    const chips = (p.version ? chip('tag', esc(p.version), '', p.tag ? 'Release ' + p.tag : 'Will be released as ' + p.version) : '')
+      + (p.by ? chip('claude', esc(p.by), '', 'Pushed by this Claude session') : '')
+      + (p.url ? `<a class="chip" href="${esc(p.url)}" target="_blank" rel="noopener" style="text-decoration:none">${GH}${esc(p.sha)}</a>` : '')
+      + (!run && (p.live_at || p.started) ? chip('clock', short(now - (p.live_at || p.started)) + ' ago', '', fail ? 'Failed this long ago' : 'Went live this long ago') : '');
     out += `<div class="s-sec"><h4>${run ? 'Deploying now' : fail ? 'Last release' : 'Just shipped'}</h4>
-      <div class="legend" style="margin:0">${chip(run ? 'sync' : fail ? 'oom' : 'check', stage, run ? 'busy' : fail ? 'bad' : 'ok')}${p.version ? chip('tag', esc(p.version)) : ''}${t}</div>
-      <p class="note" style="margin-top:8px">${esc(p.title || p.sha)}</p>
-      <div class="legend">${p.by ? chip('claude', esc(p.by), '', 'Pushed by this Claude session') : ''}${p.url ? `<a class="chip" href="${esc(p.url)}" target="_blank" rel="noopener" style="text-decoration:none">${GH}${esc(p.sha)}</a>` : ''}</div></div>`;
+      <div class="ship ${lv}">
+        <div class="ship-top"><span class="ship-st">${ico(run ? 'sync' : fail ? 'oom' : 'check')}${stage}</span><span class="ship-tm" title="${run ? 'Since the push, against the usual total' : p.live_at ? 'From push to live' : ''}">${clock}</span></div>
+        <div class="ship-bar" aria-hidden="true"><span style="flex:${L.B} 1 0"><i style="width:${(100 * L.b).toFixed(1)}%"></i></span><span style="flex:${L.D} 1 0"><i style="width:${(100 * L.d).toFixed(1)}%"></i></span></div>
+        <p class="ship-t">${esc(p.title || p.sha)}</p>
+        ${chips ? `<div class="legend">${chips}</div>` : ''}
+      </div></div>`;
   }
   if (!isStatic(s) && s.mem_mb > 0) {
     const mp = s.mem_max_mb ? s.mem_mb / s.mem_max_mb * 100 : 0;
@@ -1329,15 +1378,6 @@ function setConn(live, text) {
     build_failed: p.step === 'cancelled' ? 'Build cancelled' : 'Build failed',
     deploy_failed: p.retrying ? 'Deploy failed and will retry' : 'Deploy failed',
   })[p.stage] || p.stage;
-  // A finished push's two legs as they really were: the deploy took what the
-  // deployer measured, and the build is everything before it (the wait for a
-  // runner included), so the two add up to the "took" time beside them.
-  const liveLegs = p => {
-    if (!p.live_at || !p.started) return null;
-    const total = Math.max(0, p.live_at - p.started);
-    const d = Math.min(total, p.typical_deploy_sec || 0);
-    return { b: total - d, d };
-  };
   // One line per leg: what it is and how long it took, or has taken so far.
   const legsHint = (p, now) => {
     const build = p.built_at ? dur(p.built_at - p.started) : null;
@@ -1396,9 +1436,7 @@ function setConn(live, text) {
       a.append(more);
       return a;
     }, (a, { key, p }) => {
-      let B = p.typical_build_sec || 60, D = p.typical_deploy_sec || 60;
-      const legs = p.stage === 'live' && liveLegs(p);
-      if (legs && legs.b + legs.d > 0) { B = legs.b; D = legs.d; }
+      const { B, D, b, d } = pipeLegs(p, now);
       const fail = p.stage.endsWith('_failed');
       const open = opened.has(key);
       a._key = key;
@@ -1424,16 +1462,6 @@ function setConn(live, text) {
       if (p.version) setHTML(ver, icon('tag') + esc(p.version));
       setAttr(ver, 'title', !p.version ? null : p.tag ? 'Release ' + p.tag : 'Will be released as ' + p.version);
       setText(a.children[2], stageText(p));
-      // How far along each leg is. A leg in progress creeps toward its usual
-      // length and stops just short, so a slow one never claims to be done.
-      const near = f => Math.min(0.97, Math.max(0, f));
-      let b = 1, d = 0;
-      // A build waiting for a free runner has not started, so its bar stays empty.
-      if (p.stage === 'queued') b = 0;
-      else if (['building','releasing'].includes(p.stage)) b = p.build_started ? near((now - p.build_started) / B) : 0;
-      else if (p.stage === 'deploying') d = near((now - (p.deploy_since || p.built_at)) / D);
-      else if (p.stage === 'live') d = 1;
-      else if (p.stage === 'build_failed') b = 1;
       const bar = a.children[3];
       setStyle(bar.children[0], 'flex', `${B} 1 0`);
       setStyle(bar.children[1], 'flex', `${D} 1 0`);
