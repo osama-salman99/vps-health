@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/osama-salman99/vps-health/deployer"
 )
 
 // HandleKey serves the public key a phone signs up with (behind the login).
@@ -28,9 +30,9 @@ func HandleSubscription(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "use PUT", http.StatusMethodNotAllowed)
 		return
 	}
-	// Same rule as the deployer's sameOriginOnly: only the page itself may sign a phone up.
-	if sfs := r.Header.Get("Sec-Fetch-Site"); sfs != "" && sfs != "same-origin" {
-		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+	// The deployer's rule: only the page itself may sign a phone up (a foreign or "null"
+	// Origin is refused too, for browsers that leave Sec-Fetch-Site out).
+	if !deployer.SameOriginOnly(w, r) {
 		return
 	}
 	var in struct {

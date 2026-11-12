@@ -164,6 +164,16 @@ func TestAPhoneSignsUpOnceAndBadOnesAreRefused(t *testing.T) {
 	if w := put(body("https://web.push.apple.com/x"), "same-site"); w.Code != 403 {
 		t.Fatalf("a same-site request got %d", w.Code)
 	}
+	// An older browser that leaves Sec-Fetch-Site out still names the page it came from.
+	for _, origin := range []string{"https://evil.example", "null"} {
+		r := httptest.NewRequest("PUT", "/api/push/subscription", strings.NewReader(body("https://web.push.apple.com/x")))
+		r.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
+		HandleSubscription(w, r)
+		if w.Code != 403 {
+			t.Fatalf("a sign-up from Origin %q got %d", origin, w.Code)
+		}
+	}
 	// Stand in for Apple: the first sign-up gets the welcome, the repeat does not.
 	client = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 201, Body: http.NoBody}, nil
