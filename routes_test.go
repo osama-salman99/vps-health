@@ -27,7 +27,7 @@ var wantRoutes = map[string]string{
 	// Pages, reads and live feeds; any other method on them needs deploy.
 	"/": "view", "/events": "view", "/claude": "view", "/api/claude": "view", "/api/limits": "view",
 	"/hetzner": "view", "/api/hetzner": "view", "/pi": "view", "/api/pi": "view", "/api/pi/live": "view",
-	"/api/pi/speed": "view", "/builds": "view", "/config": "view", "/api/status": "view",
+	"/api/pi/speed": "view", "/pi-rules.js": "view", "/builds": "view", "/config": "view", "/api/status": "view",
 	"/api/pipelines": "view", "/api/deploy-metrics": "view", "/api/push/key": "view",
 	// Changes, and the config with its secrets.
 	"/api/config": "deploy", "/api/redeploy/": "deploy", "/api/warnings-seen/": "deploy",

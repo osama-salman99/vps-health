@@ -18,6 +18,7 @@
 <script src="/dom.js"></script>
 <script src="/usage.js"></script>
 <script src="/nav.js"></script>
+<script src="/pi-rules.js"></script>
 <link rel="stylesheet" href="/brand.css">
 <style>
 /* ===== copied from today's index.html: base, tab pill, tokens, header ===== */
@@ -304,10 +305,11 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 /* the problems, one tappable row each, only while they apply */
 .issues { margin-top:11px; display:flex; flex-direction:column; gap:6px; }
 .issues:empty { display:none; }
-.issue { display:flex; align-items:center; gap:10px; width:100%; padding:8px 8px 8px 9px; border-radius:13px;
+.issue { display:flex; align-items:center; gap:10px; width:100%; padding:8px 8px 8px 9px; border-radius:13px; color:inherit; text-decoration:none;
   background:var(--panel); border:1px solid var(--line); transition:background-color .15s, transform .12s; }
 .issue .ic { width:28px; height:28px; border-radius:9px; display:grid; place-items:center; flex:none; }
 .issue .ic img { width:18px; height:18px; display:block; }
+.issue .ic svg.mk { width:17px; height:17px; fill:currentColor; }
 .issue.bad .ic { background:var(--red-bg); color:var(--red); }
 .issue.warn .ic { background:var(--amber-bg); color:var(--amber); }
 .issue .lbl { flex:1; min-width:0; font-weight:650; font-size:.9rem; color:var(--ink);
@@ -835,6 +837,7 @@ function setPct(el, v) { if (el.style.getPropertyValue('--p') !== v) el.style.se
 /* ── state ───────────────────────────────────────────────── */
 let F = null;          // the latest frame from /events
 let L = null;          // the latest Claude quota from /api/limits
+let PI = null, PISP = null; // the home Pi (/api/pi) and its speed tests (/api/pi/speed)
 let deployInfo = {};   // release per service from /api/status (signed-in owner only)
 const H = { cpu:[], mem:[], rx:[], tx:[] };   // the last minute, one sample a second
 const N = 60;
@@ -932,6 +935,9 @@ function issues() {
       chips:[chip('clock', short(L.five_h.reset - Date.now() / 1000), l5 <= 10 ? 'bad' : 'warn', 'Until the 5-hour window resets')] });
     if (l7 <= 10) out.push({ sev:'warn', icon:'claude', lbl:`Claude week ${l7}% left`, open:'claude', chips:[] });
   }
+  // The Pi at home, judged by the same rules as its tab (pi-rules.js); a row opens that tab.
+  if (PI && window.PI_RULES) for (const [sev, words] of PI_RULES.piState(PI, PISP, undefined, PI.now).issues)
+    out.push({ sev, mark:navMark('/pi', 'mk'), lbl:words, href:'/pi', chips:[] });
   return out.sort((a, b) => (a.sev === 'bad' ? 0 : 1) - (b.sev === 'bad' ? 0 : 1));
 }
 
@@ -947,9 +953,9 @@ function renderHero() {
     : busy.length ? `Deploying ${busy.length} apps` : '';
   setText($('v-sub'), worst === 'ok' ? (deploying || 'Nothing needs you') : 'Tap one for details');
   // The title counts; each row names one thing and opens it.
-  setHTML($('issues'), list.map(i => `<button class="issue ${i.sev}" type="button" data-open="${i.open}">
-    <span class="ic">${i.img ? iconImg(i.img) : ico(i.icon)}</span><span class="lbl">${esc(i.lbl)}</span>
-    <span class="chips">${i.chips.join('')}</span>${ico('chev', 'i chev')}</button>`).join(''));
+  setHTML($('issues'), list.map(i => `${i.href ? `<a class="issue ${i.sev}" href="${i.href}">` : `<button class="issue ${i.sev}" type="button" data-open="${i.open}">`}
+    <span class="ic">${i.img ? iconImg(i.img) : i.mark || ico(i.icon)}</span><span class="lbl">${esc(i.lbl)}</span>
+    <span class="chips">${i.chips.join('')}</span>${ico('chev', 'i chev')}${i.href ? '</a>' : '</button>'}`).join(''));
   const title = list.length ? `(${list.length}) Health` : 'Health';
   if (document.title !== title) document.title = title;
 }
@@ -986,11 +992,13 @@ function renderRings() {
 }
 
 // The Claude card: outer arc the 5-hour window, inner arc the week; the mark in the middle.
-const claudeMark = () => {
-  const raw = (typeof NAV_ICONS !== 'undefined' && NAV_ICONS['/claude']) || '';
+// A tab's own mark from the tab pill (nav.js), so it looks the same in both places.
+const navMark = (href, cls = 'i') => {
+  const raw = (typeof NAV_ICONS !== 'undefined' && NAV_ICONS[href]) || '';
   const [vb, path] = raw.includes('|') ? raw.split('|') : ['0 0 24 24', raw];
-  return `<svg class="cl" viewBox="${vb}" aria-hidden="true">${path}</svg>`;
+  return `<svg class="${cls}" viewBox="${vb}" aria-hidden="true">${path}</svg>`;
 };
+const claudeMark = () => navMark('/claude', 'cl');
 function renderClaude() {
   const el = $('claude');
   if (!L || !(L.fetched > 0)) { setHidden(el, true); return; }
@@ -1368,6 +1376,17 @@ function setConn(live, text) {
   };
   load();
   setInterval(load, 60000);
+})();
+
+// The Pi at home: the server reads it every 30 s and runs a speed test every 3 hours,
+// so asking every 30 s and every 5 minutes keeps up without asking twice for the same.
+(() => {
+  const get = async (url) => { try { const r = await fetch(url, { cache:'no-store' }); return r.ok ? await r.json() : null; } catch (_) { return null; } };
+  const pi = async () => { const d = await get('/api/pi'); if (d) { PI = d; renderAll(); } };
+  const speed = async () => { const d = await get('/api/pi/speed'); if (d) { PISP = d; renderAll(); } };
+  pi(); speed();
+  setInterval(pi, 30000);
+  setInterval(speed, 300000);
 })();
 
 // Releases strip — every push from the build on GitHub to live here. The server

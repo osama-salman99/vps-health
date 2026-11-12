@@ -39,6 +39,11 @@ var staticFS embed.FS
 // data: the offers come from /api/hetzner, behind the login.
 var sharedScripts = []string{"spa.js", "dom.js", "nav.js", "usage.js", "sw.js", "islands.js"}
 
+// Shared scripts that only signed-in pages load, so they stay behind the login.
+// pi-rules.js decides what counts as a problem with the Pi, for the Pi tab and the
+// main page's problem list alike.
+var viewScripts = []string{"pi-rules.js"}
+
 // Build version, set at link time via -ldflags "-X main.version=v<run>".
 // Served uncached at /version and baked into every HTML page's bottom-left
 // badge, so a stale cached tab shows red against the running build.
@@ -61,7 +66,7 @@ func withBadge(data []byte) []byte {
 	// would not reach browsers. The HTML itself is no-cache, so a fresh page always
 	// points at the current version.
 	if version != "dev" {
-		for _, name := range sharedScripts {
+		for _, name := range append(append([]string{}, sharedScripts...), viewScripts...) {
 			data = bytes.Replace(data, []byte(`src="/`+name+`"`), []byte(`src="/`+name+`?v=`+version+`"`), 1)
 		}
 	}
@@ -201,9 +206,8 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	// Client-side navigation, the DOM helpers every page patches itself with, and
 	// the draggable tab pill. All are shared by every page, hold no data (so no auth) and are served
 	// no-cache so a deploy's version is picked up on the next load.
-	for _, name := range sharedScripts {
-		path := "static/" + name
-		mux.Public("/"+name, func(w http.ResponseWriter, r *http.Request) {
+	serveScript := func(path string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
 			data, err := staticFS.ReadFile(path)
 			if err != nil {
 				http.Error(w, "not found", http.StatusNotFound)
@@ -212,7 +216,13 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 			w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-cache")
 			w.Write(data)
-		})
+		}
+	}
+	for _, name := range sharedScripts {
+		mux.Public("/"+name, serveScript("static/"+name))
+	}
+	for _, name := range viewScripts {
+		view("/"+name, serveScript("static/"+name))
 	}
 	view("/events", serveSSE)
 
