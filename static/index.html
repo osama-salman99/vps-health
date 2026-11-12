@@ -254,8 +254,11 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 /* chips: an icon and a few characters, never a bare word */
 .chip { display:inline-flex; align-items:center; gap:4px; padding:3px 8px 3px 6px; border-radius:999px;
   font-size:.74rem; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums;
-  color:var(--ink-soft); background:var(--panel-2); }
+  color:var(--ink-soft);  }
 .chip svg.i { width:13px; height:13px; flex:none; }
+/* A pill only for a state (green, amber, red, blue); a plain figure is a muted icon and its value. */
+.chip:not(.ok, .warn, .bad, .busy) { padding:0; background:none; }
+.chip:not(.ok, .warn, .bad, .busy) > svg { color:var(--ink-faint); }
 /* A long name ends in "…" inside its chip instead of pushing the chip off the screen. */
 .chip { max-width:100%; }
 .chip > .cx { min-width:0; overflow:hidden; text-overflow:ellipsis; }
@@ -446,7 +449,7 @@ body.scrolling .dial .fg { transition:none; }
 .s-head .tile img { width:29px; height:29px; }
 .s-head .glyph { width:50px; height:50px; border-radius:14px; background:var(--panel-2); color:var(--ink-soft); }
 .s-head h2 { font-family:var(--display); font-size:1.35rem; font-weight:750; letter-spacing:-.02em; line-height:1.15; color:var(--ink); }
-.s-head .chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; }
+.s-head .chips { display:flex; flex-wrap:wrap; column-gap:12px; row-gap:4px; margin-top:4px; }
 .s-big { font-family:var(--display); font-weight:750; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
 .s-sec { margin-top:20px; }
 .s-sec h4 { font-size:.72rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--ink-faint); margin-bottom:9px; }
@@ -658,7 +661,7 @@ body.scrolling .c-ring circle { transition:none; }
 .ship-t { color:var(--ink); font-size:.95rem; font-weight:600; line-height:1.35;
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .ship .legend { margin-top:10px; }
-.ship .chip { background:var(--panel); }
+.ship .chip:is(.ok, .warn, .bad, .busy) { background:var(--panel); }
 </style>
 </head>
 <body>

@@ -245,19 +245,20 @@ summary::-webkit-details-marker { display:none; }
 .card { background:var(--panel); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); }
 .empty { padding:22px 18px; color:var(--ink-soft); text-align:center; line-height:1.6; }
 
-/* chips: an icon and a few characters, never a bare word */
-.chip { display:inline-flex; align-items:center; gap:4px; padding:3px 8px 3px 6px; border-radius:999px;
-  font-size:.74rem; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums;
-  color:var(--ink-soft); background:var(--panel-2); max-width:100%; flex:none; }
-.chip svg.i { width:13px; height:13px; flex:none; }
+/* figures: a muted icon and a few characters, plain on the card. Only a state (amber, red) wears a pill,
+   so a pill always means "look at this". */
+.chip { display:inline-flex; align-items:center; gap:4px; padding:0; border-radius:999px;
+  font-size:.76rem; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums;
+  color:var(--ink-soft); max-width:100%; flex:none; }
+.chip svg.i { width:13px; height:13px; flex:none; color:var(--ink-faint); }
 .chip > .cx { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.chip.np { padding-left:8px; }
 .chip.np > svg { display:none; }
-.chip.ok { color:var(--green); background:var(--green-bg); }
+.chip.warn, .chip.bad { padding:3px 8px 3px 6px; }
+.chip.np:is(.warn, .bad) { padding-left:8px; }
 .chip.warn { color:var(--amber); background:var(--amber-bg); }
 .chip.bad { color:var(--red); background:var(--red-bg); }
+.chip:is(.warn, .bad) svg.i { color:inherit; }
 .chip.mono { font-family:var(--mono); font-weight:600; font-size:.72rem; }
-.chip.plain { background:none; color:var(--ink-soft); padding:3px 2px; }
 .chev { width:14px; height:14px; color:var(--ink-faint); flex:none; transition:transform .2s ease; }
 
 /* ---- verdict and rings ---- */
@@ -303,14 +304,25 @@ summary::-webkit-details-marker { display:none; }
 .ring .rl { font-size:.78rem; font-weight:650; }
 .ring .rl.plain { font-size:.8rem; }
 .ring .chip { max-width:100%; }
-/* The reset chip has under 100px on a 360px phone: a tighter chip keeps "Mon 04:44" whole. */
-.ring .chip:not(.rl) { padding:3px 6px 3px 4px; gap:3px; letter-spacing:-.01em; }
+/* The reset time has under 100px on a 360px phone: a tight gap keeps "Mon 04:44" whole. */
+.ring .chip:not(.rl) { gap:3px; letter-spacing:-.01em; }
 .ring .chip:not(.rl) svg.i { width:12px; height:12px; }
 
-/* the spend strip: two chips, and the window's replies and tokens when opened */
+/* the spend strip: two figures, and the window's replies and tokens when opened */
 .strip { margin-top:10px; border-top:1px solid var(--line-soft); }
 .strip > summary { display:flex; align-items:center; gap:6px; min-height:44px; }
-.strip > summary .chips { display:flex; gap:6px; flex-wrap:wrap; margin-right:auto; min-width:0; }
+.strip > summary .chips { display:flex; column-gap:16px; row-gap:4px; flex-wrap:wrap; margin-right:auto; min-width:0; }
+.strip > summary .chip { font-size:.84rem; color:var(--ink); }
+/* opened: each window's figures in a row of four, the number big and its name under it */
+.sw { padding:8px 0 10px; }
+.sw + .sw { border-top:1px dashed var(--line-soft); }
+.sw-h { display:flex; align-items:baseline; gap:8px; }
+.sw-h b { font-size:.86rem; font-weight:600; color:var(--ink); margin-right:auto; }
+.sw-h span { font-family:var(--mono); font-size:.76rem; font-weight:600; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+.sw-g { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; margin-top:6px; }
+.sw-g b { display:block; font-family:var(--display); font-size:1rem; font-weight:700; color:var(--ink);
+  font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sw-g small { display:block; font-size:.7rem; font-weight:600; color:var(--ink-faint); margin-top:1px; }
 .strip > .rlist { padding-top:0; }
 
 details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
@@ -341,7 +353,7 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
   font-family:var(--mono); font-size:.66rem; color:var(--ink-faint); font-variant-numeric:tabular-nums; }
 .srow b { justify-self:end; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .srow:active { background:var(--panel-2); transition-duration:60ms; }
-.sx { display:flex; flex-wrap:wrap; gap:5px; padding:0 0 6px; }
+.sx { display:flex; flex-wrap:wrap; column-gap:14px; row-gap:4px; padding:0 0 8px; }
 .sx[hidden] { display:none; }
 .more { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; margin-top:6px; padding:0 2px;
   border-top:1px solid var(--line-soft); font-size:.84rem; font-weight:650; color:var(--ink-soft); }
@@ -382,10 +394,11 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .rr .nm small:empty { display:none; }
 /* each part whole on its line, a long one (an agent's source) ends in an ellipsis instead of breaking mid-word */
 .rr .nm small > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
-.rr .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; margin-left:auto; max-width:100%; }
-.rr .c-d { min-width:5.2em; }
-.rr .c-c { min-width:5.2em; justify-content:center; }
-.rr .c-o { min-width:4.6em; }
+.rr .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; column-gap:14px; row-gap:3px; margin-left:auto; max-width:100%; }
+.rr .chip { justify-content:flex-end; }
+.rr .c-d { min-width:4.4em; }
+.rr .c-c { min-width:4.4em; }
+.rr .c-o { min-width:3.6em; }
 .rlist .more { margin-top:2px; }
 .sub { font-size:.74rem; color:var(--ink-faint); padding:2px 0 4px; }
 .sub[hidden] { display:none; }
@@ -498,8 +511,8 @@ function fillRow(el, name, meta, chips, tip) {
   const small = nm.lastChild, parts = (meta || []).filter(Boolean);
   const html = parts.map(p => `<span>${esc(p)}</span>`).join('');
   setHTML(small, html);
-  chips.forEach((c, i) => {
-    const el2 = cs.children[i];
+  [...cs.children].forEach((el2, i) => {
+    const c = chips[i];
     if (!c) { setHidden(el2, true); return; }
     setHidden(el2, false);
     fillChip(el2, c[0], c[1], c[2], c[3]);
@@ -697,10 +710,16 @@ function renderLimits(d) {
     fillChip(c, 'tag', usd0(w.cost) + x[1], '', `What the ${x[2].toLowerCase()}' replies would cost at API prices`);
   });
   setHidden($('spend'), !sp.length);
-  syncList($('sp-rows'), sp.map(x => ({ key: x[0], x })), () => mkRow(['', '', '', '', 'mono c-c']), (el, { x }) => {
+  syncList($('sp-rows'), sp.map(x => ({ key: x[0], x })), () => {
+    const el = h('div', 'sw');
+    el.innerHTML = '<div class="sw-h"><b></b><span title="Cost at API prices"></span></div><div class="sw-g">'
+      + ['replies', 'input', 'output', 'cache reads'].map(l => `<div><b></b><small>${l}</small></div>`).join('') + '</div>';
+    return el;
+  }, (el, { x }) => {
     const w = win(x[0]);
-    fillRow(el, x[2], null, [['claude', num(w.turns) + ' replies'], ['', 'in ' + tok(w.in_tokens), '', 'Input tokens'],
-      ['up', tok(w.out_tokens), '', 'Output tokens'], ['', 'cache ' + tok(w.cache_read), '', 'Cache reads'], ['', usd(w.cost), '', 'Cost at API prices']]);
+    const [hd, g] = el.children;
+    setText(hd.firstChild, x[2]); setText(hd.lastChild, usd(w.cost));
+    [num(w.turns), tok(w.in_tokens), tok(w.out_tokens), tok(w.cache_read)].forEach((v, i) => setText(g.children[i].firstChild, v));
   });
 }
 
@@ -799,7 +818,7 @@ function renderDetails(d) {
   const stats = has ? [
     { key: 'p', n: 'Typical request', m: ['median'], c: [['clock', span(R.p50_sec)], ['', 'p95 ' + span(R.p95_sec)]] },
     { key: 'c', n: 'Replies per request', m: ['median'], c: [['claude', String(Math.round(R.p50_calls))], ['', 'p95 ' + Math.round(R.p95_calls)]] },
-    { key: 'w', n: 'Claude writing', m: ['share of the time'], c: [['', Math.round(100 * R.writing_share) + '% writing', 'ok'],
+    { key: 'w', n: 'Claude writing', m: ['share of the time'], c: [['', Math.round(100 * R.writing_share) + '% writing'],
         ['', Math.round(100 * (1 - R.writing_share)) + '% tools & waiting', '', 'Running tools, subagents, and the gaps between replies']] },
   ] : [];
   syncList($('rq-stats'), stats.map(s => ({ key: s.key, s })), () => mkRow(['', '']), (el, { s }) => fillRow(el, s.n, s.m, s.c));

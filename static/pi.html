@@ -200,8 +200,11 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 /* chips: an icon and a few characters, never a bare word */
 .chip { display:inline-flex; align-items:center; gap:4px; padding:3px 8px 3px 6px; border-radius:999px;
   font-size:.74rem; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums;
-  color:var(--ink-soft); background:var(--panel-2); max-width:100%; min-width:0; }
+  color:var(--ink-soft);  max-width:100%; min-width:0; }
 .chip svg.i, .chip svg.f { width:13px; height:13px; }
+/* A pill only for a state (green, amber, red, blue); a plain figure is a muted icon and its value. */
+.chip:not(.ok, .warn, .bad, .busy) { padding:0; background:none; }
+.chip:not(.ok, .warn, .bad, .busy) > svg { color:var(--ink-faint); }
 .chip > .cx { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .chip.ok { color:var(--green); background:var(--green-bg); }
 .chip.warn { color:var(--amber); background:var(--amber-bg); }
@@ -306,7 +309,7 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 .stip { bottom:calc(100% + 6px); }
 .days { position:relative; height:16px; margin-top:3px; }
 .days span { position:absolute; top:0; transform:translateX(-50%); font-size:.66rem; font-weight:650; color:var(--ink-faint); white-space:nowrap; }
-.sfoot { display:flex; align-items:center; gap:6px; margin-top:8px; flex-wrap:wrap; }
+.sfoot { display:flex; align-items:center; column-gap:14px; row-gap:4px; margin-top:8px; flex-wrap:wrap; }
 .sprob { margin-top:8px; }
 
 /* ---- About this Pi: one row, opened in place ---- */
@@ -325,7 +328,7 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 .facts > div + div { border-top:1px solid var(--line-soft); }
 .facts dt { font-size:.76rem; font-weight:650; color:var(--ink-faint); }
 .facts dd { margin:0; font-size:.86rem; color:var(--ink); min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-  display:flex; gap:5px; align-items:center; }
+  display:flex; column-gap:12px; row-gap:4px; align-items:center; }
 .facts dd .t { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .facts dd:not(.mono) .t { white-space:normal; line-height:1.35; }
 .facts dd.mono { font-family:var(--mono); font-size:.78rem; }
