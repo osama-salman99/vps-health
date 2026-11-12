@@ -353,7 +353,7 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
   font-family:var(--mono); font-size:.66rem; color:var(--ink-faint); font-variant-numeric:tabular-nums; }
 .srow b { justify-self:end; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .srow:active { background:var(--panel-2); transition-duration:60ms; }
-.sx { display:flex; flex-wrap:wrap; column-gap:14px; row-gap:4px; padding:0 0 8px; }
+.sx { padding:2px 0 10px; }
 .sx[hidden] { display:none; }
 .more { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; margin-top:6px; padding:0 2px;
   border-top:1px solid var(--line-soft); font-size:.84rem; font-weight:650; color:var(--ink-soft); }
@@ -399,6 +399,44 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .rr .c-d { min-width:4.4em; }
 .rr .c-c { min-width:4.4em; }
 .rr .c-o { min-width:3.6em; }
+/* A log's column heads, so its figures need no icons. */
+.rr.thd { min-height:0; padding:0 0 2px; }
+.rr.thd .chip { font-size:.66rem; font-weight:650; color:var(--ink-faint); font-family:inherit; text-transform:uppercase; letter-spacing:.04em; }
+/* Figures drawn, not boxed: a bar for a share, a split for parts of a whole, a range for typical to slow. */
+.vr { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,12rem); column-gap:12px; align-items:center; min-height:40px; padding:7px 0; }
+.vr + .vr, .rr + .vr, .vr + .rr { border-top:1px dashed var(--line-soft); }
+.vr > .nm { min-width:0; }
+.vr > .nm b { display:block; font-size:.86rem; font-weight:600; color:var(--ink); line-height:1.25; overflow-wrap:anywhere; }
+@media (max-width:380px) { .vr { grid-template-columns:minmax(0,1fr) minmax(0,10.5rem); column-gap:10px; } }
+.vr > .nm small { display:flex; flex-wrap:wrap; column-gap:9px; font-size:.72rem; color:var(--ink-faint); line-height:1.35; }
+.vr > .nm small:empty { display:none; }
+.vr > .nm small > span { white-space:nowrap; }
+.vz { display:flex; flex-direction:column; gap:7px; min-width:0; }
+.vl { display:flex; align-items:center; gap:7px; min-width:0; }
+.vl[hidden] { display:none; }
+.vl > svg.i { width:13px; height:13px; flex:none; color:var(--ink-faint); }
+.vl > b { flex:none; min-width:3.3em; font-size:.8rem; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.vl > b.r { min-width:4.4em; text-align:right; }
+.vl > b.mono { font-family:var(--mono); font-weight:600; font-size:.76rem; }
+.vl > small { flex:none; min-width:3.3em; font-size:.72rem; font-weight:600; color:var(--ink-faint); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.vb { flex:1 1 auto; min-width:36px; height:8px; border-radius:4px; background:var(--ring-track); display:flex; gap:2px; position:relative; }
+.vb > i { flex:0 1 auto; height:100%; border-radius:4px; transition:width .5s ease; }
+.vb > i[hidden] { display:none; }
+.vb.mix { margin-top:10px; }
+.vb.mix > i { min-width:4px; }
+.vb > u { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; border-radius:1px; background:var(--ink-soft); }
+.vb > u[hidden] { display:none; }
+.vg { flex:1 1 auto; min-width:36px; position:relative; height:12px; }
+.vg::before { content:''; position:absolute; left:0; right:0; top:5px; height:2px; border-radius:1px; background:var(--ring-track); }
+.vg > i { position:absolute; top:3px; height:6px; border-radius:3px; background:var(--green-solid); opacity:.45; }
+.vg > s { position:absolute; top:1px; width:10px; height:10px; margin-left:-5px; border-radius:50%; background:var(--green-solid); box-shadow:0 0 0 2px var(--panel); }
+.k-w { background:var(--green-solid); }
+.k-i { background:var(--blue-solid); }
+.k-t { background:color-mix(in srgb, var(--ink-faint) 55%, transparent); }
+.key { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px; vertical-align:0; }
+.lg { display:flex; flex-wrap:wrap; column-gap:14px; row-gap:4px; font-size:.72rem; font-weight:600; color:var(--ink-faint); padding:4px 0 2px; }
+.sw-g.c3 { grid-template-columns:repeat(3, minmax(0,1fr)); }
+.sx .sw-g { margin-top:0; }
 .rlist .more { margin-top:2px; }
 .sub { font-size:.74rem; color:var(--ink-faint); padding:2px 0 4px; }
 .sub[hidden] { display:none; }
@@ -519,6 +557,60 @@ function fillRow(el, name, meta, chips, tip) {
   });
   setAttr(el, 'title', tip || null);
 }
+// A drawn row: the name and its quiet line, then one line per visual ('g' a range, 'b' a bar).
+function mkVRow(lines) {
+  const el = h('div', 'vr');
+  const nm = h('span', 'nm'); nm.append(h('b'), h('small'));
+  const vz = h('span', 'vz');
+  for (const k of lines) {
+    const l = h('span', 'vl');
+    l.innerHTML = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"></svg>' + (k === 'g'
+      ? '<b></b><span class="vg"><i></i><s></s></span><small></small>'
+      : '<span class="vb"><i></i><i></i><u hidden></u></span><b class="r"></b>');
+    vz.appendChild(l);
+  }
+  el.append(nm, vz);
+  return el;
+}
+// The quiet line's parts; a [key class, words] pair gets a colour key in front.
+function fillVName(el, name, meta, tip) {
+  const nm = el.firstChild;
+  setText(nm.firstChild, name);
+  setHTML(nm.lastChild, (meta || []).filter(Boolean).map(p => Array.isArray(p)
+    ? `<span><i class="key ${p[0]}"></i>${esc(p[1])}</span>` : `<span>${esc(p)}</span>`).join(''));
+  setAttr(el, 'title', tip || null);
+}
+const clamp01 = v => Math.min(1, Math.max(0, v || 0));
+// A range: a dot at the typical value, a soft band out to the slow end; positions are 0..1.
+function fillRange(l, k, lo, hi, loTxt, hiTxt, tip) {
+  const [svg, b, g, sm] = l.children;
+  setStyle(svg, 'display', k ? '' : 'none');
+  if (k) setHTML(svg, P[k]);
+  setText(b, loTxt); setText(sm, hiTxt);
+  lo = clamp01(lo); hi = Math.max(lo, clamp01(hi));
+  setStyle(g.children[0], 'left', (100 * lo).toFixed(1) + '%');
+  setStyle(g.children[0], 'width', (100 * (hi - lo)).toFixed(1) + '%');
+  setStyle(g.children[1], 'left', (100 * lo).toFixed(1) + '%');
+  setAttr(l, 'title', tip || null);
+}
+// A bar: up to two segments as shares of the track, an optional mark, and the figure after it.
+function fillBar(l, k, parts, txt, tip, mark, mono) {
+  const [svg, bar, b] = l.children;
+  setStyle(svg, 'display', k ? '' : 'none');
+  if (k) setHTML(svg, P[k]);
+  [...bar.children].slice(0, 2).forEach((seg, i) => {
+    const p = parts[i];
+    setHidden(seg, !p || !(p[0] > 0));
+    if (p) { setClass(seg, p[1]); setStyle(seg, 'width', (100 * clamp01(p[0])).toFixed(1) + '%'); }
+  });
+  const u = bar.lastChild;
+  setHidden(u, mark == null);
+  if (mark != null) setStyle(u, 'left', (100 * clamp01(mark)).toFixed(1) + '%');
+  setText(b, txt); setClass(b, 'r' + (mono ? ' mono' : ''));
+  setAttr(l, 'title', tip || null);
+}
+// A log scale from lo to hi seconds, for times that run from a second to many minutes.
+const logPos = (lo, hi) => { const a = Math.log(lo), w = Math.log(Math.max(hi, lo * 2)) - a; return v => (Math.log(Math.max(lo, v)) - a) / w; };
 const keyed = (list, keyOf) => { const seen = new Set(); return list.map(x => { let k = keyOf(x); while (seen.has(k)) k += '+'; seen.add(k); return { key: k, x }; }); };
 
 /* ---- the limits: how far through each window we are, and where today's rate ends up ---- */
@@ -580,11 +672,12 @@ const SKELETON = `
     <details id="d-mod"><summary class="drow"><span class="t">Models</span><span id="c-mod"></span>${ico('chev', 'i chev')}</summary>
       <div class="rlist"><div class="grp" id="models"></div><div class="grp" id="totals"></div></div></details>
     <details id="d-tool"><summary class="drow"><span class="t">Tools</span><span id="c-tool"></span>${ico('chev', 'i chev')}</summary>
-      <div class="rlist"><div class="sub">Since the last restart</div><div id="tools"></div></div></details>
+      <div class="rlist"><div class="sub">Calls since the last restart</div><div id="tools"></div></div></details>
     <details id="d-tbs"><summary class="drow"><span class="t">Time by session</span><span id="c-tbs"></span>${ico('chev', 'i chev')}</summary>
-      <div class="rlist"><div class="sub" id="tbs-empty" hidden>No finished requests yet.</div><div id="tbs"></div></div></details>
+      <div class="rlist"><div class="sub" id="tbs-empty" hidden>No finished requests yet.</div>
+        <div class="lg" id="tbs-lg"><span><i class="key k-w"></i>writing</span><span><i class="key k-t"></i>tools &amp; waiting</span></div><div id="tbs"></div></div></details>
     <details id="d-rec"><summary class="drow"><span class="t">Recent replies</span><span id="c-rec"></span>${ico('chev', 'i chev')}</summary>
-      <div class="rlist"><div id="recent"></div>
+      <div class="rlist"><div class="rr thd" aria-hidden="true"><span class="nm"></span><span class="chips"><span class="chip c-d">Time</span><span class="chip c-c">Cost</span><span class="chip c-o">Output</span></span></div><div id="recent"></div>
         <button class="more" id="r-more" type="button" hidden><span></span>${ico('chev', 'i chev')}</button></div></details>
   </section>`;
 
@@ -713,13 +806,16 @@ function renderLimits(d) {
   syncList($('sp-rows'), sp.map(x => ({ key: x[0], x })), () => {
     const el = h('div', 'sw');
     el.innerHTML = '<div class="sw-h"><b></b><span title="Cost at API prices"></span></div><div class="sw-g">'
-      + ['replies', 'input', 'output', 'cache reads'].map(l => `<div><b></b><small>${l}</small></div>`).join('') + '</div>';
+      + [['replies', ''], ['input', 'k-i'], ['output', 'k-w'], ['cache reads', 'k-t']].map(([l, k]) => `<div><b></b><small>${k ? `<i class="key ${k}"></i>` : ''}${l}</small></div>`).join('') + '</div>'
+      + '<span class="vb mix" title="Tokens: input, output and cache reads"><i class="k-i"></i><i class="k-w"></i><i class="k-t"></i></span>';
     return el;
   }, (el, { x }) => {
     const w = win(x[0]);
-    const [hd, g] = el.children;
+    const [hd, g, mix] = el.children;
     setText(hd.firstChild, x[2]); setText(hd.lastChild, usd(w.cost));
     [num(w.turns), tok(w.in_tokens), tok(w.out_tokens), tok(w.cache_read)].forEach((v, i) => setText(g.children[i].firstChild, v));
+    const parts = [w.in_tokens || 0, w.out_tokens || 0, w.cache_read || 0], sum = parts.reduce((a, b) => a + b, 0) || 1;
+    [...mix.children].forEach((seg, i) => { setHidden(seg, !parts[i]); setStyle(seg, 'width', (100 * parts[i] / sum).toFixed(2) + '%'); });
   });
 }
 
@@ -746,7 +842,7 @@ function renderSessions(d) {
     row.type = 'button';
     row.innerHTML = '<span class="lb"></span><span class="rail"><i></i><span></span></span><b></b>';
     const sx = h('div', 'sx');
-    for (let i = 0; i < 4; i++) sx.appendChild(mkChip());
+    sx.innerHTML = '<div class="sw-g">' + '<div><b></b><small></small></div>'.repeat(4) + '</div>';
     wrap.append(row, sx);
     return wrap;
   }, (wrap, { s }) => {
@@ -760,11 +856,11 @@ function renderSessions(d) {
     const open = openSess.has(s.session);
     setAttr(row, 'aria-expanded', String(open));
     setHidden(sx, !open);
-    const [c1, c2, c3, c4] = sx.children;
-    fillChip(c1, 'claude', num(s.replies) + ' replies', '', 'Replies in the last 7 days');
-    fillChip(c2, '', tok(s.tokens) + ' tokens', '', 'Input, output and cache reads, last 7 days');
-    fillChip(c3, '', (sessWin === '7d' ? '5h ' : '7d ') + pct(s[ok]) + ' ' + usd0(s[oc] || 0), '', 'Share and cost in the other window');
-    fillChip(c4, 'clock', ago(s.last_ts), '', 'Last reply; session ' + s.session);
+    const tiles = [[num(s.replies), 'replies', 'Replies in the last 7 days'],
+      [tok(s.tokens), 'tokens', 'Input, output and cache reads, last 7 days'],
+      [pct(s[ok]), (sessWin === '7d' ? 'of 5h, ' : 'of the week, ') + usd0(s[oc] || 0), 'Share and cost in the other window'],
+      [ago(s.last_ts), 'last reply', 'Session ' + s.session]];
+    [...sx.firstChild.children].forEach((c, i) => { setText(c.firstChild, tiles[i][0]); setText(c.lastChild, tiles[i][1]); setAttr(c, 'title', tiles[i][2]); });
   });
   setHidden($('s-none'), all.length > 0);
   const more = $('s-more');
@@ -799,12 +895,22 @@ function renderSpeed(d) {
   fillChip(wc, 'wait', 'Slower than usual', 'warn', `Usually ${Math.round(base)} tok/s`);
   // Opened: the time per reply by output size, as the old cards had it.
   const items = B.map(b => ({ key: b.name, b })).concat(base > 0 ? [{ key: '__usual' }] : []);
-  syncList($('buckets'), items, () => mkRow(['c-d', '', '', '', '']), (el, { key, b }) => {
-    if (key === '__usual') { fillRow(el, 'Usual speed', ['last 30 hours'], [['load', Math.round(base) + ' tok/s']]); return; }
-    const n = b.count;
-    fillRow(el, b.name[0].toUpperCase() + b.name.slice(1), [b.range, num(n) + ' replies'],
-      [['clock', n ? secs(b.avg_sec) : 'none', '', 'Average time'], n ? ['', 'p50 ' + secs(b.p50_sec), '', 'Median time'] : null,
-       n ? ['', 'p95 ' + secs(b.p95_sec), '', '95th percentile'] : null, n ? ['load', Math.round(b.tok_per_sec) + ' tok/s'] : null]);
+  const maxS = Math.max(1, base, ...B.map(b => b.tok_per_sec || 0)) * 1.05;
+  const tp = logPos(0.5, Math.max(1, ...B.map(b => b.p95_sec || 0)) * 1.15);
+  const usual = base > 0 ? base / maxS : null;
+  syncList($('buckets'), items, ({ key }) => mkVRow(key === '__usual' ? ['b'] : ['g', 'b']), (el, { key, b }) => {
+    if (key === '__usual') {
+      fillVName(el, 'Usual speed', ['last 30 hours']);
+      fillBar(el.lastChild.firstChild, 'load', [[usual, 'k-w']], Math.round(base) + ' tok/s', 'All replies of the last 30 hours; the mark on each bar', usual);
+      return;
+    }
+    const n = b.count, [lt, ls] = el.lastChild.children;
+    fillVName(el, b.name[0].toUpperCase() + b.name.slice(1), [b.range, num(n) + ' replies']);
+    setHidden(lt, !n);
+    if (n) fillRange(lt, 'clock', tp(b.p50_sec), tp(b.p95_sec), secs(b.p50_sec), secs(b.p95_sec),
+      `Half take under ${secs(b.p50_sec)}, 95% under ${secs(b.p95_sec)}; average ${secs(b.avg_sec)}`);
+    fillBar(ls, 'load', [[n ? b.tok_per_sec / maxS : 0, 'k-w']], n ? Math.round(b.tok_per_sec) + ' tok/s' : 'none',
+      'Output speed; the mark is the usual speed', usual);
   });
 }
 
@@ -815,22 +921,37 @@ function renderDetails(d) {
   const cr = $('c-req').firstChild || $('c-req').appendChild(mkChip());
   fillChip(cr, '', num(R.count) + ' requests');
   const span = v => v < 60 ? secs(v) : dur(v);
-  const stats = has ? [
-    { key: 'p', n: 'Typical request', m: ['median'], c: [['clock', span(R.p50_sec)], ['', 'p95 ' + span(R.p95_sec)]] },
-    { key: 'c', n: 'Replies per request', m: ['median'], c: [['claude', String(Math.round(R.p50_calls))], ['', 'p95 ' + Math.round(R.p95_calls)]] },
-    { key: 'w', n: 'Claude writing', m: ['share of the time'], c: [['', Math.round(100 * R.writing_share) + '% writing'],
-        ['', Math.round(100 * (1 - R.writing_share)) + '% tools & waiting', '', 'Running tools, subagents, and the gaps between replies']] },
-  ] : [];
-  syncList($('rq-stats'), stats.map(s => ({ key: s.key, s })), () => mkRow(['', '']), (el, { s }) => fillRow(el, s.n, s.m, s.c));
+  const ws = clamp01(R.writing_share);
+  const stats = has ? ['p', 'c', 'w'] : [];
+  syncList($('rq-stats'), stats.map(k => ({ key: k })), ({ key }) => mkVRow([key === 'w' ? 'b' : 'g']), (el, { key }) => {
+    const l = el.lastChild.firstChild;
+    if (key === 'p') {
+      fillVName(el, 'Request time', ['typical to slow']);
+      const p = logPos(1, R.p95_sec * 1.15);
+      fillRange(l, 'clock', p(R.p50_sec), p(R.p95_sec), span(R.p50_sec), span(R.p95_sec), `Half take under ${span(R.p50_sec)}, 95% under ${span(R.p95_sec)}`);
+    } else if (key === 'c') {
+      fillVName(el, 'Replies per request', ['typical to most']);
+      const top = Math.max(2, R.p95_calls) * 1.1;
+      fillRange(l, 'claude', R.p50_calls / top, R.p95_calls / top, String(Math.round(R.p50_calls)), String(Math.round(R.p95_calls)),
+        `Half need ${Math.round(R.p50_calls)} or fewer, 95% ${Math.round(R.p95_calls)} or fewer`);
+    } else {
+      fillVName(el, 'Claude writing', [['k-w', 'writing'], ['k-t', 'tools & waiting']]);
+      fillBar(l, '', [[ws, 'k-w'], [1 - ws, 'k-t']], Math.round(100 * ws) + '%',
+        `${Math.round(100 * ws)}% writing; the rest runs tools, subagents, and the gaps between replies`);
+    }
+  });
   setHidden($('rq-stats'), !has);
   setHidden($('rq-empty'), has);
   setText($('rq-empty'), R.count
     ? `Collecting: ${R.count} of ${MIN_REQUESTS} requests so far; the summary appears at ${MIN_REQUESTS}.`
     : 'Counting since 4 Oct; a request shows up here five minutes after it finishes.');
-  syncList($('rq-list'), keyed(R.recent || [], q => q.ts + '|' + q.session), () => mkRow(['', '', 'c-d']), (el, { x: q }) => {
-    fillRow(el, sessionLabel(q), [ago(q.ts), q.effort ? q.effort + ' effort' : ''],
-      [['claude', q.calls + (q.calls === 1 ? ' reply' : ' replies')], ['', 'writing ' + span(q.writing_sec), '', 'Time Claude spent writing replies in the main conversation'],
-       ['clock', span(q.dur_sec), '', 'Whole request']], q.session ? 'Session ' + q.session : '');
+  const qMax = Math.max(1, ...(R.recent || []).map(q => q.dur_sec || 0));
+  syncList($('rq-list'), keyed(R.recent || [], q => q.ts + '|' + q.session), () => mkVRow(['b']), (el, { x: q }) => {
+    fillVName(el, sessionLabel(q), [ago(q.ts), q.calls + (q.calls === 1 ? ' reply' : ' replies'), q.effort ? q.effort + ' effort' : ''],
+      q.session ? 'Session ' + q.session : '');
+    const w = q.dur_sec > 0 ? clamp01(q.writing_sec / q.dur_sec) : 0, len = clamp01(q.dur_sec / qMax);
+    fillBar(el.lastChild.firstChild, 'clock', [[w * len, 'k-w'], [(1 - w) * len, 'k-t']], span(q.dur_sec),
+      `Writing ${span(q.writing_sec)} of ${span(q.dur_sec)}`);
   });
   setHidden($('rq-list'), !(R.recent || []).length);
 
@@ -838,20 +959,32 @@ function renderDetails(d) {
   const M = d.by_model || [];
   const cm = $('c-mod').firstChild || $('c-mod').appendChild(mkChip());
   fillChip(cm, '', M.length + (M.length === 1 ? ' model' : ' models'));
-  syncList($('models'), M.map(m => ({ key: m.model, m })), () => mkRow(['', 'c-d', 'mono c-c']), (el, { m }) =>
-    fillRow(el, shortModel(m.model), null, [['claude', num(m.count) + ' replies'], ['clock', secs(m.avg_sec), '', 'Average time'], ['', usd(m.cost), '', 'Cost at API prices']]));
-  syncList($('totals'), [{ key: 't' }], () => mkRow(['', '', '']), el =>
-    fillRow(el, 'All replies held', d.since_ts ? ['since ' + stamp(d.since_ts)] : null,
-      [['claude', num(d.turns) + ' replies'], ['', num(d.sessions) + ' sessions'], ['up', tok(d.total_out_tokens || 0), '', 'Output tokens']],
-      `The ${num(d.turns)} replies still held in memory; older ones stay in the archive`));
+  const mCost = M.reduce((a, m) => a + (m.cost || 0), 0) || 1;
+  syncList($('models'), M.map(m => ({ key: m.model, m })), () => mkVRow(['b']), (el, { m }) => {
+    fillVName(el, shortModel(m.model), [num(m.count) + ' replies', secs(m.avg_sec) + ' average']);
+    fillBar(el.lastChild.firstChild, 'tag', [[m.cost / mCost, 'k-w']], usd(m.cost), `${Math.round(100 * m.cost / mCost)}% of the cost at API prices`, null, true);
+  });
+  syncList($('totals'), [{ key: 't' }], () => {
+    const el = h('div', 'sw');
+    el.innerHTML = '<div class="sw-h"><b>All replies held</b><span></span></div><div class="sw-g c3">'
+      + ['replies', 'sessions', 'output tokens'].map(l => `<div><b></b><small>${l}</small></div>`).join('') + '</div>';
+    return el;
+  }, el => {
+    const [hd, g] = el.children;
+    setText(hd.lastChild, d.since_ts ? 'since ' + stamp(d.since_ts) : '');
+    [num(d.turns), num(d.sessions), tok(d.total_out_tokens || 0)].forEach((v, i) => setText(g.children[i].firstChild, v));
+    setAttr(el, 'title', `The ${num(d.turns)} replies still held in memory; older ones stay in the archive`);
+  });
 
   // Tools, since the last restart.
   const T = d.tools || [];
   const ct = $('c-tool').firstChild || $('c-tool').appendChild(mkChip());
   fillChip(ct, '', T.length + (T.length === 1 ? ' tool' : ' tools'));
-  syncList($('tools'), T.length ? T.map(t => ({ key: t.tool || '?', t })) : [{ key: '__none' }], () => mkRow(['', 'c-d']), (el, { key, t }) => {
-    if (key === '__none') { fillRow(el, 'No tool events yet', null, [null, null]); return; }
-    fillRow(el, t.tool || '?', null, [['', num(t.count) + ' calls'], ['clock', secs(t.avg_sec), '', 'Average time']]);
+  const tMax = Math.max(1, ...T.map(t => t.count || 0));
+  syncList($('tools'), T.length ? T.map(t => ({ key: t.tool || '?', t })) : [{ key: '__none' }], ({ key }) => key === '__none' ? mkRow([]) : mkVRow(['b']), (el, { key, t }) => {
+    if (key === '__none') { fillRow(el, 'No tool events yet', null, []); return; }
+    fillVName(el, t.tool || '?', [secs(t.avg_sec) + ' average']);
+    fillBar(el.lastChild.firstChild, '', [[t.count / tMax, 'k-w']], num(t.count), num(t.count) + ' calls');
   });
 
   // Time by session: each session's finished requests added up, writing versus waiting.
@@ -859,12 +992,14 @@ function renderDetails(d) {
   const cb = $('c-tbs').firstChild || $('c-tbs').appendChild(mkChip());
   fillChip(cb, '', BS.length + (BS.length === 1 ? ' session' : ' sessions'));
   setHidden($('tbs-empty'), BS.length > 0);
-  syncList($('tbs'), BS.map(x => ({ key: x.session, x })), () => mkRow(['', '', '', 'c-d']), (el, { x }) => {
-    const wait = x.total_sec - x.writing_sec;
-    fillRow(el, sessionLabel(x), [num(x.requests) + (x.requests === 1 ? ' request' : ' requests'), 'longest ' + span(x.longest_sec)],
-      [['', 'writing ' + span(x.writing_sec), '', 'Time Claude spent writing replies'],
-       ['', 'waiting ' + (wait < 1 ? 'none' : span(wait)), '', 'Running tools, subagents, and the gaps between replies'], null,
-       ['clock', span(x.total_sec), '', 'All its requests added up']], x.session ? 'Session ' + x.session : '');
+  setHidden($('tbs-lg'), !BS.length);
+  const bMax = Math.max(1, ...BS.map(x => x.total_sec || 0));
+  syncList($('tbs'), BS.map(x => ({ key: x.session, x })), () => mkVRow(['b']), (el, { x }) => {
+    const wait = Math.max(0, x.total_sec - x.writing_sec);
+    fillVName(el, sessionLabel(x), [num(x.requests) + (x.requests === 1 ? ' request' : ' requests'), 'longest ' + span(x.longest_sec)],
+      x.session ? 'Session ' + x.session : '');
+    fillBar(el.lastChild.firstChild, 'clock', [[x.writing_sec / bMax, 'k-w'], [wait / bMax, 'k-t']], span(x.total_sec),
+      `Writing ${span(x.writing_sec)}, tools and waiting ${wait < 1 ? 'none' : span(wait)}`);
   });
 
   // Recent replies, newest first; ten, and the rest a tap away.
@@ -874,7 +1009,7 @@ function renderDetails(d) {
   const rows = recentAll ? RC : RC.slice(0, SHOW_RECENT);
   syncList($('recent'), keyed(rows, t => `${t.ts}|${t.session}|${t.source}|${t.out_tokens}`), () => mkRow(['c-d', 'mono c-c', 'c-o']), (el, { x: t }) => {
     fillRow(el, sessionLabel(t), [ago(t.ts), shortModel(t.model), t.effort ? t.effort + ' effort' : '', shortSrc(t.source)],
-      [['clock', secs(t.dur_sec), '', 'Duration'], ['', usd(t.cost_usd || 0), '', 'Cost at API prices'], ['up', tok(t.out_tokens || 0), '', 'Output tokens']],
+      [['', secs(t.dur_sec), '', 'Duration'], ['', usd(t.cost_usd || 0), '', 'Cost at API prices'], ['', tok(t.out_tokens || 0), '', 'Output tokens']],
       t.session ? 'Session ' + t.session : '');
   });
   const rm = $('r-more');

@@ -310,6 +310,12 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 .days { position:relative; height:16px; margin-top:3px; }
 .days span { position:absolute; top:0; transform:translateX(-50%); font-size:.66rem; font-weight:650; color:var(--ink-faint); white-space:nowrap; }
 .sfoot { display:flex; align-items:center; column-gap:14px; row-gap:4px; margin-top:8px; flex-wrap:wrap; }
+/* From the last test to the next one: how far along the wait is. */
+.tl { flex:1 1 12rem; display:flex; align-items:center; gap:8px; min-width:0; font-size:.74rem; font-weight:600; color:var(--ink-faint); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.tl[hidden] { display:none; }
+.tl > svg { width:13px; height:13px; flex:none; }
+.tl-b { flex:1 1 auto; min-width:40px; height:6px; border-radius:3px; background:var(--ring-track); overflow:hidden; }
+.tl-b > i { display:block; height:100%; border-radius:3px; background:var(--brand, var(--green-solid)); opacity:.7; transition:width .6s ease; }
 .sprob { margin-top:8px; }
 
 /* ---- About this Pi: one row, opened in place ---- */
@@ -427,8 +433,7 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
     <div class="days" id="days"></div>
     <div class="sprob" id="sp-prob" hidden><span class="chip bad say"><i data-ico="bang"></i><span class="cx" id="sp-prob-t"></span></span></div>
     <div class="sfoot">
-      <span class="chip" id="sp-ago" hidden><i data-ico="clock"></i><span class="cx" id="sp-ago-t"></span></span>
-      <span class="chip" id="sp-next" hidden><i data-ico="clock"></i><span class="cx" id="sp-next-t"></span></span>
+      <span class="tl" id="sp-tl" hidden><i data-ico="clock"></i><span id="sp-ago-t"></span><span class="tl-b"><i id="sp-tl-f"></i></span><span id="sp-next-t"></span></span>
       <span class="chip" id="sp-link" hidden><i data-ico="cable" id="sp-link-i"></i><span class="cx" id="sp-link-t"></span></span>
     </div>
   </section>
@@ -781,9 +786,12 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
     setProp(btn, 'disabled', !!sp.running);
     setText($('sp-run-t'), sp.running ? 'Testing…' : 'Test now');
     const nextIn = sp.next ? dur(Math.max(0, sp.next - now())) : '';
-    chip('sp-ago', !!lt, '', null, lt ? ago(lt.time) : '', lt ? 'Last test ' + when(lt.time) : null);
-    if (sp.running) chip('sp-next', true, '', null, 'testing, about 20s');
-    else chip('sp-next', !!sp.next, '', null, (lt ? 'next in ' : 'first in ') + nextIn);
+    setHidden($('sp-tl'), !lt && !sp.next && !sp.running);
+    setText($('sp-ago-t'), lt ? ago(lt.time) : 'no test yet');
+    setText($('sp-next-t'), sp.running ? 'testing, about 20s' : sp.next ? 'in ' + nextIn : '');
+    const span = lt && sp.next ? sp.next - lt.time : 0;
+    setStyle($('sp-tl-f'), 'width', (sp.running ? 100 : span > 0 ? Math.min(100, Math.max(0, 100 * (now() - lt.time) / span)) : 0).toFixed(1) + '%');
+    setAttr($('sp-tl'), 'title', [lt ? 'Last test ' + when(lt.time) : '', sp.next ? 'next ' + when(sp.next) : ''].filter(Boolean).join(', ') || null);
     if (lt && lt.link === 'wifi') chip('sp-link', true, '', 'wifi', 'Wi-Fi' + (lt.wifi_dbm != null ? ' ' + signal(lt.wifi_dbm) : ''),
       lt.wifi_dbm != null ? `Wi-Fi signal ${lt.wifi_dbm} dBm` : null);
     else if (lt && lt.link === 'cable') chip('sp-link', true, '', 'cable', 'Cable', 'Over a network cable');
