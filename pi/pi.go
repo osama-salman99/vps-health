@@ -66,6 +66,7 @@ type Status struct {
 	Model      string      `json:"model,omitempty"`
 	Containers []Container `json:"containers,omitempty"`
 	Zigbee     *Zigbee     `json:"zigbee,omitempty"`
+	Sensor     *Sensor     `json:"sensor,omitempty"`
 }
 
 type Mem struct {
@@ -81,6 +82,14 @@ type Disk struct {
 type Zigbee struct {
 	Bridge  string `json:"bridge,omitempty"`
 	Devices *int   `json:"devices,omitempty"`
+}
+
+// Sensor is the presence sensor in the living room, as the message hub sees it:
+// "online" or "offline" (its last will), how long it has been up, its firmware.
+type Sensor struct {
+	Status   string `json:"status,omitempty"`
+	UptimeS  *int64 `json:"uptime_s,omitempty"`
+	Firmware string `json:"firmware,omitempty"`
 }
 
 // Throttle is the Pi firmware's throttled flags (vcgencmd get_throttled) in
@@ -157,6 +166,14 @@ func Parse(out []byte) (*Status, error) {
 		field(sub, "bridge", &z.Bridge)
 		field(sub, "devices", &z.Devices)
 		s.Zigbee = z
+	}
+	sub = nil
+	if field(m, "sensor", &sub) {
+		sn := &Sensor{}
+		field(sub, "status", &sn.Status)
+		field(sub, "uptime_s", &sn.UptimeS)
+		field(sub, "firmware", &sn.Firmware)
+		s.Sensor = sn
 	}
 	var list []map[string]json.RawMessage
 	if field(m, "containers", &list) {

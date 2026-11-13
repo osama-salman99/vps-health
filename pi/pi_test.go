@@ -25,6 +25,7 @@ const contractReply = `{
      "status": "Up 3 days", "started": "2026-10-21T10:00:00Z", "version": "2.6.2"}
   ],
   "zigbee": {"bridge": "online", "devices": 5},
+  "sensor": {"status": "online", "uptime_s": 123456, "firmware": "1.0.0"},
   "tunnel": {"latest_handshake": 1761345590, "rx_bytes": 123, "tx_bytes": 456}
 }`
 
@@ -50,6 +51,9 @@ func TestParseContractExample(t *testing.T) {
 	}
 	if s.Zigbee.Bridge != "online" || *s.Zigbee.Devices != 5 {
 		t.Fatalf("zigbee %+v", s.Zigbee)
+	}
+	if s.Sensor == nil || s.Sensor.Status != "online" || *s.Sensor.UptimeS != 123456 || s.Sensor.Firmware != "1.0.0" {
+		t.Fatalf("sensor %+v", s.Sensor)
 	}
 	if len(s.Throttle.Now) != 0 || len(s.Throttle.Past) != 0 {
 		t.Fatalf("0x0 should be no throttling, got %+v", s.Throttle)

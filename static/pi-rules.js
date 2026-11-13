@@ -25,13 +25,14 @@
   const failed = (sp) => !!(sp && sp.problem && !sp.running && (!lastTest(sp) || sp.problemAt > lastTest(sp).time));
   const netRating = (sp) => !sp ? null : failed(sp) ? 'down' : lastTest(sp) ? rating(lastTest(sp)) : null;
 
-  // Each link and the one it hangs from.
-  const PARENT = { tun: 'vps', pi: 'tun', hub: 'pi', zig: 'hub', dev: 'zig', net: 'pi' };
+  // Each node and the one its news comes through: everything is read over the tunnel, the Pi answers
+  // through the home internet, and the sensor is only known through the message hub it reports to.
+  const PARENT = { tun: 'vps', net: 'tun', pi: 'net', hub: 'pi', zig: 'hub', dev: 'zig', sen: 'hub' };
 
   function piState(d, sp, temp, now) {
     const tun = d ? d.tunnel : '';
     const p = d && d.pi, up = tun === 'up';
-    const st = { vps: '', tun: '', pi: '', hub: '', zig: '', dev: '', net: '' };
+    const st = { vps: '', tun: '', net: '', pi: '', sen: '', hub: '', zig: '', dev: '' };
     const broken = {}, issues = [];
     let idle = null, devText = '? devices';
     if (!d) idle = ['clock', 'Checking…'];
@@ -62,6 +63,10 @@
       else if (z && z.bridge && z.bridge !== 'online') { st.zig = 'bad'; broken.zig = 1; issues.push(['bad', 'Bridge ' + z.bridge]); }
       if (!broken.zig && z && z.bridge === 'online' && z.devices != null) devText = `${z.devices} device${z.devices === 1 ? '' : 's'}`;
       else st.dev = 'grey';
+      // The presence sensor: its last will on the hub says offline the moment it drops off the Wi-Fi.
+      const sn = p.sensor;
+      if (!sn || !sn.status) st.sen = 'grey';
+      else if (sn.status !== 'online') { st.sen = 'bad'; issues.push(['bad', 'Sensor offline']); }
       const r = netRating(sp);
       st.net = r === 'down' ? 'bad' : r === 'slow' ? 'warn' : r ? '' : 'grey';
       if (r === 'down') issues.push(['bad', 'Internet down']);
