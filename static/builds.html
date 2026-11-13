@@ -481,7 +481,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     <span class="c-b"><i></i>Build</span><span class="c-d"><i></i>Deploy</span>
   </div>
   <div class="apps" id="apps"></div>
-  <h2 class="waits-h">Waiting<span class="hcount">7 days</span></h2>
+  <h2 class="waits-h">Queue time<span class="hcount">7 days</span></h2>
   <div class="apps waits" id="waits"></div>
 
 <script>
@@ -490,7 +490,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 // pushes. The app pushed most recently comes first. All bars share one scale, so
 // lengths compare across rows. The waits around them (for a runner, then for the
 // deployer, which runs one deploy at a time fleet-wide) are kept out of the rows
-// and totalled over the last 7 days in the Waiting section below.
+// and totalled over the last 7 days in the Queue time section below.
 // Pushes recorded before deploy times were kept count the deploy in the deploy wait.
 (() => {
   const host = document.getElementById('apps');
@@ -527,7 +527,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     return `<div class="track${over ? ' over' : ''}">` + ['b', 'd'].map((k, i) => p[i] < 0.5 ? '' :
       `<i class="seg c-${k}" style="width:${(p[i] * k0 / max * 100).toFixed(2)}%" title="${NAMES[k]}: ${dur(p[i])}"></i>`).join('') + '</div>';
   }
-  // Waiting: the two waits summed over the last 7 days of live pushes, each bar
+  // Queue time: the two waits summed over the last 7 days of live pushes, each bar
   // its share of all the time those pushes took from push to live.
   function renderWaits(list) {
     const since = Date.now() / 1000 - 7 * 86400;
@@ -543,7 +543,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
         + `<b class="tot">${long(t[k])}</b><span></span></div>`;
     };
     setHTML(waits, live.length
-      ? row('q', 'For a runner', 'Waiting for a build runner') + row('w', 'To deploy', 'Waiting for the deployer')
+      ? row('q', 'Runner', 'Waiting for a build runner') + row('w', 'Deploy', 'Waiting for the deployer')
       : '<div class="empty">No pushes in 7 days</div>');
   }
   function render(list) {
