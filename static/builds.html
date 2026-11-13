@@ -408,7 +408,14 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   a.row:active { background:var(--line-soft); transition-duration:60ms; }
   @media (hover: hover) and (pointer: fine) { .app > summary:hover { background:var(--panel2); } }
   .app > summary:active { background:var(--panel2); transition-duration:60ms; }
+  /* The waits before a build and before a deploy, totalled: each one's share of
+     all push time, its colour on the faint track. */
+  .waits-h { margin:26px 2px 12px; }
+  .waits .row { grid-template-columns:10px minmax(0,7.5rem) minmax(0,1fr) 4.2rem 12px; }
+  .waits .sw { width:10px; height:10px; border-radius:3px; background:var(--c); }
+  .waits .track { background:var(--line-soft); }
   @media (max-width:560px){
+    .waits .row { grid-template-columns:10px 6.6rem minmax(0,1fr) 3.9rem 10px; }
     .row { grid-template-columns:22px 5.6rem minmax(0,1fr) 3.9rem 10px; gap:8px; padding:10px 12px; }
     .row .tot { font-size:.92rem; } }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
@@ -469,20 +476,23 @@ header.console { flex:none; position:relative; margin-bottom:0; }
   </header>
   <main id="page">
   <div class="legend">
-    <span class="c-q"><i></i>Start</span><span class="c-b"><i></i>Build</span>
-    <span class="c-w"><i></i>Queue</span><span class="c-d"><i></i>Deploy</span>
+    <span class="c-b"><i></i>Build</span><span class="c-d"><i></i>Deploy</span>
   </div>
   <div class="apps" id="apps"></div>
+  <h2 class="waits-h">Waiting<span class="hcount">7 days</span></h2>
+  <div class="apps waits" id="waits"></div>
 
 <script>
-// One row per app: its typical push from commit to live (the middle one, by total,
-// of its last 5 live pushes) — waiting for a runner, the build, waiting for the
-// deployer (one deploy at a time, fleet-wide), and the deploy. Tap a row for that
-// app's latest pushes. The app pushed most recently comes first. All bars share
-// one scale, so lengths compare across rows.
-// Pushes recorded before deploy times were kept count the deploy in the queue part.
+// One row per app: its typical push (the middle one, by build plus deploy, of its
+// last 5 live pushes) as the build and the deploy. Tap a row for that app's latest
+// pushes. The app pushed most recently comes first. All bars share one scale, so
+// lengths compare across rows. The waits around them (for a runner, then for the
+// deployer, which runs one deploy at a time fleet-wide) are kept out of the rows
+// and totalled over the last 7 days in the Waiting section below.
+// Pushes recorded before deploy times were kept count the deploy in the deploy wait.
 (() => {
   const host = document.getElementById('apps');
+  const waits = document.getElementById('waits');
   const open = new Set();
   glideDetails(host);   // rows open and close with a glide (dom.js)
   host.addEventListener('toggle', (e) => {
@@ -496,29 +506,53 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     const s = Date.now() / 1000 - t;
     return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd';
   };
-  const NAMES = { q: 'Waiting for a runner', b: 'Build', w: 'Waiting to deploy', d: 'Deploy' };
+  const long = (s) => { s = Math.round(s); return s < 3600 ? dur(s) : Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm'; };
+  const NAMES = { b: 'Build', d: 'Deploy' };
 
-  // [queue, build, wait, deploy] seconds for one push.
-  function parts(m) {
+  // The four parts of one push, in seconds: waiting for a runner, the build,
+  // waiting for the deployer, the deploy.
+  function split(m) {
     const q = m.queue_sec || 0, b = m.build_sec || 0, d = m.deploy_sec || 0;
-    return [q, b, Math.max(0, (m.total_sec || 0) - q - b - d), d];
+    return { q, b, w: Math.max(0, (m.total_sec || 0) - q - b - d), d };
   }
+  // [build, deploy]: what a row's bar shows.
+  const parts = (m) => { const p = split(m); return [p.b, p.d]; };
   const sum = (p) => p.reduce((a, v) => a + v, 0);
   // A push slower than the scale fills the whole track, its parts shrunk in step,
   // and fades out at the end to say it runs off the scale; its time is beside it.
   function bar(p, max) {
     const over = sum(p) > max, k0 = over ? max / sum(p) : 1;
-    return `<div class="track${over ? ' over' : ''}">` + ['q', 'b', 'w', 'd'].map((k, i) => p[i] < 0.5 ? '' :
+    return `<div class="track${over ? ' over' : ''}">` + ['b', 'd'].map((k, i) => p[i] < 0.5 ? '' :
       `<i class="seg c-${k}" style="width:${(p[i] * k0 / max * 100).toFixed(2)}%" title="${NAMES[k]}: ${dur(p[i])}"></i>`).join('') + '</div>';
   }
+  // Waiting: the two waits summed over the last 7 days of live pushes, each bar
+  // its share of all the time those pushes took from push to live.
+  function renderWaits(list) {
+    const since = Date.now() / 1000 - 7 * 86400;
+    const live = list.filter(m => m.outcome === 'live' && m.at >= since);
+    const all = live.reduce((a, m) => a + (m.total_sec || 0), 0);
+    const t = { q: 0, w: 0 };
+    for (const m of live) { const p = split(m); t.q += p.q; t.w += p.w; }
+    const row = (k, name, tip) => {
+      const pct = all ? t[k] / all * 100 : 0;
+      return `<div class="row" title="${tip}: ${Math.round(pct)}% of all push time, ${live.length} pushes">`
+        + `<i class="sw c-${k}"></i><div class="nm">${name}</div>`
+        + `<div class="track"><i class="seg c-${k}" style="width:${pct.toFixed(2)}%"></i></div>`
+        + `<b class="tot">${long(t[k])}</b><span></span></div>`;
+    };
+    setHTML(waits, live.length
+      ? row('q', 'For a runner', 'Waiting for a build runner') + row('w', 'To deploy', 'Waiting for the deployer')
+      : '<div class="empty">No pushes in 7 days</div>');
+  }
   function render(list) {
+    renderWaits(list);
     if (!list.length) { setHTML(host, '<div class="empty">No pushes yet</div>'); return; }
     const by = new Map();
     for (const m of list) (by.get(m.service) || by.set(m.service, []).get(m.service)).push(m);
     const apps = [...by].map(([svc, ms]) => {
-      const live = ms.filter(m => m.outcome === 'live').slice(0, 5).sort((a, b) => a.total_sec - b.total_sec);
+      const live = ms.filter(m => m.outcome === 'live').slice(0, 5).sort((a, b) => sum(parts(a)) - sum(parts(b)));
       const mid = live[(live.length - 1) >> 1];
-      return { svc, ms: ms.slice(0, 10), typ: mid ? parts(mid) : [0, 0, 0, 0], tot: mid ? mid.total_sec : 0 };
+      return { svc, ms: ms.slice(0, 10), typ: mid ? parts(mid) : [0, 0], tot: mid ? sum(parts(mid)) : 0 };
     }).sort((a, b) => b.ms[0].at - a.ms[0].at); // most recently pushed app first
     // The scale is the slowest app's typical push, not the slowest push ever: one
     // push of several minutes would otherwise shrink every normal bar to a sliver.
@@ -532,7 +566,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
         const tagName = link ? 'a' : 'div';
         const href = link ? ` href="https://github.com/${esc(m.repo)}/commit/${esc(m.sha)}" target="_blank" rel="noopener"` : '';
         return `<${tagName} class="row${bad ? ' bad' : ''}"${href} title="${tip}"><span></span>`
-          + `<div class="nm">${ago(m.at)}</div>${bar(parts(m), max)}<b class="tot">${bad ? '✕' : dur(m.total_sec)}</b>`
+          + `<div class="nm">${ago(m.at)}</div>${bar(parts(m), max)}<b class="tot">${bad ? '✕' : dur(sum(parts(m)))}</b>`
           + `<span class="go">${link ? '↗' : ''}</span></${tagName}>`;
       }).join('');
       return `<details class="app" data-app="${esc(svc)}"${open.has(svc) ? ' open' : ''}><summary class="row">`
