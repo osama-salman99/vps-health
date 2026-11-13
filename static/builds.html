@@ -543,7 +543,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
         + `<b class="tot">${long(t[k])}</b><span></span></div>`;
     };
     setHTML(waits, live.length
-      ? row('q', 'Runner', 'Waiting for a build runner') + row('w', 'Deploy', 'Waiting for the deployer')
+      ? row('q', 'Build', 'Waiting for a build runner') + row('w', 'Deploy', 'Waiting for the deployer')
       : '<div class="empty">No pushes in 7 days</div>');
   }
   function render(list) {
