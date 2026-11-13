@@ -32,6 +32,9 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+          # The runner is the VPS and keeps Go's caches on disk; uploading them to GitHub
+          # only filled the account's Actions storage.
+          cache: false
 
       # Who may use what: every route declares a privilege or is public, nothing registers
       # one around the wrapper, and the cookie and lookup rules hold. A release that fails
