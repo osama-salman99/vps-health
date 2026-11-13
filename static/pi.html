@@ -235,16 +235,18 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 @media (max-width:380px) { .ch h3 svg { display:none; } .ch { gap:6px; } }
 
 /* ---- Home: a picture of how it connects ----
-   The VPS reaches home through the tunnel over the home internet; the Pi and the sensor both hang off
-   that. The Pi is a panel holding the two things that run on it (the message hub and the Zigbee bridge),
-   the sensor's arrow leads into the hub it reports to, and the bridge reaches the lights. */
-.chain .dia { position:relative; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); row-gap:22px; padding:4px 0 2px;
+   The page is about the Pi, so it sits in the middle, straight under the home internet (which the tunnel and
+   the sensor use too). It heads a panel holding the two things that run on it, the Zigbee bridge and the
+   message hub; the sensor's arrow leads into the hub and the bridge reaches the lights. Four equal columns
+   keep every gap even: the panel is drawn round its contents with the same padding on every side. */
+.chain .dia { position:relative; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); padding:4px 0 16px;
   max-width:440px; margin:0 auto; }
 .chain svg.wires { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
 .wires path { fill:none; stroke:var(--wire); stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
 .wires path.bad { stroke:var(--red-solid); stroke-width:2.25; }
 .wires path.grey { stroke:var(--line); stroke-dasharray:2 4; }
 .wires path.head { stroke-dasharray:none; }
+.wires rect.pibox { fill:var(--panel-2); stroke:var(--line); stroke-width:1; }
 .node { position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0; text-align:center; }
 .node .o { width:42px; height:42px; border-radius:50%; display:grid; place-items:center; color:var(--ink-soft);
   background:linear-gradient(180deg, var(--panel), var(--panel-2)); border:1.5px solid var(--green-solid);
@@ -254,7 +256,15 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 .node .o svg.i { width:18px; height:18px; }
 .node .t { font-size:.7rem; font-weight:650; line-height:1.2; color:var(--ink-soft); max-width:100%;
   overflow:hidden; text-overflow:ellipsis; }
-.node.r2 { margin-top:34px; padding-bottom:12px; }
+#n-tun { position:absolute; top:4px; left:0; width:64px; }
+#n-net .t { max-width:76px; }
+#n-pi { margin-top:30px; }
+.node.r3 { margin-top:16px; }
+.node.big .o { width:50px; height:50px; }
+.node.big .o svg.f { width:24px; height:24px; }
+
+.node.big .t { color:var(--ink); font-weight:700; }
+@media (max-width:380px) { .node .o { width:38px; height:38px; } .node.big .o { width:46px; height:46px; } .node.sm .o { width:28px; height:28px; margin:5px 0; } #n-dev-t { max-width:50px; } }
 .node.warn .o { border-color:var(--amber-solid); background:var(--amber-bg); color:var(--amber); }
 .node.warn .t { color:var(--amber); font-weight:700; }
 .node.bad .o { border-color:var(--red-solid); background:var(--red-bg); color:var(--red); box-shadow:0 0 0 4px var(--red-bg); }
@@ -262,15 +272,6 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 .node.grey .o { border-color:var(--line); border-style:dashed; color:var(--ink-faint); background:var(--panel); box-shadow:none; }
 .node.grey .o svg { opacity:.5; }
 .node.grey .t { color:var(--ink-faint); }
-/* The Pi: a soft panel behind the hub and the bridge, its name in the corner. */
-.pibox { position:relative; margin:0 2px; border-radius:18px; border:1.5px solid var(--green-solid);
-  background:var(--panel-2); }
-.pibox .bh { position:absolute; top:9px; left:12px; display:flex; align-items:center; gap:5px;
-  font-size:.7rem; font-weight:700; color:var(--ink-soft); }
-.pibox .bh svg.f { width:14px; height:14px; }
-.pibox.warn { border-color:var(--amber-solid); } .pibox.warn .bh { color:var(--amber); }
-.pibox.bad { border-color:var(--red-solid); box-shadow:0 0 0 4px var(--red-bg); } .pibox.bad .bh { color:var(--red); }
-.pibox.grey { border-color:var(--line); border-style:dashed; background:none; } .pibox.grey .bh { color:var(--ink-faint); }
 .cfoot { display:flex; align-items:flex-start; gap:6px; flex-wrap:wrap; margin-top:14px; }
 #h-extra { display:contents; }
 
@@ -396,15 +397,15 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
       <span class="pill live" id="h-live" hidden><span class="lamp"></span>Live</span>
     </div>
     <div class="dia" id="dia">
-      <div class="pibox grey" id="n-pi" style="grid-column:2 / 4;grid-row:2"><span class="bh"><i data-ico="pi"></i>Pi</span></div>
       <svg class="wires" id="wires" aria-hidden="true"></svg>
       <div class="node grey" id="n-vps" style="grid-column:1;grid-row:1"><span class="o"><i data-ico="server"></i></span><span class="t">VPS</span></div>
-      <div class="node grey sm" id="n-tun" style="grid-column:2;grid-row:1"><span class="o"><i data-ico="lock"></i></span><span class="t">Tunnel</span></div>
-      <div class="node grey" id="n-net" style="grid-column:3;grid-row:1"><span class="o"><i data-ico="house"></i></span><span class="t">Home internet</span></div>
-      <div class="node grey r2" id="n-dev" style="grid-column:1;grid-row:2"><span class="o"><i data-ico="bulb"></i></span><span class="t" id="n-dev-t">? devices</span></div>
-      <div class="node grey r2" id="n-zig" style="grid-column:2;grid-row:2"><span class="o"><i data-ico="zigbee"></i></span><span class="t">Zigbee bridge</span></div>
-      <div class="node grey r2" id="n-hub" style="grid-column:3;grid-row:2"><span class="o"><i data-ico="hub"></i></span><span class="t">Message hub</span></div>
-      <div class="node grey r2" id="n-sen" style="grid-column:4;grid-row:2"><span class="o"><i data-ico="radar"></i></span><span class="t">Sensor</span></div>
+      <div class="node grey sm" id="n-tun"><span class="o"><i data-ico="lock"></i></span><span class="t">Tunnel</span></div>
+      <div class="node grey" id="n-net" style="grid-column:2 / 4;grid-row:1"><span class="o"><i data-ico="house"></i></span><span class="t">Home internet</span></div>
+      <div class="node grey big" id="n-pi" style="grid-column:2 / 4;grid-row:2"><span class="o"><i data-ico="pi"></i></span><span class="t">Pi</span></div>
+      <div class="node grey r3" id="n-dev" style="grid-column:1;grid-row:3"><span class="o"><i data-ico="bulb"></i></span><span class="t" id="n-dev-t">? devices</span></div>
+      <div class="node grey r3" id="n-zig" style="grid-column:2;grid-row:3"><span class="o"><i data-ico="zigbee"></i></span><span class="t">Zigbee bridge</span></div>
+      <div class="node grey r3" id="n-hub" style="grid-column:3;grid-row:3"><span class="o"><i data-ico="hub"></i></span><span class="t">Message hub</span></div>
+      <div class="node grey r3" id="n-sen" style="grid-column:4;grid-row:3"><span class="o"><i data-ico="radar"></i></span><span class="t">Sensor</span></div>
     </div>
     <div class="cfoot" id="h-foot" hidden>
       <span class="chip" id="h-seen" hidden><i data-ico="clock"></i><span class="cx" id="h-seen-t"></span></span>
@@ -641,17 +642,30 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
     const key = dia.clientWidth + 'x' + dia.clientHeight + ':' + cls.join(',');
     if (key === wireKey || !dia.clientWidth) return;
     wireKey = key;
+    // The tunnel sits halfway along the wire from the VPS to the home internet.
+    const mid = (id) => { const o = $('n-' + id).querySelector('.o').getBoundingClientRect(); return o.left + o.width / 2; };
+    const tun = $('n-tun'), d0 = dia.getBoundingClientRect().left;
+    tun.style.left = ((mid('vps') + mid('net')) / 2 - d0 - tun.offsetWidth / 2) + 'px';
     const b = dia.getBoundingClientRect();
     const box = (id) => {
       const n = $('n-' + id), o = (n.querySelector('.o') || n).getBoundingClientRect(), r = n.getBoundingClientRect();
       return { cx: o.left + o.width / 2 - b.left, cy: o.top + o.height / 2 - b.top, l: o.left - b.left, r: o.right - b.left, t: o.top - b.top, bot: r.bottom - b.top };
     };
-    const gap = 4, rad = 12;
-    svg.innerHTML = EDGES.map(([a, c, how], i) => {
+    const gap = 4, rad = 12, pad = 14;
+    // The Pi's panel: round the Pi and the two things that run on it, the same padding on every side,
+    // centred on the Pi. Measured from the text itself, since a label can be wider than its circle.
+    const ink = (id) => { const n = $('n-' + id), rg = document.createRange(); rg.selectNodeContents(n.querySelector('.t'));
+      const o = n.querySelector('.o').getBoundingClientRect(), t = rg.getBoundingClientRect();
+      return { l: Math.min(o.left, t.left) - b.left, r: Math.max(o.right, t.right) - b.left, t: o.top - b.top, bot: t.bottom - b.top }; };
+    const P = box('pi'), inside = ['pi', 'zig', 'hub'].map(ink);
+    const half = Math.max(...inside.map(k => Math.max(P.cx - k.l, k.r - P.cx))) + pad;
+    const top = P.t - pad, bot = Math.max(...inside.map(k => k.bot)) + pad;
+    const panel = `<rect class="pibox" x="${P.cx - half}" y="${top}" width="${2 * half}" height="${bot - top}" rx="18"/>`;
+    svg.innerHTML = panel + EDGES.map(([a, c, how], i) => {
       const A = box(a), C = box(c);
       let dd, head = '';
       if (how === 'elbow') dd = `M${A.r + gap} ${A.cy}H${C.cx - rad}Q${C.cx} ${A.cy} ${C.cx} ${A.cy + rad}V${C.t - gap}`;
-      else if (C.t > A.bot) dd = `M${A.cx} ${A.bot + gap}V${C.t - (c === 'pi' ? 0 : gap)}`;
+      else if (C.t > A.bot) dd = `M${A.cx} ${A.bot + gap}V${C.t - gap}`;
       else if (C.cx > A.cx) dd = `M${A.r + gap} ${A.cy}H${C.l - gap}`;
       else dd = `M${A.l - gap} ${A.cy}H${C.r + gap}`;
       // The report ends in a small chevron pointing into the hub, drawn like the wire itself.
