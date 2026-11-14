@@ -88,11 +88,13 @@ type ServiceStatus struct {
 }
 
 // ProcGroup is one kind of process inside a container — all the Claude sessions,
-// or the Gradle daemon — with the memory they hold between them.
+// or the Gradle daemon — with the memory they hold between them and the share of
+// the VPS's processor they used since the last poll.
 type ProcGroup struct {
-	Name  string  `json:"name"`
-	MemMB float64 `json:"mem_mb"`
-	Count int     `json:"count"` // how many processes, so "×3" can be shown
+	Name   string  `json:"name"`
+	MemMB  float64 `json:"mem_mb"`
+	CPUPct float64 `json:"cpu_pct"` // of the whole VPS, like ServiceStatus.CPUPct
+	Count  int     `json:"count"`   // how many processes, so "×3" can be shown
 }
 
 // Down is a definitive outage: systemd was asked, and it says the unit is not

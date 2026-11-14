@@ -52,7 +52,7 @@ func TestBreakdownFitsInsideTheWhole(t *testing.T) {
 		t.Skip("cgroup reports no memory")
 	}
 
-	groups := readBreakdown(scope, total)
+	groups := readBreakdown(scope, total, 0)
 	if len(groups) == 0 {
 		t.Fatal("no processes attributed in a cgroup that is using memory")
 	}
@@ -75,5 +75,44 @@ func TestBreakdownFitsInsideTheWhole(t *testing.T) {
 	// Processes come and go between the two reads, so allow a little slack.
 	if sum > total*1.05 {
 		t.Errorf("breakdown sums to %.1f MB, more than the %.1f MB it divides", sum, total)
+	}
+}
+
+// A group's CPU is what its processes burned between two polls: never a process's
+// whole history, never a PID reused by a stranger counted against the old owner.
+func TestCPUDeltas(t *testing.T) {
+	const lastPoll = 5000 // ticks since boot at the previous poll
+	prev := map[string]procCPU{
+		"10": {start: 100, ticks: 900}, // a long-lived session
+		"20": {start: 200, ticks: 50},  // will be replaced by a new process with the same PID
+		"30": {start: 300, ticks: 400}, // its counter cannot go backwards; treat as no time
+	}
+	now := map[string]procCPU{
+		"10": {start: 100, ticks: 960},  // +60
+		"20": {start: 5100, ticks: 30},  // reused PID, started after the poll: all 30
+		"30": {start: 300, ticks: 390},  // 0
+		"40": {start: 5050, ticks: 25},  // brand new: all 25
+		"50": {start: 1000, ticks: 700}, // old but unseen last time (over the cap): 0
+	}
+	groupOf := map[string]string{"10": "Claude sessions", "20": "Shells & tools", "30": "Java", "40": "Shells & tools", "50": "Java"}
+	got := cpuDeltas(prev, now, groupOf, lastPoll)
+	want := map[string]uint64{"Claude sessions": 60, "Shells & tools": 55}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: got %d ticks, want %d", k, got[k], v)
+		}
+	}
+}
+
+func TestReadProcCPUSelf(t *testing.T) {
+	c, ok := readProcCPU("self")
+	if !ok || c.start == 0 {
+		t.Fatalf("could not read own /proc stat: %+v %v", c, ok)
+	}
+	if up := readUptimeTicks(); c.start > up {
+		t.Errorf("started at %d ticks, after the uptime %d", c.start, up)
 	}
 }

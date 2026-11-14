@@ -9,9 +9,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -106,14 +108,13 @@ func ReadContainer(t ContainerTarget) ServiceStatus {
 	}
 	s.OOMKills = cgroupOOMKills(scope)
 	s.MemPressure = readPressure(scope, "memory.pressure")
-	s.Breakdown = readBreakdown(scope, s.MemMB)
 
 	// The container has no systemd unit to ask, so its cumulative CPU comes from
 	// the same cgroup its memory does. cpu.stat counts microseconds; everything
 	// downstream works in nanoseconds, like systemd's CPUUsageNSec.
-	if usec, ok := readCgroupKV(scope, "cpu.stat")["usage_usec"]; ok {
-		s.CPUNSec = usec * 1000
-	}
+	usec, _ := readCgroupKV(scope, "cpu.stat")["usage_usec"]
+	s.CPUNSec = usec * 1000
+	s.Breakdown = readBreakdown(scope, s.MemMB, usec)
 
 	return s
 }
@@ -139,13 +140,18 @@ func ReadContainer(t ContainerTarget) ServiceStatus {
 // stacks) plus anything that came and went between the two reads. It is named
 // rather than hidden, because a remainder folded silently into the largest group
 // is how a breakdown starts lying.
-func readBreakdown(scope string, totalMB float64) []ProcGroup {
+//
+// Each group also carries its share of the VPS's processor since the last poll, so
+// the card answers "who is busy" as well as "who is big" (see shareCPU).
+func readBreakdown(scope string, totalMB float64, usageUsec uint64) []ProcGroup {
 	pids := readCgroupProcs(scope)
 	if len(pids) == 0 {
 		return nil
 	}
 
 	groups := map[string]*ProcGroup{}
+	groupOf := make(map[string]string, len(pids))
+	cpuNow := make(map[string]procCPU, len(pids))
 	var accounted float64
 	for _, pid := range pids {
 		argv := readCmdline(pid)
@@ -162,11 +168,16 @@ func readBreakdown(scope string, totalMB float64) []ProcGroup {
 		g.MemMB += mb
 		g.Count++
 		accounted += mb
+		groupOf[pid] = name
+		if c, ok := readProcCPU(pid); ok {
+			cpuNow[pid] = c
+		}
 	}
+	ended := shareCPU(groups, groupOf, cpuNow, usageUsec)
 
-	out := make([]ProcGroup, 0, len(groups)+1)
+	out := make([]ProcGroup, 0, len(groups)+2)
 	for _, g := range groups {
-		if g.MemMB >= 1 { // a sliver is a legend row nobody can see a segment for
+		if g.MemMB >= 1 || g.CPUPct >= 1 { // a sliver is a legend row nobody can see a segment for
 			out = append(out, *g)
 		}
 	}
@@ -174,7 +185,128 @@ func readBreakdown(scope string, totalMB float64) []ProcGroup {
 		out = append(out, ProcGroup{Name: "Kernel & overhead", MemMB: rest})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].MemMB > out[j].MemMB })
+	// Holds no memory, so it always sorts last.
+	if ended >= 1 {
+		out = append(out, ProcGroup{Name: "Ended processes", CPUPct: ended})
+	}
 	return out
+}
+
+// procCPU is one process's processor counter: when it started, in clock ticks
+// after boot, and the user + system ticks it has burned itself.
+type procCPU struct{ start, ticks uint64 }
+
+// clkTck is USER_HZ, the unit /proc reports CPU time in: 100 on every Linux this runs on.
+const clkTck = 100
+
+// cpuSeen is the previous poll's counters, so each group's share can be the time
+// it burned since then. Only the services poll reads the container, every 10 s;
+// the lock is there so a second caller could never corrupt it.
+var cpuSeen struct {
+	sync.Mutex
+	at     time.Time
+	uptime uint64 // ticks since boot at that poll
+	usage  uint64 // the container's cpu.stat usage_usec
+	procs  map[string]procCPU
+}
+
+// shareCPU fills in each group's share of the whole VPS since the last poll and
+// returns the share burned by processes that ended before this poll could see them.
+//
+// A process's own time only. Its children's time would also be in /proc (cutime),
+// but the kernel adds it to the parent in one lump when a child exits, the child's
+// whole life at once, and that life was already counted while the child ran.
+// Whatever the live processes do not account for (a Claude session's short commands,
+// a compiler that came and went) is the container's total minus their sum, and it is
+// named as its own row rather than folded silently into the biggest group.
+func shareCPU(groups map[string]*ProcGroup, groupOf map[string]string, now map[string]procCPU, usageUsec uint64) float64 {
+	cpuSeen.Lock()
+	defer cpuSeen.Unlock()
+	at, up := time.Now(), readUptimeTicks()
+	prev, prevAt, prevUp, prevUsage := cpuSeen.procs, cpuSeen.at, cpuSeen.uptime, cpuSeen.usage
+	cpuSeen.at, cpuSeen.uptime, cpuSeen.usage, cpuSeen.procs = at, up, usageUsec, now
+	if prev == nil || up == 0 || prevUp == 0 {
+		return 0 // the first poll only sets the baseline
+	}
+	capacity := at.Sub(prevAt).Seconds() * float64(runtime.NumCPU())
+	if capacity <= 0 {
+		return 0
+	}
+	var sum float64
+	for name, ticks := range cpuDeltas(prev, now, groupOf, prevUp) {
+		pct := 100 * float64(ticks) / clkTck / capacity
+		groups[name].CPUPct = pct
+		sum += pct
+	}
+	if usageUsec <= prevUsage {
+		return 0
+	}
+	return max(0, 100*float64(usageUsec-prevUsage)/1e6/capacity-sum)
+}
+
+// cpuDeltas is the ticks each group burned between two polls. A process seen both
+// times counts the difference; one that is new counts its whole life, but only if
+// it started after the last poll (an older one was hidden by the 256-process cap
+// and its life is mostly outside the window). A PID reused by a new process shows a
+// different start time and is treated as new.
+func cpuDeltas(prev, now map[string]procCPU, groupOf map[string]string, prevUptime uint64) map[string]uint64 {
+	out := map[string]uint64{}
+	for pid, c := range now {
+		var d uint64
+		if p, ok := prev[pid]; ok && p.start == c.start {
+			if c.ticks > p.ticks {
+				d = c.ticks - p.ticks
+			}
+		} else if c.start >= prevUptime {
+			d = c.ticks
+		}
+		if d > 0 {
+			out[groupOf[pid]] += d
+		}
+	}
+	return out
+}
+
+// readProcCPU reads a process's start time and its own CPU ticks from /proc/<pid>/stat.
+// The command name in field 2 may hold spaces and brackets, so fields are counted
+// from the last ")".
+func readProcCPU(pid string) (procCPU, bool) {
+	b, err := os.ReadFile("/proc/" + pid + "/stat")
+	if err != nil {
+		return procCPU{}, false
+	}
+	i := strings.LastIndexByte(string(b), ')')
+	if i < 0 {
+		return procCPU{}, false
+	}
+	f := strings.Fields(string(b[i+1:])) // f[0] is field 3, so field n is f[n-3]
+	if len(f) < 20 {
+		return procCPU{}, false
+	}
+	ut, err1 := strconv.ParseUint(f[11], 10, 64)
+	st, err2 := strconv.ParseUint(f[12], 10, 64)
+	start, err3 := strconv.ParseUint(f[19], 10, 64)
+	if err1 != nil || err2 != nil || err3 != nil {
+		return procCPU{}, false
+	}
+	return procCPU{start: start, ticks: ut + st}, true
+}
+
+// readUptimeTicks is the time since boot in the same ticks /proc/<pid>/stat uses.
+func readUptimeTicks() uint64 {
+	b, err := os.ReadFile("/proc/uptime")
+	if err != nil {
+		return 0
+	}
+	f := strings.Fields(string(b))
+	if len(f) == 0 {
+		return 0
+	}
+	secs, err := strconv.ParseFloat(f[0], 64)
+	if err != nil {
+		return 0
+	}
+	return uint64(secs * clkTck)
 }
 
 // classifyProc names a process the way a person would. Order matters: the Gradle
