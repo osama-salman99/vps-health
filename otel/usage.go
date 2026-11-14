@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -38,6 +39,36 @@ type usageWindow struct {
 // errUsageThrottled means the usage address turned us away for asking too often.
 var errUsageThrottled = errors.New("usage read throttled (HTTP 429)")
 
+// throttledError is errUsageThrottled carrying how long the reply asked us to
+// wait (its Retry-After), zero when it gave none.
+type throttledError struct{ retryAfter time.Duration }
+
+func (e throttledError) Error() string {
+	if e.retryAfter > 0 {
+		return fmt.Sprintf("%v, asked to wait %v", errUsageThrottled, e.retryAfter)
+	}
+	return errUsageThrottled.Error()
+}
+func (e throttledError) Is(target error) bool { return target == errUsageThrottled }
+
+// parseRetryAfter reads a Retry-After header: whole seconds or an HTTP date.
+// Anything unreadable, in the past or absurdly far off counts as no answer.
+func parseRetryAfter(v string, now time.Time) time.Duration {
+	if v == "" {
+		return 0
+	}
+	var d time.Duration
+	if n, err := strconv.Atoi(v); err == nil {
+		d = time.Duration(n) * time.Second
+	} else if t, err := http.ParseTime(v); err == nil {
+		d = t.Sub(now)
+	}
+	if d <= 0 || d > 6*time.Hour {
+		return 0
+	}
+	return d
+}
+
 func readUsage(container string) (usageReading, error) {
 	token, err := readToken(container)
 	if err != nil {
@@ -59,7 +90,7 @@ func readUsage(container string) (usageReading, error) {
 		return usageReading{}, err
 	}
 	if resp.StatusCode == http.StatusTooManyRequests {
-		return usageReading{}, errUsageThrottled
+		return usageReading{}, throttledError{parseRetryAfter(resp.Header.Get("retry-after"), time.Now())}
 	}
 	if resp.StatusCode != http.StatusOK {
 		return usageReading{}, fmt.Errorf("usage read HTTP %d", resp.StatusCode)

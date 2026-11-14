@@ -64,8 +64,14 @@ func (s *Store) RunLimits(container string, usageEvery, probeEvery time.Duration
 		log.Println("claude limits: no container set, probe disabled")
 		return
 	}
-	var lastProbe, usagePausedUntil time.Time
+	var lastProbe time.Time
+	pace := loadUsagePacer(usageStateFile, usageEvery, probeEvery, time.Now())
 	s.mu.Lock()
+	if pace.Reading != nil {
+		// The last good reading goes straight back on screen (it says how old
+		// it is), so a restart no longer has to ask the usage address at once.
+		s.limits = *pace.Reading
+	}
 	s.limits.Models = loadModelLimits(modelLimitsFile, time.Now())
 	s.mu.Unlock()
 	tick := func() {
@@ -88,13 +94,18 @@ func (s *Store) RunLimits(container string, usageEvery, probeEvery time.Duration
 		}
 
 		var u usageReading
-		uerr := errors.New("usage read paused after being throttled")
-		if now.After(usagePausedUntil) {
+		uerr := errors.New("usage read waiting its turn")
+		if pace.due(now) {
 			u, uerr = readUsage(container)
-			if errors.Is(uerr, errUsageThrottled) {
-				usagePausedUntil = now.Add(probeEvery)
-			}
-			if uerr != nil {
+			var te throttledError
+			switch {
+			case uerr == nil:
+			case errors.As(uerr, &te):
+				wait := pace.throttled(now, te.retryAfter)
+				log.Printf("claude usage read failed: %v; next try in %v, then every %v",
+					uerr, wait.Round(time.Second), pace.Every)
+			default:
+				pace.failed(now)
 				log.Printf("claude usage read failed: %v", uerr)
 			}
 		}
@@ -107,6 +118,7 @@ func (s *Store) RunLimits(container string, usageEvery, probeEvery time.Duration
 		switch {
 		case uerr == nil:
 			s.limits = withUsage(s.hdr, u)
+			pace.ok(now, s.limits)
 		case probeOK:
 			// The probe's headers carry no per-model limits, so the last ones
 			// read stay up until the usage address answers again.
@@ -120,6 +132,7 @@ func (s *Store) RunLimits(container string, usageEvery, probeEvery time.Duration
 		}
 		// Otherwise only the usage read failed between probes; the numbers on
 		// screen are still the newest there are and say how old they are.
+		pace.save(usageStateFile)
 	}
 	tick()
 	for range time.Tick(usageEvery) {
