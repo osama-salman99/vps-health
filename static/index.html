@@ -451,10 +451,14 @@ body.scrolling .ring .bar i { transition:none; }
 .s-sec { margin-top:20px; }
 .s-sec h4 { font-size:.72rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--ink-faint); margin-bottom:9px; }
 .s-acts { display:flex; gap:8px; margin-top:16px; }
-.s-acts a { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:10px 12px; min-height:44px;
+.s-acts a, .s-acts button { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:10px 12px; min-height:44px;
   border-radius:13px; background:var(--panel-2); color:var(--ink); text-decoration:none; font-weight:650; font-size:.88rem; }
-.s-acts a.primary { background:var(--green-solid); color:#fff; }
-.s-acts a:active { opacity:.75; }
+.s-acts button { border:0; font-family:inherit; cursor:pointer; }
+.s-acts > * { white-space:nowrap; }
+.s-acts .primary { background:var(--green-solid); color:#fff; }
+.s-acts .retry { background:var(--red-bg); color:var(--red); }
+.s-acts button:disabled { opacity:.6; cursor:default; }
+.s-acts a:active, .s-acts button:active { opacity:.75; }
 .callout { display:flex; align-items:center; gap:10px; margin-top:16px; padding:11px 13px; border-radius:14px; font-size:.86rem; font-weight:600; }
 .callout.bad { background:var(--red-bg); color:var(--red); }
 .callout.warn { background:var(--amber-bg); color:var(--amber); }
@@ -1148,12 +1152,32 @@ function sheetApp(s) {
         <span class="cf${(b.cpu_pct || 0) >= 1 ? ' on' : ''}" title="Share of the VPS's processor, last 10 s">${ico('cpu')}${pc(b.cpu_pct || 0)}</span>`).join('')}</div></div>`;
   }
   if (s.note) out += `<div class="s-sec"><h4>Last check</h4><p class="note">${esc(s.note)}</p></div>`;
-  const acts = [];
+  const acts = [], rd = redeploys.get(s.name);
+  // A deploy that failed can be tried again from here (a failed build needs a new push, so it gets no button).
+  if (p && p.stage === 'deploy_failed' && !s.deploying || rd && rd.until > Date.now()) {
+    const busy = rd && rd.until > Date.now();
+    acts.push(`<button type="button" class="retry" data-redeploy="${esc(s.name)}"${busy ? ' disabled' : ''}>${ico('sync')}${busy ? 'Starting…' : p && p.retrying ? 'Retry now' : 'Retry deploy'}</button>`);
+  }
+  if (rd && rd.err) out += `<div class="callout bad">${ico('oom')}<span>${esc(rd.err)}</span></div>`;
   if (s.url) acts.push(`<a class="primary" href="${esc(s.url)}" target="_blank" rel="noopener">${ico('ext')}Open</a>`);
   if (s.repo) acts.push(`<a href="https://github.com/${esc(s.repo)}" target="_blank" rel="noopener">${GH}GitHub</a>`);
   if (s.name === 'hetzner-deals') acts.push(`<a class="primary" href="/hetzner">${ico('chev')}Hetzner tab</a>`);
   if (acts.length) out += `<div class="s-acts">${acts.join('')}</div>`;
   return out;
+}
+// Retry from the app's sheet: the same request as Configs' Retry button. While it is being sent the button
+// holds "Starting…"; then the deploy shows up in the release card above as it runs.
+const redeploys = new Map();
+async function redeploy(name) {
+  redeploys.set(name, { until: Date.now() + 6000 }); refreshSheet(true);
+  let err = '';
+  try {
+    const r = await fetch('/api/redeploy/' + encodeURIComponent(name), { method:'POST', credentials:'same-origin' });
+    if (r.status === 403) err = 'Only the owner can deploy';
+    else if (!r.ok) err = 'Could not start the deploy';
+  } catch { err = 'Could not reach the server'; }
+  if (err) redeploys.set(name, { until: 0, err }); else setTimeout(() => { redeploys.delete(name); refreshSheet(true); }, 6000);
+  refreshSheet(true);
 }
 function rankRows(rows, max) {
   return rows.map(r => `${r.img ? iconImg(r.img) : `<span class="sw" style="background:${r.colour}${r.dim ? ';opacity:.55' : ''}"></span>`}<span class="lb">${esc(r.lbl)}</span>
@@ -1284,15 +1308,15 @@ function openSheet(k) {
   layer.classList.add('on');
   requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('open')));
 }
-function refreshSheet() {
-  if (!openKey || holding || !layer.classList.contains('open')) return;
+function refreshSheet(now) {
+  if (!openKey || (holding && !now) || !layer.classList.contains('open')) return;
   const html = sheetFor(openKey);
   if (html) patchSheet(html);
 }
 sheet.addEventListener('transitionend', e => {
   if (e.target !== sheet || e.propertyName !== 'transform') return;
   if (layer.classList.contains('open')) layer.classList.add('rest');      // landed: drop the layer
-  else { layer.classList.remove('on'); openKey = null; }
+  else { layer.classList.remove('on'); openKey = null; for (const [k, v] of redeploys) if (v.err) redeploys.delete(k); }
 });
 function closeSheet() {
   if (!layer.classList.contains('open')) return;
@@ -1336,6 +1360,8 @@ document.addEventListener('pointercancel', () => { holding = false; });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-open]');
   if (t && !t.closest('#sheet')) { e.preventDefault(); openSheet(t.dataset.open); return; }
+  const rd = e.target.closest('[data-redeploy]');
+  if (rd && !rd.disabled) { redeploy(rd.dataset.redeploy); return; }
   const seen = e.target.closest('.seen-able');
   if (seen && F) {
     const s = F.services.find(x => x.unit === seen.dataset.seen);
