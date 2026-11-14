@@ -112,8 +112,8 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   --line:#e6ede8; --line-soft:#eef3f0;
   --ink:#12241a; --ink-soft:#53625a; --ink-faint:#61706a;
   --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */ --green-bg:#e8f8ec;
-  --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
-  --red:#d92d20;   --red-solid:#f04438;   --red-bg:#fdecea;
+  --amber:#945600; --amber-solid:#f5a524; --amber-bg:#fdf1de;
+  --red:#c4271b;   --red-solid:#f04438;   --red-bg:#fdecea;
   --blue:#2563eb;  --blue-solid:#3b82f6;  --blue-bg:#e9f1fe;
   --signal:#1a8736;
   --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
@@ -188,6 +188,8 @@ header.console .nav { flex:1 1 auto; }
 .navlink { display:inline-flex; align-items:center; justify-content:center; }
 .navlink { position:relative; }
 .navlink::after { content:''; position:absolute; inset:-5px 0; } /* 44pt tall to a finger, same look */
+.wordmark { position:relative; }
+.wordmark::before { content:''; position:absolute; inset:-9px 0; } /* 44pt tall to a finger */
 .navlink svg { width:18px; height:18px; display:block; fill:currentColor; }
 .navlink[href="/config"] { margin-left:auto; }
 @media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:2px; }
@@ -300,7 +302,7 @@ summary::-webkit-details-marker { display:none; }
 .dial .v { position:relative; text-align:center; line-height:1; }
 .dial .v b { display:block; font-family:var(--display); font-size:1.04rem; font-weight:750; letter-spacing:-.02em;
   color:var(--ink); font-variant-numeric:tabular-nums; }
-.dial .v small { display:block; margin-top:2px; font-size:.62rem; font-weight:650; color:var(--ink-faint); }
+.dial .v small { display:block; margin-top:2px; font-size:.6875rem; font-weight:650; color:var(--ink-faint); }
 .ring.warn .v b { color:var(--amber); } .ring.bad .v b { color:var(--red); }
 .ring.none .v b { color:var(--ink-faint); }
 .ring .rl { font-size:.78rem; font-weight:650; }
@@ -352,7 +354,7 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .srow .rail i { position:absolute; left:0; top:0; bottom:0; border-radius:6px; background:var(--green-solid);
   transition:width .5s cubic-bezier(.33,.9,.4,1); }
 .srow .rail span { position:absolute; right:6px; top:0; bottom:0; display:flex; align-items:center;
-  font-family:var(--mono); font-size:.66rem; color:var(--ink-faint); font-variant-numeric:tabular-nums; }
+  font-family:var(--mono); font-size:.6875rem; color:var(--ink-faint); font-variant-numeric:tabular-nums; }
 .srow b { justify-self:end; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .srow:active { background:var(--panel-2); transition-duration:60ms; }
 .sx { padding:2px 0 10px; }
@@ -403,7 +405,7 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .rr .c-o { min-width:3.6em; }
 /* A log's column heads, so its figures need no icons. */
 .rr.thd { min-height:0; padding:0 0 2px; }
-.rr.thd .chip { font-size:.66rem; font-weight:650; color:var(--ink-faint); font-family:inherit; text-transform:uppercase; letter-spacing:.04em; }
+.rr.thd .chip { font-size:.6875rem; font-weight:650; color:var(--ink-faint); font-family:inherit; text-transform:uppercase; letter-spacing:.04em; }
 /* Figures drawn, not boxed: a bar for a share, a split for parts of a whole, a range for typical to slow. */
 .vr { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,12rem); column-gap:12px; align-items:center; min-height:40px; padding:7px 0; }
 .vr + .vr, .rr + .vr, .vr + .rr { border-top:1px dashed var(--line-soft); }

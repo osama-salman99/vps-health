@@ -344,10 +344,10 @@ export function mount(stage) {
       out.push({ l, s, x: (tmp.x + 1) / 2 * w, y: (1 - tmp.y) / 2 * h });
     });
     // City names never sit on top of each other: neighbours in the same column are eased apart, keeping their order.
-    const cities = out.filter(e => e.l.cls.includes('city')).sort((a, b) => a.y - b.y), gap = 26;
+    const cities = out.filter(e => e.l.cls.includes('city')).sort((a, b) => a.y - b.y), gap = (view.cityH ||= (cities0 => cities0 ? cities0.s.offsetHeight + 4 : 32)(out.find(e => e.l.cls.includes('city'))));   // two 11px lines and a little air
     for (let k = 0; k < 10; k++) for (let i = 1; i < cities.length; i++) {
       const a = cities[i - 1], b = cities[i];
-      if (Math.abs(a.x - b.x) < 84 && b.y - a.y < gap) { const push = (gap - (b.y - a.y)) / 2; a.y -= push; b.y += push; }
+      if (Math.abs(a.x - b.x) < 96 && b.y - a.y < gap) { const push = (gap - (b.y - a.y)) / 2; a.y -= push; b.y += push; }
     }
     for (const { l, s, x, y } of out) s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) ${l.anchor === 'r' ? 'translate(-100%,-50%)' : l.anchor === 'l' ? 'translate(0,-50%)' : l.anchor === 't' ? 'translate(-50%,-100%)' : l.anchor === 'b' ? 'translate(-50%,0)' : 'translate(-50%,-50%)'}`;
     if (m.sel) {

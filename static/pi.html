@@ -27,8 +27,8 @@
   --line:#e6ede8; --line-soft:#eef3f0;
   --ink:#12241a; --soft:#53625a; --ink-soft:#53625a; --faint:#61706a; --ink-faint:#61706a;
   --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */ --green-bg:#e8f8ec;
-  --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
-  --red:#d92d20; --red-solid:#f04438; --red-bg:#fdecea;
+  --amber:#945600; --amber-solid:#f5a524; --amber-bg:#fdf1de;
+  --red:#c4271b; --red-solid:#f04438; --red-bg:#fdecea;
   --blue:#2563eb; --blue-solid:#3b82f6; --blue-bg:#e9f1fe;
   --signal:#1a8736;
   --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
@@ -101,6 +101,10 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 .navlink:focus-visible { outline:2px solid var(--green-solid); outline-offset:2px; }
 .navlink svg { width:18px; height:18px; display:block; fill:currentColor; }
 .navlink[href="/config"] { margin-left:auto; }
+.navlink { position:relative; }
+.navlink::after { content:''; position:absolute; inset:-5px 0; } /* 44pt tall to a finger, same look */
+.wordmark { position:relative; }
+.wordmark::before { content:''; position:absolute; inset:-9px 0; } /* 44pt tall to a finger */
 @media (max-width:560px) {
   header.console .nav { width:100%; margin-left:0; flex-wrap:nowrap; gap:2px; }
   .navlink { padding:8px 12px; }
@@ -327,7 +331,7 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 .r-down { background:var(--red-solid); }
 .stip { bottom:calc(100% + 6px); }
 .days { position:relative; height:16px; margin-top:3px; }
-.days span { position:absolute; top:0; transform:translateX(-50%); font-size:.66rem; font-weight:650; color:var(--ink-faint); white-space:nowrap; }
+.days span { position:absolute; top:0; transform:translateX(-50%); font-size:.6875rem; font-weight:650; color:var(--ink-faint); white-space:nowrap; }
 .sfoot { display:flex; align-items:center; column-gap:14px; row-gap:4px; margin-top:8px; flex-wrap:wrap; }
 /* From the last test to the next one: how far along the wait is. */
 .tl { flex:1 1 12rem; display:flex; align-items:center; gap:8px; min-width:0; font-size:.74rem; font-weight:600; color:var(--ink-faint); font-variant-numeric:tabular-nums; white-space:nowrap; }

@@ -289,8 +289,8 @@ th { font-family:var(--mono); letter-spacing:.06em; color:var(--faint); }
   --line:#e6ede8; --line-soft:#eef3f0;
   --ink:#12241a; --soft:#53625a; --ink-soft:#53625a; --faint:#61706a; --ink-faint:#61706a;
   --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */ --green-bg:#e8f8ec;
-  --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
-  --red:#d92d20; --red-solid:#f04438; --red-bg:#fdecea;
+  --amber:#945600; --amber-solid:#f5a524; --amber-bg:#fdf1de;
+  --red:#c4271b; --red-solid:#f04438; --red-bg:#fdecea;
   --blue:#2563eb; --blue-solid:#3b82f6; --blue-bg:#e9f1fe;
   --pink:#c9459a; --cyan:#0d9488; --signal:#1a8736;
   --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
@@ -385,12 +385,12 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
      on every frame that is drawn. A hidden copy is used to measure them before the first framing. */
   .h3d .labels { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
   .h3d .labels.measure { visibility:hidden; }
-  .h3d .labels span { position:absolute; left:0; top:0; transform:translate(-50%,-50%); white-space:nowrap; font-size:10px; font-weight:600;
+  .h3d .labels span { position:absolute; left:0; top:0; transform:translate(-50%,-50%); white-space:nowrap; font-size:11px; font-weight:600;
     color:var(--faint); text-shadow:0 0 3px var(--panel), 0 0 3px var(--panel), 0 0 8px var(--panel); will-change:transform; }
-  .h3d .labels span.city { color:var(--soft); font-size:8px; opacity:.9; }
-  .h3d .labels span.city small { display:block; font-weight:500; color:var(--faint); font-size:7px; }
+  .h3d .labels span.city { color:var(--soft); font-size:11px; opacity:.9; }
+  .h3d .labels span.city small { display:block; font-weight:500; color:var(--faint); font-size:11px; }
   .h3d .labels span.ours { color:var(--green); font-weight:700; font-size:12px; }
-  .h3d .labels span.city.ours { font-size:8px; }   /* our city: green and bold, but no bigger than the rest */
+  .h3d .labels span.city.ours { font-size:11px; }   /* our city: green and bold, but no bigger than the rest */
   .h3d .labels span.hide { display:none; }
   .h3d .tip { position:absolute; left:0; top:0; pointer-events:none; display:none; max-width:calc(100% - 16px);
     padding:7px 11px; border-radius:12px; font-size:12px; line-height:1.4; color:var(--ink);
@@ -408,6 +408,10 @@ header.console .nav { flex:1 1 auto; }
 .navlink { display:inline-flex; align-items:center; justify-content:center; }
 .navlink svg { width:18px; height:18px; display:block; fill:currentColor; }
 .navlink[href="/config"] { margin-left:auto; }
+.navlink { position:relative; }
+.navlink::after { content:''; position:absolute; inset:-5px 0; } /* 44pt tall to a finger, same look */
+.wordmark { position:relative; }
+.wordmark::before { content:''; position:absolute; inset:-9px 0; } /* 44pt tall to a finger */
 @media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:2px; }
   .navlink{ padding:8px 12px; } }
 body { height:100vh; height:100dvh; overflow:hidden; margin-block:0; padding-bottom:0;

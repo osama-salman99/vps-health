@@ -114,8 +114,8 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   --line:#e6ede8; --line-soft:#eef3f0;
   --ink:#12241a; --ink-soft:#53625a; --ink-faint:#61706a;
   --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */ --green-bg:#e8f8ec;
-  --amber:#b06a08; --amber-solid:#f5a524; --amber-bg:#fdf1de;
-  --red:#d92d20;   --red-solid:#f04438;   --red-bg:#fdecea;
+  --amber:#945600; --amber-solid:#f5a524; --amber-bg:#fdf1de;
+  --red:#c4271b;   --red-solid:#f04438;   --red-bg:#fdecea;
   --blue:#2563eb;  --blue-solid:#3b82f6;  --blue-bg:#e9f1fe;
   --signal:#1a8736;
   --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
@@ -190,6 +190,8 @@ header.console .nav { flex:1 1 auto; }
 .navlink { display:inline-flex; align-items:center; justify-content:center; }
 .navlink { position:relative; }
 .navlink::after { content:''; position:absolute; inset:-5px 0; } /* 44pt tall to a finger, same look */
+.wordmark { position:relative; }
+.wordmark::before { content:''; position:absolute; inset:-9px 0; } /* 44pt tall to a finger */
 .navlink svg { width:18px; height:18px; display:block; fill:currentColor; }
 .navlink[href="/config"] { margin-left:auto; }
 @media (max-width:560px){ header.console .nav{ flex-wrap:nowrap; gap:2px; }
@@ -386,8 +388,8 @@ body.scrolling .ring .bar i { transition:none; }
 .tile .fallback { font-family:var(--display); font-weight:750; color:var(--ink-faint); }
 .app:active .tile { transform:scale(.9); transition-duration:70ms; }
 @media (hover: hover) and (pointer: fine) { .app:hover .tile { box-shadow:var(--shadow-lift); } }
-/* A name may reach 4px past its cell on each side, so "Home Control" fits at phone width; narrower screens end it in "…". */
-.app .nm { font-size:.66rem; font-weight:600; color:var(--ink-soft); max-width:calc(100% + 8px); white-space:nowrap;
+/* A name may reach 6px past its cell on each side, so "Home Control" fits at phone width; narrower screens end it in "…". */
+.app .nm { font-size:.6875rem; font-weight:600; color:var(--ink-soft); max-width:calc(100% + 12px); white-space:nowrap;
   overflow:hidden; text-overflow:ellipsis; letter-spacing:-.02em; }
 /* state marks: calm says nothing; a problem rings the tile and wears a badge */
 .app.down .tile { box-shadow:0 0 0 2.5px var(--red-solid), 0 6px 18px -6px rgba(240,68,56,.55); }
@@ -546,7 +548,8 @@ body.scrolling .ring .bar i { transition:none; }
 .pipe .pgh:active { color:var(--ink); }
 .pipe + .pipe { border-top:1px solid var(--line-soft); }
 .pipe .lamp { grid-area:lamp; }
-.pipe .pn { grid-area:name; min-width:0; display:flex; align-items:center; white-space:nowrap; }
+.pipe .pn { grid-area:name; min-width:0; display:flex; align-items:center; white-space:nowrap; position:relative; }
+.pipe .pn::after { content:''; position:absolute; inset:-13px 0; } /* 44pt tall to a finger */
 .pipe .pn b { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .pipe .pn .ico, .pipe .pch { flex:none; }
 .pipe .pn b { color:var(--ink); font-weight:650; margin-right:8px; }
@@ -635,7 +638,7 @@ body.scrolling .c-ring circle { transition:none; }
 .dock { grid-template-columns:repeat(6, minmax(0,1fr)); }
 .dock .tile { width:46px; height:46px; border-radius:13px; }
 .dock .tile img { width:26px; height:26px; }
-.dock .app .nm { font-size:.64rem; }
+.dock .app .nm { font-size:.6875rem; }
 .legend .lamp { width:8px; height:8px; }
 
 
