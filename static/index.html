@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <!-- What iOS shows while it starts the home-screen app, instead of black: this page's first frame in dark (iOS cannot pick a launch picture by theme). -->
-<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/startup-dark.png?v=289">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/startup-dark.png?v=317">
 <script src="/spa.js"></script>
 <script src="/dom.js"></script>
 <script src="/usage.js"></script>
@@ -238,10 +238,12 @@ header.console { flex:none; position:relative; margin-bottom:0; }
   --svc-7:#d15d7d; --svc-8:#006498; --svc-9:#923e00; --svc-10:#7b3e86; --svc-11:#836100; --svc-12:#4a50a2;
   --svc-13:#008e86; --svc-14:#933451; --sys:#656c76; --cache:#338048; --free:#3fb950;
   --tile:#ffffff; --tile-line:#e3ebe6; --ring-track:#e6eee9; --scrim:rgba(14,24,18,.32);
+  --calm:color-mix(in srgb, var(--ink) 32%, var(--panel));
   --ease-sheet:cubic-bezier(.32,.72,0,1);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --tile:#1b2520; --tile-line:#2a3730; --ring-track:#222d27; --scrim:rgba(0,0,0,.55); }
+  :root { --tile:#1b2520; --tile-line:#2a3730; --ring-track:#222d27; --scrim:rgba(0,0,0,.55);
+    --calm:color-mix(in srgb, var(--ink) 40%, var(--panel)); }
 }
 #page { padding-top:16px; padding-bottom:calc(52px + env(safe-area-inset-bottom)); }
 #page > * + * { margin-top:10px; }
@@ -324,32 +326,23 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .issue:active { background:var(--panel-2); transform:scale(.985); transition-duration:60ms; }
 @media (hover: hover) and (pointer: fine) { .issue:hover { background:var(--panel-2); } }
 
-/* ---- rings ---- */
-.rings { display:grid; grid-template-columns:repeat(4,1fr); padding:10px 4px 8px; }
-.ring { display:flex; flex-direction:column; align-items:center; gap:4px; padding:3px 0 2px; border-radius:14px;
-  transition:transform .12s, background-color .15s; }
-.ring:active { transform:scale(.95); background:var(--panel-2); transition-duration:60ms; }
+/* ---- server meters: three small bars, grey while fine, amber or red only when high ---- */
+.rings { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:6px; }
+.ring { display:flex; flex-direction:column; justify-content:center; align-items:stretch; gap:7px; min-height:48px; padding:6px 10px;
+  border-radius:12px; text-align:left; transition:transform .12s, background-color .15s; }
+.ring:active { transform:scale(.97); background:var(--panel-2); transition-duration:60ms; }
 @media (hover: hover) and (pointer: fine) { .ring:hover { background:var(--panel-2); } }
-/* The ring and its figure share one grid cell: nothing positioned, nothing on its own layer. */
-.dial { display:grid; width:62px; height:62px; }
-.dial > * { grid-area:1 / 1; }
-.dial svg { width:62px; height:62px; transform:rotate(-90deg); }
-.dial circle { fill:none; stroke-linecap:round; }
-.dial .tr { stroke:var(--ring-track); }
-.dial .fg { stroke:var(--green-solid); transition:stroke-dashoffset .8s cubic-bezier(.33,.9,.4,1); }
-.dial .fg2 { stroke:var(--green-solid); opacity:.55; }
-.dial .fg2.warn { stroke:var(--amber-solid); } .dial .fg2.bad { stroke:var(--red-solid); }
-.ring.warn .fg { stroke:var(--amber-solid); }
-.ring.bad .fg { stroke:var(--red-solid); }
-.dial .v { align-self:center; justify-self:center; text-align:center; line-height:1; }
-.dial .v b { display:block; font-family:var(--display); font-size:1.02rem; font-weight:750; letter-spacing:-.02em;
+.ring .top { display:flex; align-items:baseline; justify-content:space-between; gap:6px; line-height:1; }
+.ring .rl { font-size:.8rem; font-weight:650; color:var(--ink-soft); }
+.ring .top b { font-family:var(--display); font-size:1rem; font-weight:750; letter-spacing:-.02em;
   color:var(--ink); font-variant-numeric:tabular-nums; }
-.dial .v b small { font-size:.62rem; font-weight:700; color:var(--ink-faint); margin-left:1px; }
-.dial .v span { display:block; font-size:.58rem; font-weight:700; color:var(--ink-faint); margin-top:1px; }
-.ring.two .v b { font-size:.9rem; }
-.ring.warn .v b { color:var(--amber); } .ring.bad .v b { color:var(--red); }
-.ring .rl { font-size:.78rem; font-weight:650; color:var(--ink-soft); }
-body.scrolling .dial .fg { transition:none; }
+.ring .top b small { font-size:.72rem; font-weight:700; color:var(--ink-faint); margin-left:1px; }
+.ring.warn .top b { color:var(--amber); } .ring.bad .top b { color:var(--red); }
+.ring .bar { display:block; position:relative; height:6px; border-radius:3px; background:var(--ring-track); overflow:hidden; }
+.ring .bar i { display:block; height:100%; width:0; min-width:3px; border-radius:3px; background:var(--calm);
+  transition:width .8s cubic-bezier(.33,.9,.4,1); }
+.ring.warn .bar i { background:var(--amber-solid); } .ring.bad .bar i { background:var(--red-solid); }
+body.scrolling .ring .bar i { transition:none; }
 
 /* ---- deploys strip ---- */
 .ship { padding:4px 12px; }
@@ -510,7 +503,7 @@ body.scrolling .dial .fg { transition:none; }
 .seen-able.going { opacity:0; transform:scale(.6); }
 .note { font-size:.86rem; color:var(--ink-soft); line-height:1.45; }
 @media (prefers-reduced-motion: reduce) {
-  .sheet, .scrim, .dial .fg, .shiprow .bar i { transition:none; }
+  .sheet, .scrim, .ring .bar i, .shiprow .bar i { transition:none; }
   .badge.busy svg, .pill.live .lamp { animation:none; }
 }
 
@@ -608,8 +601,6 @@ body.scrolling .dial .fg { transition:none; }
 .lamp.down { background:var(--red-solid);   box-shadow:0 0 0 3px rgba(240,68,56,.18); }
 .lamp.busy { background:var(--blue-solid);   box-shadow:0 0 0 3px rgba(59,130,246,.2); }
 
-/* ---- three rings ---- */
-.rings { grid-template-columns:repeat(3,1fr); }
 
 /* ---- the Claude card ---- */
 .c-claude { display:flex; align-items:center; gap:14px; width:100%; padding:12px 14px 12px 12px; color:var(--ink);
@@ -772,7 +763,7 @@ body.scrolling .c-ring circle { transition:none; }
     <div class="issues" id="issues"></div>
   </section>
 
-  <!-- 2. The server in three rings; each opens its detail. -->
+  <!-- 2. The server in three small bars; each opens its detail. -->
   <section class="card rings" id="rings" aria-label="Server"></section>
 
   <!-- 3. Claude: what is left of the 5-hour window (outer) and the week (inner). -->
@@ -988,17 +979,14 @@ function renderHero() {
   if (document.title !== title) document.title = title;
 }
 
-// The rings are built once; each frame moves the arc and rewrites the figure.
-const R = 29, C = 2 * Math.PI * R;
+// The bars are built once; each frame moves the fill and rewrites the figure.
 const RINGS = [
   { k:'cpu', lbl:'CPU' }, { k:'memory', lbl:'Memory' }, { k:'disk', lbl:'Disk' },
 ];
-// The rings' frame needs no data, so it is drawn before the first reading too: empty rings, not a blank card.
+// The bars' frame needs no data, so it is drawn before the first reading too: empty bars, not a blank card.
 function ringsScaffold() {
   scaffold($('rings'), RINGS.map(r => `<button class="ring" type="button" data-open="${r.k}">
-    <span class="dial"><svg viewBox="0 0 68 68" aria-hidden="true"><circle class="tr" cx="34" cy="34" r="${R}" stroke-width="6"/>
-    <circle class="fg" cx="34" cy="34" r="${R}" stroke-width="6" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}"/></svg>
-    <span class="v"><b></b></span></span><span class="rl">${r.lbl}</span></button>`).join(''));
+    <span class="top"><span class="rl">${r.lbl}</span><b></b></span><span class="bar" aria-hidden="true"><i></i></span></button>`).join(''));
 }
 function renderRings() {
   const host = $('rings');
@@ -1011,11 +999,12 @@ function renderRings() {
     disk:   { pct:dk.used_pct, lvl:level(dk.used_pct, 85, 90), tip:`${dk.free_gb.toFixed(1)} GB free` },
   };
   [...host.children].forEach((el, i) => {
-    const v = vals[RINGS[i].k], pct = Math.max(0, Math.min(100, v.pct));
+    const v = vals[RINGS[i].k], pct = Math.round(Math.max(0, Math.min(100, v.pct)));
     setClass(el, 'ring ' + v.lvl);
     setAttr(el, 'title', v.tip);
-    setAttr(el.querySelector('.fg'), 'stroke-dashoffset', (C * (1 - Math.round(pct) / 100)).toFixed(1));
-    setHTML(el.querySelector('.v b'), `${Math.round(pct)}<small>%</small>`);
+    setAttr(el, 'aria-label', `${RINGS[i].lbl} ${pct}%, ${v.tip}`);
+    setStyle(el.querySelector('.bar i'), 'width', pct + '%');
+    setHTML(el.querySelector('.top b'), `${pct}<small>%</small>`);
   });
 }
 
