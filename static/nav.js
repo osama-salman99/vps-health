@@ -16,8 +16,10 @@ document.addEventListener('touchstart', function () {}, { passive: true });
 // nav element itself, so it all goes away with the old body.
 
 // The tabs are icons. Each page's nav lists its tabs as plain text links; this
-// swaps each label for its icon (keeping the name for screen readers and as the
-// hover hint), so every icon is defined here once. The icons are drawn in
+// puts each tab's icon in front of its name, so every icon is defined here once.
+// On a computer the tabs show only the icon (the name stays for screen readers
+// and as the hover hint); on a phone they sit in the bottom bar with the name
+// under the icon (tabs.css). The icons are drawn in
 // currentColor, so they take whatever colour the tab's text would have had.
 // Claude, Hetzner and the Pi are those projects' own logos, one colour only.
 // A "viewBox|" prefix resizes one so they all look the same size: the solid
@@ -40,7 +42,11 @@ function navIcons(nav) {
     const name = a.textContent.trim();
     a.setAttribute('aria-label', name);
     a.title = name;
+    if (a.classList.contains('current')) a.setAttribute('aria-current', 'page');
     a.innerHTML = '<svg viewBox="' + box + '" overflow="visible" aria-hidden="true">' + svg + '</svg>';
+    const lab = document.createElement('span');
+    lab.className = 'navlab'; lab.setAttribute('aria-hidden', 'true'); lab.textContent = name;
+    a.appendChild(lab);
   });
 }
 
@@ -122,8 +128,8 @@ function pillGlide(pill, trip) {
   }
   if (Math.abs(trip.w - pill.offsetWidth) > 0.5) run([{ width: trip.w + 'px' }, { width: pill.offsetWidth + 'px' }], PILL_SPRING);
 }
-// The white icons on the pill: a copy of the tabs' icons inside it, each where its
-// tab's icon is. pillAt() keeps the copy still while the pill moves (offset by the
+// The white icons on the pill: a copy of the tabs' icons (and, on a phone, their
+// names) inside it, each where its tab's icon is. pillAt() keeps the copy still while the pill moves (offset by the
 // pill's own position), and pillGlide() runs the slide on it backwards, so an icon
 // is white exactly as far as the pill covers it, edge and all. Both run beside the
 // page, which tinting each icon from a script every frame did not on the phone.
@@ -133,8 +139,10 @@ function pillInk(nav, pill) {
   if (!ink) { ink = document.createElement('div'); ink.className = 'navink'; ink.appendChild(document.createElement('div')); pill.appendChild(ink); }
   const box = ink.firstElementChild, n = nav.getBoundingClientRect();
   box.textContent = '';
-  for (const svg of nav.querySelectorAll('.navlink:not(.signout) svg')) {
-    const r = svg.getBoundingClientRect(), c = svg.cloneNode(true);
+  for (const el of nav.querySelectorAll('.navlink:not(.signout) svg, .navlink:not(.signout) .navlab')) {
+    const r = el.getBoundingClientRect();
+    if (!r.width) continue;   // a name the computer layout hides
+    const c = el.cloneNode(true);
     c.style.cssText = 'position:absolute; left:' + (r.left - n.left - nav.clientLeft) + 'px; top:' + (r.top - n.top - nav.clientTop) +
       'px; width:' + r.width + 'px; height:' + r.height + 'px';
     box.appendChild(c);

@@ -249,6 +249,11 @@
   .toast[hidden] { display: none; }
   .toast.ok { border-color: var(--green); }
   .toast.err { border-color: var(--red); }
+  /* On a phone the tabs are a bar at the foot of the screen (tabs.css): the save bar and the toast sit above it. */
+  @media (max-width:560px) {
+    .savebar { bottom: var(--tabbar-room); }
+    .toast { bottom: calc(var(--tabbar-room) + 8px); }
+  }
 
   .empty { color: var(--ink-faint); font-size: 0.9rem; padding: 20px; text-align: center; }
 
