@@ -203,7 +203,7 @@
   .f label { display: block; font-size: 0.75rem; color: var(--ink-faint); margin-bottom: 4px; }
   .f input {
     width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--ink);
-    border-radius: 6px; padding: 7px 9px; font-family: var(--mono); font-size: 0.8rem;
+    border-radius: 6px; padding: 7px 9px; font-family: var(--mono); font-size: 16px;
   }
   .f input:focus { outline: 2px solid var(--blue); outline-offset: -1px; border-color: var(--blue); }
 
@@ -658,7 +658,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
             <div style="font-weight:600; font-size:0.92rem;">Build-failure watchdog</div>
             <p class="hint" style="margin-top:2px;">Fixes broken <span class="mono">master</span> builds automatically.</p>
           </div>
-          <label class="sw"><input type="checkbox" id="watchdog"><span></span></label>
+          <label class="sw"><input type="checkbox" id="watchdog" aria-label="Build-failure watchdog"><span></span></label>
         </div>
       </div>
 
@@ -773,7 +773,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
         <button class="link" data-act="adv">Details</button>
         <button class="link danger" data-act="decom" title="Stop this service and remove the installed build">Decommission</button>
         <label class="sw" title="Auto-deploy">
-          <input type="checkbox" data-act="toggle">
+          <input type="checkbox" data-act="toggle" aria-label="Auto-deploy">
           <span></span>
         </label>
       </div>
@@ -790,9 +790,15 @@ header.console { flex:none; position:relative; margin-bottom:0; }
       </div>
     </div>`;
 
+  let fieldIds = 0;
   function buildCard() {
     const card = h('div', 'svc');
     card.innerHTML = CARD_HTML;
+    // Each detail field's label names its field, for VoiceOver and for a tap on the label.
+    card.querySelectorAll('.f').forEach(f => {
+      const l = f.querySelector('label'), i = f.querySelector('input');
+      if (l && i && !i.id) { i.id = 'fld' + (++fieldIds); l.htmlFor = i.id; }
+    });
     // Every listener reads the service and its status off the card rather than
     // closing over them: the card outlives the refresh, and /api/status hands back
     // fresh objects each time.
@@ -949,7 +955,9 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     const db = card.querySelector('[data-act="decom"]');
     setHidden(db, !(!busy && !isSelf(svc) && (!!st.tag || st.state === 'active')));
 
-    setProp(card.querySelector('[data-act="toggle"]'), 'checked', !!svc.enabled);
+    const tg = card.querySelector('[data-act="toggle"]');
+    setProp(tg, 'checked', !!svc.enabled);
+    setAttr(tg, 'aria-label', 'Auto-deploy ' + svc.name);
     card.querySelectorAll('[data-k]').forEach(inp => setValue(inp, svc[inp.dataset.k] || ''));
   }
 

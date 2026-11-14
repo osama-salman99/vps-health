@@ -526,7 +526,7 @@ body.scrolling .dial .fg { transition:none; }
   grid-template-areas:"lamp name ver stage at bar time age" ". more more more more more more more";
   align-items:center; gap:6px 12px; padding:8px 0; color:inherit; cursor:pointer;
   -webkit-tap-highlight-color:transparent; }
-.pipe:focus-visible { outline:2px solid var(--blue-solid); outline-offset:2px; border-radius:8px; }
+.pipe .pn:focus-visible { outline:2px solid var(--blue-solid); outline-offset:2px; border-radius:6px; }
 /* A tap opens the row: the commit message and a link to the build. The chevron
    sits after the name, so it takes no column from the figures; it turns at once
    and the message slides open by easing the row's height from zero. */
@@ -1480,13 +1480,15 @@ function setConn(live, text) {
         const row = e.target.closest('.pipe'); if (row) toggle(row);
       });
       box.addEventListener('keydown', e => {
-        if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('pipe')) { e.preventDefault(); toggle(e.target); }
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('pn')) { e.preventDefault(); toggle(e.target.closest('.pipe')); }
       });
     }
     setHidden(box, !list.length);
     const now = Date.now() / 1000;
     syncList(box, list.map(p => ({ key: p.name + '|' + p.sha, p })), () => {
-      const a = h('div', 'pipe'); a.tabIndex = 0; a.setAttribute('role', 'button');
+      // The name is the row's button (keyboard, VoiceOver); a tap anywhere on the row still folds it.
+      // The row itself can't be the button: the GitHub link inside it would be a button in a button.
+      const a = h('div', 'pipe');
       const bar = h('span', 'pbar');
       bar.append(h('span'), h('span'));
       bar.children[0].append(h('i')); bar.children[1].append(h('i'));
@@ -1495,6 +1497,7 @@ function setConn(live, text) {
       const ver = h('span', 'chip'); ver.hidden = true;
       const chev = h('span', 'pch'); chev.textContent = '›'; chev.setAttribute('aria-hidden', 'true');
       a.children[1].append(ico, h('b'), chev);
+      a.children[1].tabIndex = 0; a.children[1].setAttribute('role', 'button');
       a.append(h('span', 'pv'));
       a.lastChild.append(ver);
       const gh = h('a', 'chip pgh'); gh.target = '_blank'; gh.rel = 'noopener';
@@ -1508,8 +1511,10 @@ function setConn(live, text) {
       const open = opened.has(key);
       a._key = key;
       setClass(a, 'pipe' + (p.stage === 'live' ? ' live' : fail ? ' fail' : '') + (open ? ' open' : ''));
-      setAttr(a, 'aria-expanded', open ? 'true' : 'false');
-      setAttr(a, 'aria-label', `${serviceLabel(p.name)}: ${stageText(p)}`);
+      setAttr(a.children[1], 'aria-expanded', open ? 'true' : 'false');
+      setAttr(a.children[1], 'aria-label', `${serviceLabel(p.name)}: ${stageText(p)}`);
+      // Folded away, the commit message and its link can't be reached by Tab or VoiceOver.
+      setProp(a.children[8], 'inert', !open);
       // Opened: the whole commit message, and the build on GitHub.
       const [msg, gh] = a.children[8].firstChild.children;
       setHTML(msg, `<b>${esc(p.title || p.sha)}</b>` + (p.body || '').split('\n\n').filter(Boolean).map(t => {
