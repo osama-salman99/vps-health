@@ -44,6 +44,10 @@ var sharedScripts = []string{"spa.js", "dom.js", "nav.js", "usage.js", "sw.js", 
 // main page's problem list alike.
 var viewScripts = []string{"pi-rules.js"}
 
+// tabs.css is the tab bar every page shares. Like the shared scripts it holds no
+// data, so it is public, served no-cache and cache-busted per deploy.
+const tabsCSS = "tabs.css"
+
 // Build version, set at link time via -ldflags "-X main.version=v<run>".
 // Served uncached at /version and baked into every HTML page's bottom-left
 // badge, so a stale cached tab shows red against the running build.
@@ -69,6 +73,7 @@ func withBadge(data []byte) []byte {
 		for _, name := range append(append([]string{}, sharedScripts...), viewScripts...) {
 			data = bytes.Replace(data, []byte(`src="/`+name+`"`), []byte(`src="/`+name+`?v=`+version+`"`), 1)
 		}
+		data = bytes.Replace(data, []byte(`href="/`+tabsCSS+`"`), []byte(`href="/`+tabsCSS+`?v=`+version+`"`), 1)
 	}
 	i := bytes.LastIndex(data, []byte("</body>"))
 	if i < 0 {
@@ -172,7 +177,7 @@ type telemetrySource interface {
 //   - deploy: everything that changes state, and reading the deployer config, which
 //     holds its GitHub token and webhook secret.
 //   - public: what was public before privileges (icons, the manifest, /version,
-//     brand.css, the shared scripts, the signed GitHub webhook, /logout, and the
+//     brand.css, tabs.css, the shared scripts, the signed GitHub webhook, /logout, and the
 //     launcher's two cross-origin feeds /api/fleet and /api/services).
 //
 // The owner holds every privilege from the sign-in cookie alone, with no network call.
@@ -206,24 +211,26 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	// Client-side navigation, the DOM helpers every page patches itself with, and
 	// the draggable tab pill. All are shared by every page, hold no data (so no auth) and are served
 	// no-cache so a deploy's version is picked up on the next load.
-	serveScript := func(path string) http.HandlerFunc {
+	serveShared := func(path, contentType string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			data, err := staticFS.ReadFile(path)
 			if err != nil {
 				http.Error(w, "not found", http.StatusNotFound)
 				return
 			}
-			w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+			w.Header().Set("Content-Type", contentType)
 			w.Header().Set("Cache-Control", "no-cache")
 			w.Write(data)
 		}
 	}
+	serveScript := func(path string) http.HandlerFunc { return serveShared(path, "application/javascript; charset=utf-8") }
 	for _, name := range sharedScripts {
 		mux.Public("/"+name, serveScript("static/"+name))
 	}
 	for _, name := range viewScripts {
 		view("/"+name, serveScript("static/"+name))
 	}
+	mux.Public("/"+tabsCSS, serveShared("static/"+tabsCSS, "text/css; charset=utf-8"))
 	view("/events", serveSSE)
 
 	// Notifications on the phone: the key is a read; signing a phone up for every alert
