@@ -186,6 +186,9 @@ func selfHealthURL(s Service) string {
 // binary, it records the release that failed so the poller backs off from it,
 // and pages.
 func CheckSelfRollback() {
+	if !active() {
+		return // Deploy deploys Health now and handles a failed start itself
+	}
 	for _, s := range Get().Services {
 		if !isSelf(s) {
 			continue

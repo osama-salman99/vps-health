@@ -160,6 +160,9 @@ func loadMetricsSeen() {
 }
 
 func appendMetric(m PushMetric) {
+	if !active() {
+		return // Deploy writes the line while it is in charge
+	}
 	metricsMu.Lock()
 	defer metricsMu.Unlock()
 	loadMetricsSeen()

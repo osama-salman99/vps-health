@@ -106,7 +106,9 @@ func Load() {
 		// mechanism itself) still comes up. With the atomic saveLocked below, this branch
 		// should now only be reachable from non-crash corruption (disk, manual edit).
 		log.Printf("deployer: config at %s is corrupt (%v) — preserving as .corrupt, running with defaults", configPath, err)
-		if rerr := os.Rename(configPath, configPath+".corrupt"); rerr != nil {
+		if !active() {
+			// Not ours to move: Deploy is in charge and reads the same file.
+		} else if rerr := os.Rename(configPath, configPath+".corrupt"); rerr != nil {
 			log.Printf("deployer: could not preserve corrupt config: %v", rerr)
 		}
 		notify("Deploy config corrupt",
@@ -117,6 +119,7 @@ func Load() {
 		saveLocked()
 		return
 	}
+	loadedStamp = stampOf(configPath)
 	if backfillLocked() {
 		log.Print("deployer: filled in missing public URLs")
 		saveLocked()
@@ -169,6 +172,9 @@ func Put(c Config) error {
 }
 
 func saveLocked() error {
+	if !active() {
+		return errWatching
+	}
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err
@@ -204,6 +210,7 @@ func saveLocked() error {
 		os.Remove(tmp)
 		return err
 	}
+	loadedStamp = stampOf(configPath)
 	return nil
 }
 
@@ -365,6 +372,9 @@ func readFailure(s Service) (failure, bool) {
 }
 
 func writeFailure(s Service, rec failure) {
+	if !active() {
+		return
+	}
 	var next int64
 	if !rec.NextRetry.IsZero() {
 		next = rec.NextRetry.Unix()
@@ -391,6 +401,9 @@ func recordFailure(s Service, tag string) {
 // clearFailure forgets the failed tag. A successful deploy clears it, and so does
 // the redeploy button — clicking it is a human explicitly saying "try again".
 func clearFailure(s Service) {
+	if !active() {
+		return
+	}
 	_ = os.Remove(failedTagPath(s))
 }
 
@@ -502,6 +515,14 @@ var retryDelays = []time.Duration{
 // an attempt does not come up. It is the single entry point used by the webhook,
 // the poller and the redeploy button.
 func Deploy(s Service, tag string) error {
+	// Deploy is in charge: say what would happen here, and do nothing.
+	if !active() {
+		if tag == "" {
+			tag = "the newest release"
+		}
+		observe("%s %s would deploy (now %q)", s.Name, tag, deployedTag(s))
+		return nil
+	}
 	// One deploy per service at a time. Two overlapping runs are what turned a
 	// bad release into an outage: the second backed the *broken* jar up over the
 	// first one's backup, so when both rolled back there was nothing good left.
@@ -520,6 +541,18 @@ func Deploy(s Service, tag string) error {
 		return fmt.Errorf("%s: another service is deploying", s.Name)
 	}
 	defer unlockFleetDeploy()
+
+	// And the lock Deploy takes too, so the two apps never install at once, not even in
+	// the moment the switch flips.
+	release, ok := hostLock(fleetWait)
+	if !ok {
+		return fmt.Errorf("%s: Deploy is deploying something", s.Name)
+	}
+	defer release()
+	if !active() {
+		observe("%s %s would deploy (the switch flipped while waiting)", s.Name, tag)
+		return nil
+	}
 
 	// An empty tag means "whatever is newest" (a manual redeploy). Resolve it up
 	// front so the version we record is the version we actually installed.
@@ -1051,6 +1084,9 @@ func pollOnce() {
 			if time.Now().Before(rec.NextRetry) {
 				continue // still waiting out the backoff
 			}
+			if !active() {
+				observe("%s %s would retry (cycle %d)", s.Name, rel.Tag, rec.Attempts+1)
+			}
 			log.Printf("deployer: %s retrying failed %s (cycle %d)", s.Name, rel.Tag, rec.Attempts+1)
 		} else {
 			log.Printf("deployer: %s has %s, deployed %q", s.Name, rel.Tag, deployedTag(s))
@@ -1070,5 +1106,9 @@ func pollOnce() {
 // exactly this path — a deploy-failure or rollback alert that vanishes is the
 // worst one to lose.
 var notify = func(title, message, tag, priority string) {
+	if !active() {
+		observe("would alert %q", title)
+		return
+	}
 	ntfy.Send("deployer", title, message, tag, priority)
 }

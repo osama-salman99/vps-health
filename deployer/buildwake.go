@@ -45,6 +45,9 @@ func wakeBuildRunnerOnPush(fullName string) {
 }
 
 func leaveWake(dir, fullName string) {
+	if !active() {
+		return // Deploy wakes the build runner while it is in charge
+	}
 	repo := fullName[strings.LastIndexByte(fullName, '/')+1:]
 	if repo == "" || strings.HasPrefix(repo, ".") {
 		return

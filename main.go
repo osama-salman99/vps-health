@@ -96,7 +96,13 @@ func main() {
 	// The build-failure watchdog is a systemd unit, so the config toggle only
 	// means anything if something reconciles it — at boot, and on every save.
 	deployer.OnSave = func(c deployer.Config) { watchdog.SetBuildWatchdog(c.WatchdogEnabled) }
-	go watchdog.SetBuildWatchdog(deployer.Get().WatchdogEnabled)
+	// Only while Health deploys: once /etc/osmosis/deployer says "deploy", the unit is
+	// Deploy's to keep in line (see deployer/mode.go).
+	if deployer.Active() {
+		go watchdog.SetBuildWatchdog(deployer.Get().WatchdogEnabled)
+	}
+	// Deploy saves the config while it is in charge; pick its changes up from the file.
+	go deployer.WatchConfig(15 * time.Second)
 
 	// Open the dashboard's port before anything polls. The first service check runs
 	// at once and includes this service, which would otherwise find nothing listening

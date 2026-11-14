@@ -29,6 +29,9 @@ func HandleConfig(w http.ResponseWriter, r *http.Request) {
 		if !sameOriginOnly(w, r) {
 			return
 		}
+		if !refuseWhileWatching(w) {
+			return
+		}
 		var c Config
 		if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
 			http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
@@ -145,6 +148,9 @@ func HandleRedeploy(w http.ResponseWriter, r *http.Request) {
 	if !sameOriginOnly(w, r) {
 		return
 	}
+	if !refuseWhileWatching(w) {
+		return
+	}
 	name := strings.TrimPrefix(r.URL.Path, "/api/redeploy/")
 	for _, s := range Get().Services {
 		if s.Name == name {
@@ -174,6 +180,9 @@ func HandleDecommission(w http.ResponseWriter, r *http.Request) {
 	}
 	// Same reasoning as redeploy, and more so — this one destroys files.
 	if !sameOriginOnly(w, r) {
+		return
+	}
+	if !refuseWhileWatching(w) {
 		return
 	}
 	name := strings.TrimPrefix(r.URL.Path, "/api/decommission/")
@@ -453,4 +462,12 @@ func HandleServices(w http.ResponseWriter, r *http.Request) {
 		Services []svc `json:"services"`
 	}{time.Now().Unix(), list})
 	w.Write(b)
+}
+
+func refuseWhileWatching(w http.ResponseWriter) bool {
+	if active() {
+		return true
+	}
+	http.Error(w, errWatching.Error(), http.StatusConflict)
+	return false
 }
