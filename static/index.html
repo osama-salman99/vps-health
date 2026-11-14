@@ -917,8 +917,10 @@ function pipeLegs(p, now) {
 const vnum = tag => String(tag || '').split('-')[0];
 
 /* Everything that needs the owner, worst first. A normal value never becomes an item. */
+// Within 15% of the memory limit it is stopped at: its own cap, not the VPS, is what it is short of.
+const nearOwnLimit = s => s.mem_max_mb > 0 && s.mem_mb / s.mem_max_mb >= 0.85;
 function issues() {
-  const out = [], NOW = nowS();
+  const out = [], vpsWait = [], NOW = nowS();
   for (const s of F.services) {
     const st = stateOf(s), w = unseen(s);
     if (st === 'down') out.push({ sev:'bad', img:s.name, lbl:`${label(s.name)} is down`, open:s.name,
@@ -927,7 +929,17 @@ function issues() {
     if (w.oom) out.push({ sev:'bad', icon:'oom', lbl:`${label(s.name)} ran out of memory`, open:s.name, chips:[chip('', '×' + w.oom, 'bad')] });
     if (w.restarts) out.push({ sev:'warn', icon:'restart', lbl:`${label(s.name)} restarted`, open:s.name, chips:[chip('', '×' + w.restarts, 'warn')] });
     const p = s.mem_pressure && s.mem_pressure.level;
-    if (p === 'heavy' || p === 'medium') out.push({ sev:p === 'heavy' ? 'bad' : 'warn', icon:'wait', lbl:`${label(s.name)} short of memory`, open:s.name, chips:[] });
+    if (p === 'heavy' || p === 'medium') {
+      // Near its own limit, the thing itself is short. Otherwise the VPS is full and it waits on swap:
+      // that is one VPS problem, however many services feel it, so it becomes one item below.
+      if (nearOwnLimit(s)) out.push({ sev:p === 'heavy' ? 'bad' : 'warn', icon:'wait', lbl:`${label(s.name)} short of memory`, open:s.name, chips:[] });
+      else vpsWait.push(s);
+    }
+  }
+  if (vpsWait.length) {
+    vpsWait.sort((a, b) => b.mem_pressure.some - a.mem_pressure.some);
+    out.push({ sev:vpsWait.some(s => s.mem_pressure.level === 'heavy') ? 'bad' : 'warn', icon:'wait', lbl:'VPS short of memory', open:vpsWait[0].name,
+      chips:[chip('', vpsWait[0].mem_pressure.some.toFixed(0) + '%', '', `${label(vpsWait[0].name)} waited on memory this share of the last minute`)] });
   }
   for (const p of pipes()) if (failedPipe(p)) out.push({ sev:'bad', icon:'up', lbl:`${label(p.name)} ${p.stage === 'build_failed' ? 'build' : 'deploy'} failed`, open:p.name, chips:[] });
   const cpu = F.cpu.overall, H1 = F.host;
@@ -1124,7 +1136,7 @@ function sheetApp(s) {
   if (w.oom) warn.push(`<span class="chip bad seen-able" data-seen="${esc(s.unit)}" title="Ran out of memory ${times(w.oom)}; tap to clear">${ico('oom')}×${w.oom}</span>`);
   if (w.restarts) warn.push(`<span class="chip warn seen-able" data-seen="${esc(s.unit)}" title="Restarted ${times(w.restarts)}; tap to clear">${ico('restart')}×${w.restarts}</span>`);
   const pr = s.mem_pressure;
-  if (pr && (pr.level === 'medium' || pr.level === 'heavy')) warn.push(chip('wait', pr.some.toFixed(0) + '%', pr.level === 'heavy' ? 'bad' : 'warn', `Stalled on memory ${pr.some.toFixed(0)}% of the last minute`));
+  if (pr && (pr.level === 'medium' || pr.level === 'heavy')) warn.push(chip('wait', pr.some.toFixed(0) + '%', pr.level === 'heavy' ? 'bad' : 'warn', `Waited on memory ${pr.some.toFixed(0)}% of the last minute${nearOwnLimit(s) ? ', near its own limit' : '; the VPS is full, not its own limit'}`));
   if (warn.length) out += `<div class="s-sec"><h4>Warnings</h4><div class="legend" style="margin:0">${warn.join('')}</div></div>`;
   if (s.breakdown && s.breakdown.length) {
     const shade = i => `color-mix(in srgb, ${colourOf(s.name)} ${[100, 80, 64, 50, 38, 28][Math.min(i, 5)]}%, var(--panel-2))`;
