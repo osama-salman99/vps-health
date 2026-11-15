@@ -24,13 +24,13 @@ func (noTelemetry) Quota() otel.Limits      { return otel.Limits{} }
 // Every route and who may use it. A new route fails this test until it is added here,
 // so what it needs is a decision someone wrote down, not a default.
 var wantRoutes = map[string]string{
-	// Pages, reads and live feeds; any other method on them needs deploy.
+	// Pages, reads and live feeds; any other method on them needs edit.
 	"/": "view", "/events": "view", "/claude": "view", "/api/claude": "view", "/api/limits": "view",
 	"/hetzner": "view", "/api/hetzner": "view", "/pi": "view", "/api/pi": "view", "/api/pi/live": "view",
 	"/api/pi/speed": "view", "/pi-rules.js": "view", "/api/status": "view",
 	"/api/pipelines": "view", "/api/push/key": "view",
 	// Changes. Deploys, retries and the deploy config are Deploy's, not Health's.
-	"/api/warnings-seen/": "deploy", "/api/push/subscription": "deploy",
+	"/api/warnings-seen/": "edit", "/api/push/subscription": "edit",
 	// Public before privileges existed, public now.
 	"/version": "public", "/favicon.svg": "public", "/favicon.png": "public", "/apple-touch-icon.png": "public",
 	"/startup-dark.png": "public", "/brand.css": "public", "/tabs.css": "public",
@@ -44,10 +44,10 @@ func kind(r authz.RouteInfo) string {
 	switch {
 	case r.Public:
 		return "public"
-	case r.Read == authz.View && r.Write == authz.Deploy:
+	case r.Read == authz.View && r.Write == authz.Edit:
 		return "view"
-	case r.Read == authz.Deploy && r.Write == authz.Deploy:
-		return "deploy"
+	case r.Read == authz.Edit && r.Write == authz.Edit:
+		return "edit"
 	}
 	return fmt.Sprintf("read %q, write %q", r.Read, r.Write)
 }
@@ -225,7 +225,7 @@ func TestGuestsGetOnlyWhatTheyHold(t *testing.T) {
 	mux := newMux(noTelemetry{})
 	viewer, deployer, lights, gone := cookie("vera"), cookie("dan"), cookie("gus"), cookie("ghost")
 	grant(viewer, "vera", "health:view")
-	grant(deployer, "dan", "health:view", "health:deploy")
+	grant(deployer, "dan", "health:view", "health:edit")
 	grant(lights, "gus", "home-control:lights")
 
 	cases := []struct {

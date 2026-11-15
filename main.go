@@ -176,8 +176,8 @@ type telemetrySource interface {
 func newMux(telemetry telemetrySource) *authz.Mux {
 	mux := authz.NewMux()
 	mux.NoAccessPage = serveNoAccess
-	view := func(pattern string, h http.HandlerFunc) { mux.RouteRW(pattern, authz.View, authz.Deploy, h) }
-	deploy := func(pattern string, h http.HandlerFunc) { mux.Route(pattern, authz.Deploy, h) }
+	view := func(pattern string, h http.HandlerFunc) { mux.RouteRW(pattern, authz.View, authz.Edit, h) }
+	edit := func(pattern string, h http.HandlerFunc) { mux.Route(pattern, authz.Edit, h) }
 
 	// The catch-all: the Overview page, and the 404 page for every path nothing else takes.
 	view("/", serveIndex)
@@ -228,7 +228,7 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	// Notifications on the phone: the key is a read; signing a phone up for every alert
 	// is a change (the service worker, sw.js, is a public shared script).
 	view("/api/push/key", push.HandleKey)
-	deploy("/api/push/subscription", push.HandleSubscription)
+	edit("/api/push/subscription", push.HandleSubscription)
 
 	// No local login — /logout clears the shared cookie and returns to auth.example.test.
 	mux.Public("/logout", deploys.HandleLogout)
@@ -263,7 +263,7 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	// Builds, configs, retries and the full push list live at deploy.example.test.
 	view("/api/status", deploys.HandleStatus)
 	view("/api/pipelines", deploys.HandlePipelines)
-	deploy("/api/warnings-seen/", collector.HandleWarningsSeen)
+	edit("/api/warnings-seen/", collector.HandleWarningsSeen)
 
 	// Public, CORS-enabled fleet health for the example.test launcher, which fetches it
 	// cross-origin without credentials — one of the two data routes NOT behind the

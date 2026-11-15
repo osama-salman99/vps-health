@@ -15,9 +15,9 @@ func ok(w http.ResponseWriter, r *http.Request) { w.Write([]byte("handler ran"))
 
 func testMux() *Mux {
 	m := NewMux()
-	m.RouteRW("/", View, Deploy, ok)
-	m.RouteRW("/api/status", View, Deploy, ok)
-	m.Route("/api/redeploy/", Deploy, ok)
+	m.RouteRW("/", View, Edit, ok)
+	m.RouteRW("/api/status", View, Edit, ok)
+	m.Route("/api/redeploy/", Edit, ok)
 	m.Public("/api/fleet", ok)
 	m.NoAccessPage = func(w http.ResponseWriter, r *http.Request, signOut string) {
 		w.WriteHeader(http.StatusForbidden)
@@ -83,7 +83,7 @@ func TestGuestPrivileges(t *testing.T) {
 	m := testMux()
 	viewer, deployer, lights := cookieFor("vera"), cookieFor("dan"), cookieFor("gus")
 	f.grant(viewer.Value, "vera", "health:view")
-	f.grant(deployer.Value, "dan", "health:view", "health:deploy")
+	f.grant(deployer.Value, "dan", "health:view", "health:edit")
 	f.grant(lights.Value, "gus", "home-control:lights")
 
 	cases := []struct {
@@ -136,8 +136,8 @@ func TestWrongCookieVersionIsAnonymous(t *testing.T) {
 	exp := time.Now().Add(time.Hour).Unix()
 	v1Alice := &http.Cookie{Name: CookieName, Value: Mint(tKey, "alice", "alice", exp)} // signed as if alice were the owner
 	v2Owner := &http.Cookie{Name: CookieName, Value: Mint(tKey, "someone-else", "owner", exp)}
-	f.grant(v1Alice.Value, "alice", "health:view", "health:deploy")
-	f.grant(v2Owner.Value, "owner", "health:view", "health:deploy")
+	f.grant(v1Alice.Value, "alice", "health:view", "health:edit")
+	f.grant(v2Owner.Value, "owner", "health:view", "health:edit")
 	m := testMux()
 	for name, c := range map[string]*http.Cookie{"v1 on a guest": v1Alice, "v2 on the owner": v2Owner} {
 		if w := do(m, "GET", "/api/status", c, ""); w.Code != http.StatusUnauthorized {
@@ -195,9 +195,9 @@ func TestUnregisteredPathIs404(t *testing.T) {
 
 func TestRoutesListsWhatEachNeeds(t *testing.T) {
 	got, _ := json.Marshal(testMux().Routes())
-	want := `[{"Pattern":"/","Public":false,"Read":"health:view","Write":"health:deploy"},` +
-		`{"Pattern":"/api/status","Public":false,"Read":"health:view","Write":"health:deploy"},` +
-		`{"Pattern":"/api/redeploy/","Public":false,"Read":"health:deploy","Write":"health:deploy"},` +
+	want := `[{"Pattern":"/","Public":false,"Read":"health:view","Write":"health:edit"},` +
+		`{"Pattern":"/api/status","Public":false,"Read":"health:view","Write":"health:edit"},` +
+		`{"Pattern":"/api/redeploy/","Public":false,"Read":"health:edit","Write":"health:edit"},` +
 		`{"Pattern":"/api/fleet","Public":true,"Read":"","Write":""}]`
 	if string(got) != want {
 		t.Fatalf("routes:\n%s\nwant\n%s", got, want)

@@ -5,12 +5,12 @@ import (
 	"strings"
 )
 
-// Health's privileges. View is every page, read and live feed; Deploy is anything
-// that changes state (redeploys, decommissions, config, warnings seen, phone sign-up,
-// a speed test) and also reading the deployer config, which holds its secrets.
+// Health's privileges. View is every page, read and live feed; Edit is anything that
+// changes state (warnings seen, phone sign-up, a speed test). Deploying is Deploy's
+// (deploy.example.test) and needs deploy:edit there; Health cannot deploy at all.
 const (
-	View   = "health:view"
-	Deploy = "health:deploy"
+	View = "health:view"
+	Edit = "health:edit"
 )
 
 // A privilege is "<prefix>:<action>", or "<prefix>:*" for "any privilege of this app".

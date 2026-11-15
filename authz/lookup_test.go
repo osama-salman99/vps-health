@@ -202,14 +202,14 @@ func TestLookupNeverPastTheCookiesExpiry(t *testing.T) {
 func TestLookupDistrustsOddAnswers(t *testing.T) {
 	f := newFakeAuth(t)
 	f.grant("c1", "mallory", "health:view")
-	f.grant("c2", "bob", "*", "health:view", "BAD", "health:deploy")
+	f.grant("c2", "bob", "*", "health:view", "BAD", "health:edit")
 	l := testLookup(f.url(), newClock())
 	if got := l.privileges("c1", "alice", far); len(got) != 0 {
 		t.Errorf("answer for another user believed: %v", got)
 	}
 	got := l.privileges("c2", "bob", far)
-	if strings.Join(got, ",") != "health:view,health:deploy" {
-		t.Errorf("privileges = %v, want health:view,health:deploy", got)
+	if strings.Join(got, ",") != "health:view,health:edit" {
+		t.Errorf("privileges = %v, want health:view,health:edit", got)
 	}
 }
 

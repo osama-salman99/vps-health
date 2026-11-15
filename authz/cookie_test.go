@@ -100,11 +100,11 @@ func TestPrivilegeMatching(t *testing.T) {
 		want bool
 	}{
 		{guest, "health:view", true},
-		{guest, "health:deploy", false},
+		{guest, "health:edit", false},
 		{guest, "health:*", true},
 		{guest, "cart:*", false},
 		{guest, "home:*", false}, // a prefix of another app's prefix is not that app
-		{Principal{Privileges: []string{"*"}}, "health:deploy", true},
+		{Principal{Privileges: []string{"*"}}, "health:edit", true},
 		{Principal{Owner: true}, "anything:new", true},
 		{Principal{}, "health:view", false},
 	}
