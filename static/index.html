@@ -170,12 +170,12 @@ header.console { flex:none; position:relative; margin-bottom:0; }
   --svc-1:#0095d5; --svc-2:#d06829; --svc-3:#00a49d; --svc-4:#b167c0; --svc-5:#aa8400; --svc-6:#747de2;
   --svc-7:#d15d7d; --svc-8:#006498; --svc-9:#923e00; --svc-10:#7b3e86; --svc-11:#836100; --svc-12:#4a50a2;
   --svc-13:#008e86; --svc-14:#933451; --sys:#656c76; --cache:#338048; --free:#3fb950;
-  --tile:#ffffff; --tile-line:#e3ebe6; --ring-track:#e6eee9; --scrim:rgba(14,24,18,.32);
+  --tile:#ffffff; --tile-line:#e3ebe6; --ring-track:#e6eee9; --tick:#12241a; --scrim:rgba(14,24,18,.32);
   --calm:color-mix(in srgb, var(--ink) 32%, var(--panel));
   --ease-sheet:cubic-bezier(.32,.72,0,1);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --tile:#1b2520; --tile-line:#2a3730; --ring-track:#222d27; --scrim:rgba(0,0,0,.55);
+  :root { --tile:#1b2520; --tile-line:#2a3730; --ring-track:#222d27; --tick:#f2f7f3; --scrim:rgba(0,0,0,.55);
     --calm:color-mix(in srgb, var(--ink) 40%, var(--panel)); }
 }
 #page { padding-top:16px; padding-bottom:calc(52px + env(safe-area-inset-bottom)); }
@@ -564,6 +564,10 @@ body.scrolling .ring .bar i { transition:none; }
 .c-ring .o { stroke:var(--green-solid); }
 .c-ring .in { stroke:color-mix(in srgb, var(--green-solid) 55%, var(--panel)); }
 .c-ring.warn .o { stroke:var(--amber-solid); } .c-ring.bad .o { stroke:var(--red-solid); }
+/* The even-pace mark, as on the Claude tab: a light bar in a panel-coloured gap, as deep as its ring. */
+.c-ring line { stroke-linecap:butt; }
+.c-ring .tko { stroke:var(--panel); stroke-width:5; }
+.c-ring .tk { stroke:var(--tick); stroke-width:2; }
 svg.cl { fill:#d97757; }
 .c-ring .cl { width:17px; height:17px; align-self:center; justify-self:center; }
 .s-head .glyph .cl { width:26px; height:26px; }
@@ -1015,14 +1019,27 @@ function renderClaude() {
   const l5 = leftOf(L.five_h), lw = leftOf(L.seven_d);
   const circ = r => 2 * Math.PI * r;
   const arc = (r, cls, w) => `<circle class="trk" cx="32" cy="32" r="${r}" stroke-width="${w}"/><circle class="${cls}" cx="32" cy="32" r="${r}" stroke-width="${w}"/>`;
+  const mark = '<line class="tko"/><line class="tk"/>';
   // Built once and then only filled in, so the arcs ease to a new value instead of being redrawn.
-  scaffold(el, `<span class="c-ring"><svg class="r" viewBox="0 0 64 64" aria-hidden="true">${arc(27, 'o', 6)}${arc(18, 'in', 5)}</svg>${claudeMark()}</span>
+  scaffold(el, `<span class="c-ring"><svg class="r" viewBox="0 0 64 64" aria-hidden="true">${arc(27, 'o', 6)}${arc(18, 'in', 5)}${mark}${mark}</svg>${claudeMark()}</span>
     <span class="c-q"><span class="c-qk"><i></i>5-hour</span><b><span></span><small>left</small></b>${chip('clock', '', '', 'Until it resets')}
     <span class="c-qk"><i class="in"></i>Weekly</span><b><span></span><small>left</small></b>${chip('clock', '', '', 'Until it resets')}</span>${ico('chev', 'i chev')}`);
   const ring = el.firstElementChild, arcs = ring.querySelector('svg').children;
   setClass(ring, 'c-ring ' + quotaLvl(l5));
   setAttr(arcs[1], 'stroke-dasharray', `${(circ(27) * l5 / 100).toFixed(1)} ${circ(27).toFixed(1)}`);
   setAttr(arcs[3], 'stroke-dasharray', `${(circ(18) * lw / 100).toFixed(1)} ${circ(18).toFixed(1)}`);
+  // Each ring's mark: where its share left would be at even use, (1 - elapsed) of the way round.
+  // A window whose reset has passed has started again, and has no mark until the next reading.
+  for (const [i, w, len, r, depth] of [[4, L.five_h, 18000, 27, 6], [6, L.seven_d, 604800, 18, 5]]) {
+    const on = !!(w && w.reset > now);
+    const a = on ? Math.min(1, Math.max(0, (w.reset - now) / len)) * 2 * Math.PI : 0, c = Math.cos(a), s = Math.sin(a);
+    for (const ln of [arcs[i], arcs[i + 1]]) {
+      setStyle(ln, 'display', on ? '' : 'none');
+      if (!on) continue;
+      setAttr(ln, 'x1', (32 + (r - depth / 2) * c).toFixed(2)); setAttr(ln, 'y1', (32 + (r - depth / 2) * s).toFixed(2));
+      setAttr(ln, 'x2', (32 + (r + depth / 2) * c).toFixed(2)); setAttr(ln, 'y2', (32 + (r + depth / 2) * s).toFixed(2));
+    }
+  }
   const [k5, b5, c5, , bw, cw] = el.querySelector('.c-q').children;
   setClass(k5.firstElementChild, quotaLvl(l5));
   for (const [b, c, l, w] of [[b5, c5, l5, L.five_h], [bw, cw, lw, L.seven_d]]) {
