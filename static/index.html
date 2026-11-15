@@ -215,6 +215,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 
 /* ---- verdict ---- */
 .hero { padding:11px 11px 11px 12px; }
+.hero[hidden] { display:none; }
 .hero-top { display:flex; align-items:center; gap:12px; }
 .glyph { width:38px; height:38px; border-radius:12px; flex:none; display:grid; place-items:center; }
 .glyph svg.i { width:20px; height:20px; stroke-width:2.2; }
@@ -690,7 +691,8 @@ body.scrolling .c-ring circle { transition:none; }
   </script>
 
   <!-- 1. The verdict: all good, or one tappable row per thing that needs the owner. -->
-  <section class="card hero wait" id="hero" role="status" aria-live="polite">
+  <!-- Hidden while all is well and the stream is live: it shows only to say something. -->
+  <section class="card hero wait" id="hero" role="status" aria-live="polite" hidden>
     <div class="hero-top">
       <div class="glyph" id="v-glyph"></div>
       <div class="ht"><h2 id="v-title">Connecting…</h2><p class="sub" id="v-sub"></p></div>
@@ -901,6 +903,7 @@ function renderHero() {
   const list = issues();
   const worst = list.some(i => i.sev === 'bad') ? 'bad' : list.length ? 'warn' : 'ok';
   setClass($('hero'), 'card hero ' + worst);
+  heroOk = worst === 'ok'; heroShow();
   setHTML($('v-glyph'), ico(worst === 'ok' ? 'check' : 'bang'));
   setText($('v-title'), worst === 'ok' ? 'All good' : list.length === 1 ? (worst === 'bad' ? '1 problem' : '1 thing to check') : `${list.length} things need you`);
   const busy = F.services.filter(isDeploying);
@@ -1099,7 +1102,8 @@ function rankRows(rows, max) {
 }
 function sheetCpu() {
   const cpu = F.cpu.overall, lv = level(cpu), NOW = nowS();
-  let chips = chip('load', `load ${F.host.load1.toFixed(1)} of ${F.host.cores}`, F.host.load1 > F.host.cores ? 'bad' : '', 'Jobs waiting on a core');
+  let chips = chip('load', `load ${F.host.load1.toFixed(1)} of ${F.host.cores}`, F.host.load1 > F.host.cores ? 'bad' : '', 'Jobs waiting on a core')
+    + chip('clock', 'up ' + dur(F.host.uptime_sec), '', 'Since the last reboot');
   if (cpuHighSince) chips += chip('timer', `high ${short(NOW - cpuHighSince)}`, 'bad', 'Above 90% this long');
   let out = head(`<span class="glyph">${ico('cpu')}</span>`, `CPU <span class="s-big" style="color:${lv ? lvlColour(lv) : 'var(--ink)'}">${Math.round(cpu)}%</span>`, chips);
   out += `<div class="s-sec"><h4>Last minute</h4>${lineChart([{ data:H.cpu, colour:lvlColour(lv), fill:true }], 100)}</div>`;
@@ -1111,6 +1115,7 @@ function sheetCpu() {
   if (rows.length) out += `<div class="s-sec"><h4>By service</h4><div class="rank">${rankRows(rows, max)}</div></div>`;
   out += `<div class="s-sec"><h4>Load</h4><div class="split">${[['1 min', F.host.load1], ['5 min', F.host.load5], ['15 min', F.host.load15]].map(([k, v]) =>
     `<div class="stat"><div class="k">${k}</div><div class="v" style="color:${v > F.host.cores ? 'var(--red)' : 'var(--ink)'}">${v.toFixed(1)}</div></div>`).join('')}</div></div>`;
+  out += netSec();
   return out;
 }
 function sheetMemory() {
@@ -1165,17 +1170,24 @@ function sheetClaude() {
 function sheetServer() {
   const Hs = F.host;
   let out = head(`<span class="glyph">${ico('load')}</span>`, 'Server', chip('clock', 'up ' + dur(Hs.uptime_sec), '', 'Since the last reboot') + chip('tag', esc(Hs.kernel), 'mono', 'Linux kernel'));
+  out += netSec();
+  out += `<div class="s-sec"><h4>Load</h4><div class="split">${[['1 min', Hs.load1], ['5 min', Hs.load5], ['15 min', Hs.load15]].map(([k, v]) =>
+    `<div class="stat"><div class="k">${k}</div><div class="v" style="color:${v > Hs.cores ? 'var(--red)' : 'var(--ink)'}">${v.toFixed(1)}</div></div>`).join('')}</div></div>`;
+  out += `<div class="legend" style="margin-top:16px">${chip('clock', 'updated ' + new Date(F.ts * 1000).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false }))}</div>`;
+  return out;
+}
+// The server's network, in its own sheet and in the CPU one (the server sheet's
+// way in, the verdict card's live chip, is hidden while all is well).
+function netSec() {
   const kb = v => v >= 1 ? v.toFixed(1) + ' MB/s' : Math.round(v * 1000) + ' KB/s';
   const nets = F.nets || [], eth = nets.find(n => n.iface === 'eth0');
+  let out = '';
   if (eth) {
     const max = Math.max(0.05, ...H.rx, ...H.tx) * 1.15;
     out += `<div class="s-sec"><h4>Network</h4>
       ${lineChart([{ data:H.rx, colour:'#16a34a', fill:true }, { data:H.tx, colour:'#3b82f6', fill:false }], max, 100)}
       <div class="legend">${dotChip('#16a34a', `in ${kb(eth.rx_mbs)}`, '', 'Arriving on eth0')}${dotChip('#3b82f6', `out ${kb(eth.tx_mbs)}`, '', 'Leaving on eth0')}${nets.filter(n => n.iface !== 'eth0').map(n => chip('net', `tunnel ${kb(n.rx_mbs + n.tx_mbs)}`, '', `WireGuard to the Pi (${esc(n.iface)})`)).join('')}</div></div>`;
   }
-  out += `<div class="s-sec"><h4>Load</h4><div class="split">${[['1 min', Hs.load1], ['5 min', Hs.load5], ['15 min', Hs.load15]].map(([k, v]) =>
-    `<div class="stat"><div class="k">${k}</div><div class="v" style="color:${v > Hs.cores ? 'var(--red)' : 'var(--ink)'}">${v.toFixed(1)}</div></div>`).join('')}</div></div>`;
-  out += `<div class="legend" style="margin-top:16px">${chip('clock', 'updated ' + new Date(F.ts * 1000).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false }))}</div>`;
   return out;
 }
 function sheetFor(k) {
@@ -1304,7 +1316,13 @@ function apply(d) {
 function setConn(live, text) {
   setClass($('conn'), 'pill ' + (live ? 'live' : 'stale'));
   setText($('conn-t'), text);
+  connLost = !live; heroShow();
 }
+// The verdict card shows only when it has something to say: a problem, or the
+// live stream lost. Before the first reading it stays hidden too, so a good
+// start doesn't show a card and then take it away.
+var heroOk = true, connLost = false;
+function heroShow() { $('hero').hidden = heroOk && !connLost; }
 
 // Marks the page as scrolling until it has been still for 200ms, so the rings'
 // transitions pause. One timer per pause: spa.js keeps every timer a page starts.
