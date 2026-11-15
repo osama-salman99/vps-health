@@ -266,7 +266,7 @@ func TestNoAccessPage(t *testing.T) {
 	for _, want := range []string{
 		">Health<", "Ask the owner for access.",
 		`href="https://auth.example.test/logout?next=https%3A%2F%2Fhealth.example.test%2Fpi%3Ftab%3D1"`,
-		`<div id="osmosis-ver">`, "@media (hover: hover) and (pointer: fine)", "touchstart",
+		"osmosis-fit.js", "@media (hover: hover) and (pointer: fine)", "touchstart",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no-access page lacks %q", want)

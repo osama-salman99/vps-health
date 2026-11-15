@@ -96,12 +96,10 @@ header.console {
 .pair { margin-left: .8em; }
 /* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
    anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the
-   real height there, so the page takes that instead (as Care does), and the badge is lowered by the
-   same difference. */
+   real height there, so the page takes that instead (as Care does). */
 @media (display-mode: standalone) {
   html, body { overflow:hidden; }
   body { position:absolute; top:0; left:0; right:0; height:100vh; }
-  html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh); }
 }
 /* As an iPhone home-screen app, iOS 27 blurs the top ~98pt of the screen on its own; start the
    header lower so the name and tabs sit below that band, as Transport does. */

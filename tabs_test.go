@@ -23,7 +23,7 @@ func TestPagesShareTabsCSS(t *testing.T) {
 	old := version
 	version = "v9"
 	defer func() { version = old }()
-	out := string(withBadge([]byte(`<link rel="stylesheet" href="/tabs.css"></body>`)))
+	out := string(withFit([]byte(`<link rel="stylesheet" href="/tabs.css"></body>`)))
 	if !strings.Contains(out, `href="/tabs.css?v=v9"`) {
 		t.Errorf("tabs.css link not cache-busted: %s", out)
 	}

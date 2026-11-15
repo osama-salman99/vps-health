@@ -132,13 +132,11 @@ body { height:100vh; height:100dvh; overflow:hidden; margin:0; }
 .wrap { height:100vh; height:100dvh; padding-bottom:0; display:flex; flex-direction:column; }
 /* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
    anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the
-   real height there, so the body and the page take that instead (as Care does), and the badge is
-   lowered by the same difference. */
+   real height there, so the body and the page take that instead (as Care does). */
 @media (display-mode: standalone) {
   html, body { overflow:hidden; }
   body { height:100vh; }
   .wrap { position:absolute; top:0; left:0; right:0; height:100vh; margin:0 auto; }
-  html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh); }
 }
 
 /* ---- fixed header, scrolling page ----
@@ -352,7 +350,7 @@ body.scrolling .ring .bar i { transition:none; }
    It lives inside .wrap (absolute, the full 100vh), not position:fixed, because a home-screen app
    cuts fixed layers off at 812 of 874. It slides on transform only and drops the transform once it
    has landed, so the live figures inside it sit on no layer of their own while you read them. */
-/* Above the shared version badge (2147483000), so an open sheet covers it instead of the badge covering the sheet. */
+/* Above everything else on the page, the tab bar included. */
 .layer { position:absolute; inset:0; z-index:2147483100; visibility:hidden; pointer-events:none; }
 .layer.on { visibility:visible; pointer-events:auto; }
 .scrim { position:absolute; inset:0; background:var(--scrim); opacity:0; transition:opacity .3s ease; }

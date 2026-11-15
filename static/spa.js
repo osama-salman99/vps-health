@@ -19,9 +19,9 @@
   window.__spaBoost = true;
 
   // ---- which <style> blocks are the page's own ----
-  // A tab switch swaps only these. The shared scripts add their own to <head> (the
-  // version badge's look, osmosis-fit's rules) and those must stay: dropping them
-  // left the badge unstyled, so gone from the corner, until its script ran again.
+  // A tab switch swaps only these. The shared scripts add their own to <head> (osmosis-fit's
+  // rules) and those must stay: dropping them leaves the page unstyled until the
+  // script runs again.
   // The page's own are the ones written in its HTML, which the parser has put in
   // <head> by the time <body> begins; anything added after is a script's.
   const PAGE_STYLE = 'data-spa-page';
@@ -123,8 +123,8 @@
   // Scripts parsed by DOMParser / adopted from another document do not execute, so
   // re-run each inline one in a fresh function scope — its top-level const/let stay
   // local, so re-visiting a page never collides with the last visit's globals.
-  // A script file in the body (the fleet's version badge) is loaded again too: the
-  // new page's badge needs its tap handler, and the swap dropped the badge's style.
+  // A script file in the body (a shared script) is loaded again too: the new page
+  // needs its handlers, and the swap dropped its style.
   function runScripts(root) {
     for (const old of root.querySelectorAll('script')) {
       if (old.src) {
@@ -211,8 +211,8 @@
         teardown();
         document.title = doc.title;
         // Swap the page's own <style> blocks; the icon <link>s, this script and the
-        // shared scripts' styles stay. The badge's script runs again for the new
-        // badge and adds its styles once more, so only one copy of each is kept.
+        // shared scripts' styles stay. A shared script runs again for the new
+        // page and adds its styles once more, so only one copy of each is kept.
         const kept = new Set();
         document.head.querySelectorAll('style:not([id^="spa-tx"])').forEach((el) => {
           if (el.hasAttribute(PAGE_STYLE) || kept.has(el.textContent)) el.remove();
@@ -243,7 +243,7 @@
     // the tab bar's direction: the old one slides a little and fades out while the
     // new one slides in from the other side (a cut in a few frames looked abrupt).
     // The pages leave their root out of it (see "Tab pill" in
-    // tabs.css), and the tab bar and version badge get layers of their own above
+    // tabs.css), and the tab bar gets a layer of its own above
     // the picture, so the shell stays live and still: the bar used to vanish under
     // the picture whenever the old page had content beneath it. The swap itself
     // runs straight away, never waiting for the new page's data: the phone's
@@ -357,12 +357,7 @@
   txStyle.id = 'spa-tx';
   txStyle.textContent = `
     ::view-transition-old(tx-page) { animation: spa-tx-hold 900ms both; }
-    /* The fleet's version badge gets its own layer in the switch: the page's
-       pictures are drawn over everything else, so they covered the badge. */
-    #osmosis-ver { view-transition-name: tx-badge; }
-    ::view-transition-group(tx-badge), ::view-transition-new(tx-badge) { animation: none; }
-    ::view-transition-old(tx-badge) { display: none; }
-    /* The tab bar too: drawn live above the old page's picture, never under it,
+    /* The tab bar gets its own layer in the switch: drawn live above the old page's picture, never under it,
        and never moved, faded or swapped for a picture of itself. */
     header.console .nav { view-transition-name: tx-bar; }
     ::view-transition-group(tx-bar), ::view-transition-new(tx-bar) { animation: none; }
