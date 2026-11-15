@@ -340,10 +340,12 @@ body { height:100vh; height:100dvh; overflow:hidden; margin-block:0; padding-bot
   display:flex; flex-direction:column; }
 /* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
    anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the
-   real height there, so the page takes that instead (as Care does). */
+   real height there, so the page takes that instead (as Care does), and the badge is lowered by the
+   same difference. */
 @media (display-mode: standalone) {
   html, body { overflow:hidden; }
   body { position:absolute; top:0; left:0; right:0; height:100vh; }
+  html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh); }
 }
 
 /* ---- fixed header, scrolling page ----

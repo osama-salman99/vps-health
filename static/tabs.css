@@ -70,8 +70,9 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 
 /* On a phone the tabs leave the header for a floating glass bar at the foot of
    the screen, in reach of the thumb, each an icon with its name under it (as
-   iPhone apps have them). A computer keeps the tabs at the top. The bar keeps
-   12px from each edge. Each
+   iPhone apps have them). A computer keeps the tabs at the top. The bar starts
+   68px in from the left so the version badge keeps the bottom-left corner (its
+   tap area is the 62pt corner square), and ends 12px from the right edge. Each
    tab is as wide as its name needs (44px at least), so a long name never runs
    into the next one. Names on the green pill are dark green: white on that
    green is too faint to read as text.
@@ -88,7 +89,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   /* Sticky rather than relative: the shared fit script then counts the bar as covering the page. */
   html header.console { position:sticky; top:0; }
   header.console .nav {
-    position:fixed; z-index:40; left:12px; right:12px; bottom:var(--tabbar-gap);
+    position:fixed; z-index:40; left:68px; right:12px; bottom:var(--tabbar-gap);
     width:auto; margin:0; flex:none; flex-wrap:nowrap; gap:0; padding:3px;
     border-radius:999px; background:var(--tabbar-bg); border:1px solid var(--tabbar-edge); box-shadow:var(--tabbar-shadow);
     -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%);
@@ -104,7 +105,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   html #page { padding-bottom:calc(var(--tabbar-room) + 12px); }
 }
 /* A home-screen app on iOS cuts off anything fixed below 812 of its 874pt, so there the bar is
-   placed from the header (top 0) down to the real foot of the screen (100vh). */
+   placed from the header (top 0) down to the real foot of the screen (100vh), as the badge is. */
 @media (display-mode: standalone) and (max-width:560px) {
   header.console .nav { position:absolute; bottom:calc(var(--tabbar-gap) + 100% - 100vh); }
 }

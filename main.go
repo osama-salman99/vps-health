@@ -49,16 +49,22 @@ var viewScripts = []string{"pi-rules.js"}
 const tabsCSS = "tabs.css"
 
 // Build version, set at link time via -ldflags "-X main.version=v<run>".
-// Served uncached at /version, which Deploy reads to see a release is live.
+// Served uncached at /version and baked into every HTML page's bottom-left
+// badge, so a stale cached tab shows red against the running build.
 var version = "dev"
 
-// fitScript is injected before </body> of every served HTML page: the shared
-// script that stops lists scrolling when they fit on the screen.
-const fitScript = `<script src="https://example.test/osmosis-fit.js" defer></script>`
+// versionBadge is injected before </body> of every served HTML page, with the
+// shared script that stops lists scrolling when they fit on the screen. The
+// version literal rides in the (tab-cached) HTML; the script compares it to the
+// uncached /version and goes red when this tab is behind the running build.
+func versionBadge() []byte {
+	const tmpl = `<div id="osmosis-ver">%s</div><script src="https://example.test/osmosis-badge.js"></script><script src="https://example.test/osmosis-fit.js" defer></script>`
+	return []byte(fmt.Sprintf(tmpl, version))
+}
 
-// withFit inserts the fit script just before the last </body> in an HTML
+// withBadge inserts the version badge just before the last </body> in an HTML
 // document. If there is no </body> it returns the document unchanged.
-func withFit(data []byte) []byte {
+func withBadge(data []byte) []byte {
 	// Cache-bust the shared scripts per deploy: they are edge-cached for hours (a
 	// proxy rule overrides their no-cache), so without a version query a fix to one
 	// would not reach browsers. The HTML itself is no-cache, so a fresh page always
@@ -76,7 +82,7 @@ func withFit(data []byte) []byte {
 	}
 	out := make([]byte, 0, len(data)+220)
 	out = append(out, data[:i]...)
-	out = append(out, fitScript...)
+	out = append(out, versionBadge()...)
 	out = append(out, data[i:]...)
 	return out
 }
@@ -176,7 +182,7 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 
 	// The catch-all: the Overview page, and the 404 page for every path nothing else takes.
 	view("/", serveIndex)
-	// Public + uncached: Deploy reads it to see a release is live.
+	// Public + uncached: the frontend badge polls this to detect a stale tab.
 	mux.Public("/version", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
@@ -332,7 +338,7 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 	// Always revalidate: the SPA fetches these pages on navigation, and a stale
 	// cached copy would swap in an old layout after a deploy.
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Write(withFit(data))
+	w.Write(withBadge(data))
 }
 
 func serve404(w http.ResponseWriter) {
@@ -343,7 +349,7 @@ func serve404(w http.ResponseWriter) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusNotFound)
-	w.Write(withFit(data))
+	w.Write(withBadge(data))
 }
 
 // serveNoAccess is the page for someone signed in who holds none of Health's
@@ -358,7 +364,7 @@ func serveNoAccess(w http.ResponseWriter, r *http.Request, signOutURL string) {
 	data = bytes.Replace(data, []byte("{{SIGN_OUT}}"), []byte(html.EscapeString(signOutURL)), 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusForbidden)
-	w.Write(withFit(data))
+	w.Write(withBadge(data))
 }
 
 func serveFavicon(w http.ResponseWriter, r *http.Request) {
@@ -382,7 +388,7 @@ func serveStaticFile(path, contentType string) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", contentType)
 		if strings.HasPrefix(contentType, "text/html") {
-			data = withFit(data)
+			data = withBadge(data)
 			// Revalidate HTML on every load so the SPA never swaps in a stale page.
 			w.Header().Set("Cache-Control", "no-cache")
 		}
