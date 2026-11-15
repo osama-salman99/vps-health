@@ -156,6 +156,12 @@ type Store struct {
 	// so "which sessions used the week's limit" needs its own running totals.
 	usage     map[int64]map[string]*slotUse
 	usageFrom int64 // the oldest reply ever added, so the page can say when a short archive starts
+	// hist and book are the week-by-week history (weeks.go).
+	hist      map[int64]*histSlot
+	book      weekBook
+	bookSaved []byte
+	weeksList []Week
+	weeksAt   int64
 }
 
 // slotUse is one session's replies within one slot. Replies with no session id
@@ -181,6 +187,7 @@ func newStore() *Store {
 
 func NewStore() *Store {
 	s := newStore()
+	s.loadWeeks()
 	s.replay()
 	s.open()
 	return s
@@ -245,6 +252,7 @@ func (s *Store) ingestLogs(p otlpLogs) {
 
 func (s *Store) addTurn(t Turn) {
 	s.turns = appendCapped(s.turns, t, turnWindow)
+	s.addHist(t)
 	if s.usage == nil {
 		s.usage = map[int64]map[string]*slotUse{}
 	}

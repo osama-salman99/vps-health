@@ -384,7 +384,35 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .grp + .grp { border-top:1px solid var(--line-soft); margin-top:4px; padding-top:4px; }
 .grp[hidden] { display:none; }
 
+/* ---- weeks: one bar per allowance week, the chosen one's figures under it ---- */
+.wk { padding:12px 14px 12px; }
+.wk-bars { position:relative; display:flex; align-items:flex-end; gap:2px; height:96px; margin-top:10px; }
+.wk-bars::before { content:''; position:absolute; left:0; right:0; bottom:0; border-top:1px solid var(--line-soft); }
+.wk-bar { position:relative; flex:1 1 0; min-width:0; height:100%; display:flex; align-items:flex-end; justify-content:center;
+  border-radius:6px; transition:background-color .15s; }
+.wk-bar::after { content:''; position:absolute; inset:-6px 0 -10px; }
+.wk-bar i { display:block; width:min(100%, 26px); border-radius:4px 4px 0 0; background:var(--green-solid); opacity:.4;
+  transition:height .5s cubic-bezier(.33,.9,.4,1), opacity .2s; }
+.wk-bar.on i { opacity:1; }
+.wk-bar.cur i { background:repeating-linear-gradient(135deg, var(--green-solid) 0 3px,
+  color-mix(in srgb, var(--green-solid) 55%, transparent) 3px 6px); }
+.wk-bar.none i { background:var(--ring-track); opacity:1; }
+.wk-bar:active { background:var(--panel-2); transition-duration:60ms; }
+.wk-ax { display:flex; justify-content:space-between; gap:8px; margin-top:5px; font-size:.6875rem; font-weight:600;
+  color:var(--ink-faint); font-variant-numeric:tabular-nums; }
+.wk-sel { margin-top:12px; padding-top:10px; border-top:1px solid var(--line-soft); }
+.wk-sel .sw-g { grid-template-columns:repeat(3, minmax(0,1fr)); row-gap:10px; margin-top:8px; }
+.wk-days { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:6px; margin-top:12px; }
+.wk-days > div { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.wk-days .d { width:100%; height:28px; display:flex; align-items:flex-end; border-radius:4px; background:var(--panel-2); overflow:hidden; }
+.wk-days .d i { display:block; width:100%; background:var(--green-solid); border-radius:4px 4px 0 0;
+  transition:height .5s cubic-bezier(.33,.9,.4,1); }
+.wk-days small { font-size:.6875rem; font-weight:600; color:var(--ink-faint); }
+.wk-days .top small { color:var(--ink); }
+@media (prefers-reduced-motion: reduce) { .wk-bar i, .wk-days .d i { transition:none; } }
+
 @media (hover: hover) and (pointer: fine) {
+  .wk-bar:hover { background:var(--panel-2); }
   .more:hover, .drow:hover .t, .strip > summary:hover .chev, .speed > summary:hover h3 { color:var(--ink); }
   .seg button:not(.on):hover { color:var(--ink); }
   .srow:hover { background:var(--panel-2); }
@@ -589,6 +617,18 @@ const SKELETON = `
     <button class="more" id="s-more" type="button" hidden><span></span>${ico('chev', 'i chev')}</button>
   </section>
 
+  <section class="card wk" id="wk">
+    <div class="ch"><h3>Weeks</h3><span class="seg" role="group" aria-label="Measure">
+      <button type="button" data-m="limit" aria-pressed="false">Limit</button><button type="button" data-m="cost" aria-pressed="false">Spend</button><button type="button" data-m="replies" aria-pressed="false">Replies</button></span></div>
+    <div class="wk-bars" id="wk-bars" role="group" aria-label="Weeks"></div>
+    <div class="wk-ax"><span id="wk-a0"></span><span>this week</span></div>
+    <div class="wk-sel">
+      <div class="sw-h"><b id="wk-range"></b><span id="wk-note"></span></div>
+      <div class="sw-g" id="wk-tiles">${'<div><b></b><small></small></div>'.repeat(6)}</div>
+      <div class="wk-days" id="wk-days">${'<div><span class="d"><i></i></span><small></small></div>'.repeat(7)}</div>
+    </div>
+  </section>
+
   <details class="card speed" id="speed"><summary>
       <div class="sp-line"><h3>Speed</h3>
         <svg class="spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true">
@@ -620,6 +660,7 @@ const SKELETON = `
 
 // What the person chose stays put across refreshes.
 let sessWin = '7d', sessAll = false, recentAll = false, last = null;
+let weekBy = null, weekSel = null; // the measure the bars show, and the chosen week's end (null: this week)
 const openSess = new Set();
 const SHOW_SESS = 5, SHOW_RECENT = 10, MIN_REQUESTS = 10;
 
@@ -637,6 +678,12 @@ function bind() {
       return;
     }
     if (e.target.closest('#s-more')) { glide(followers($('srows')), () => { sessAll = !sessAll; render(last); }); }
+  });
+  $('wk').addEventListener('click', e => {
+    const b = e.target.closest('.seg button');
+    if (b) { if (b.dataset.m !== weekBy) { weekBy = b.dataset.m; render(last); } return; }
+    const bar = e.target.closest('.wk-bar');
+    if (bar) { const k = +bar._key; weekSel = k === weekSel ? null : k; render(last); }
   });
   $('r-more').addEventListener('click', () => { glide(followers($('recent')), () => { recentAll = !recentAll; render(last); }); });
 }
@@ -806,6 +853,67 @@ function renderSessions(d) {
   setText(more.firstChild, sessAll ? 'Show fewer' : `+${rest} more`);
 }
 
+// A date, Amsterdam time: "14 Nov".
+const dayMon = ts => new Date(ts * 1000).toLocaleString('en-GB', { day:'numeric', month:'short', timeZone:'Europe/Amsterdam' });
+const wkDay = ts => new Date(ts * 1000).toLocaleString('en-GB', { weekday:'short', timeZone:'Europe/Amsterdam' }).slice(0, 2);
+const hrs = v => v >= 10 ? Math.round(v) + 'h' : v.toFixed(1).replace(/\.0$/, '') + 'h';
+const WK = {
+  limit: { val: w => w.used == null ? null : w.used, txt: w => w.used == null ? 'no reading' : pct(w.used) + ' of the limit' },
+  cost: { val: w => w.cost, txt: w => usd0(w.cost) + ' at API prices' },
+  replies: { val: w => w.replies, txt: w => num(w.replies) + ' replies' },
+};
+
+function renderWeeks(d) {
+  const W = d.weeks || [];
+  setHidden($('wk'), !W.length);
+  if (!W.length) return;
+  // The limit is the measure that matters, once two weeks of it are known.
+  if (!weekBy) weekBy = W.filter(w => w.used != null).length >= 2 ? 'limit' : 'cost';
+  for (const b of $('wk').querySelectorAll('.seg button')) {
+    setClass(b, b.dataset.m === weekBy ? 'on' : '');
+    setAttr(b, 'aria-pressed', String(b.dataset.m === weekBy));
+  }
+  const cur = W[W.length - 1];
+  if (weekSel != null && !W.some(w => w.end === weekSel)) weekSel = null;
+  const sel = W.find(w => w.end === weekSel) || cur;
+  const M = WK[weekBy];
+  // The limit is a share of a fixed whole, so its bars stay on 0-100%; the others fill to the busiest week.
+  const top = weekBy === 'limit' ? 1 : Math.max(1e-9, ...W.map(w => M.val(w) || 0));
+  const span = w => `${dayMon(w.start)} to ${dayMon(w.end - 60)}`;
+  syncList($('wk-bars'), W.map(w => ({ key: String(w.end), w })), () => {
+    const b = h('button', 'wk-bar'); b.type = 'button'; b.appendChild(h('i')); return b;
+  }, (b, { w }) => {
+    b._key = w.end;
+    const v = M.val(w), none = v == null;
+    setClass(b, 'wk-bar' + (w === sel ? ' on' : '') + (w === cur ? ' cur' : '') + (none ? ' none' : ''));
+    setStyle(b.firstChild, 'height', none ? '2px' : Math.max(2, 100 * v / top).toFixed(1) + '%');
+    setAttr(b, 'aria-pressed', String(w === sel));
+    setAttr(b, 'title', `${span(w)}: ${M.txt(w)}`);
+    setAttr(b, 'aria-label', `${span(w)}: ${M.txt(w)}`);
+  });
+  setText($('wk-a0'), dayMon(W[0].start));
+  setText($('wk-range'), sel === cur ? 'This week' : span(sel));
+  setText($('wk-note'), sel === cur ? 'resets ' + dayTime(cur.end) : sel.from ? 'counted from ' + dayMon(sel.from) : '');
+  const tiles = [
+    [sel.used == null ? '–' : pct(sel.used), 'of the limit', sel.used == null ? 'No limit reading kept for this week' : 'The weekly limit as last read in this week'],
+    [usd0(sel.cost), 'at API prices', 'What these replies would cost on the pay-as-you-go API'],
+    [num(sel.replies), 'replies', 'Replies from every session'],
+    [num(sel.sessions), 'sessions', 'Sessions with at least one reply'],
+    [hrs(sel.active_h), 'active', 'Time with any reply, in 10-minute steps'],
+    [sel.tokens >= 1e9 ? (sel.tokens / 1e9).toFixed(1) + 'B' : tok(sel.tokens), 'tokens', 'Input, output and cache reads'],
+  ];
+  [...$('wk-tiles').children].forEach((c, i) => { setText(c.firstChild, tiles[i][0]); setText(c.lastChild, tiles[i][1]); setAttr(c, 'title', tiles[i][2]); });
+  // The week day by day, by spend, the busiest day's name in full ink.
+  const days = sel.days || [], dmax = Math.max(1e-9, ...days), busiest = days.indexOf(Math.max(...days));
+  [...$('wk-days').children].forEach((c, i) => {
+    const v = days[i] || 0, at = sel.start + i * 86400, future = at > now();
+    setStyle(c.firstChild.firstChild, 'height', (v > 0 ? Math.max(6, 100 * v / dmax) : 0).toFixed(1) + '%');
+    setText(c.lastChild, wkDay(at + 3600));
+    setClass(c, i === busiest && v > 0 ? 'top' : '');
+    setAttr(c, 'title', future ? `${dayMon(at + 3600)}: still to come` : `${dayMon(at + 3600)}: ${usd0(v)} at API prices`);
+  });
+}
+
 function renderSpeed(d) {
   const recent = d.recent || [], B = d.buckets || [];
   // The usual speed: all held replies' output over their time, from the size buckets (the last 30 hours).
@@ -965,6 +1073,7 @@ function render(d) {
   if (scaffold($('body'), SKELETON)) bind();
   renderLimits(d);
   renderSessions(d);
+  renderWeeks(d);
   renderSpeed(d);
   renderDetails(d);
 }

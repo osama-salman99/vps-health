@@ -133,6 +133,10 @@ func (s *Store) RunLimits(container string, usageEvery, probeEvery time.Duration
 		// Otherwise only the usage read failed between probes; the numbers on
 		// screen are still the newest there are and say how old they are.
 		pace.save(usageStateFile)
+		if uerr == nil || probeOK {
+			s.noteWeekUse()
+		}
+		s.saveWeeks(now.Unix())
 	}
 	tick()
 	for range time.Tick(usageEvery) {
