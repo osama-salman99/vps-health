@@ -176,6 +176,9 @@
   async function navigate(url, fromClick) {
     const token = ++navToken;
     const ready = (ahead.get(url) || {}).text;
+    // Which way the new tab lies along the tab bar: the pages slide that way.
+    const tabs = [...document.querySelectorAll('header.console a.navlink')].map((a) => a.getAttribute('href'));
+    const dir = Math.sign(tabs.indexOf(new URL(url, location.href).pathname) - tabs.indexOf(location.pathname)) || 1;
     // The tab pill sets off for the new tab now, while the page loads; a page
     // already at hand swaps at once, and the pill sets off once it has (nav.js).
     if (window.pillTo) pillTo(new URL(url, location.href).pathname, !!ready);
@@ -234,11 +237,12 @@
       }
     };
 
-    // Switching tabs runs a view transition, only to keep the old page up as a
+    // Switching tabs runs a view transition that keeps the old page up as a
     // still picture until the new tab is ready: its first data in, its cards drawn
-    // and holding still, its icons loaded. Then the new tab is simply there, as an
-    // iPhone tab bar switches, with the old picture gone in a few frames; nothing
-    // slides or fades in. The pages leave their root out of it (see "Tab pill" in
+    // and holding still, its icons loaded. Then the two pages trade places along
+    // the tab bar's direction: the old one slides a little and fades out while the
+    // new one slides in from the other side (a cut in a few frames looked abrupt).
+    // The pages leave their root out of it (see "Tab pill" in
     // tabs.css), and the tab bar and version badge get layers of their own above
     // the picture, so the shell stays live and still: the bar used to vanish under
     // the picture whenever the old page had content beneath it. The swap itself
@@ -258,8 +262,12 @@
         // already running through it jumped half its way at once.
         let drawn;
         window.spaDrawn = new Promise((res) => { drawn = res; });
-        const vt = document.startViewTransition(() => { swap(); whenReady(); });
-        vt.finished.finally(() => { txRules.textContent = ''; });
+        const vt = document.startViewTransition(() => { swap(); whenReady(dir); });
+        vt.finished.finally(() => {
+          txRules.textContent = '';
+          const now = document.getElementById('page');
+          if (now) now.style.viewTransitionName = '';
+        });
         vt.ready.then(() => requestAnimationFrame(() => drawn()), () => drawn());
         return;
       } catch (_) {}
@@ -316,18 +324,22 @@
   // go. Until then the new page stays hidden, or it would show through the gaps
   // between the old page's cards. (Native timers: the page's own are torn down
   // on the way out.)
-  function whenReady() {
+  function whenReady(dir) {
     const page = document.getElementById('page');
     const t0 = performance.now();
     let last = '', still = 0;
-    if (page) page.style.opacity = '0';
+    if (page) { page.style.opacity = '0'; page.style.viewTransitionName = 'tx-page'; }
     const release = () => {
       waiting = null;
       if (page) page.style.opacity = '';
       // Swapping the old picture's animation in a style sheet: a script
       // animation on it was dropped by the phone's engine after it ended,
       // which brought the old page back for a moment.
-      txRules.textContent += '::view-transition-old(tx-page) { animation: spa-tx-out 80ms ease-out both; }';
+      // The new page's picture starts its slide here too, so it comes in only once
+      // ready. Pictures, not the live page: a live page moved sideways made the
+      // phone's page wider for a moment and the tab bar jumped.
+      txRules.textContent += `::view-transition-old(tx-page) { --dx:${-dir * 24}px; animation: spa-tx-out 170ms cubic-bezier(.4,0,1,1) both; }
+        ::view-transition-new(tx-page) { --dx:${dir * 24}px; animation: spa-tx-in 280ms cubic-bezier(.2,.8,.2,1) both; }`;
     };
     const tick = () => {
       if (document.getElementById('page') !== page) return; // already left again
@@ -356,7 +368,8 @@
     ::view-transition-group(tx-bar), ::view-transition-new(tx-bar) { animation: none; }
     ::view-transition-old(tx-bar) { display: none; }
     @keyframes spa-tx-hold { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
-    @keyframes spa-tx-out { to { opacity: 0; } }
+    @keyframes spa-tx-out { to { opacity: 0; transform: translateX(var(--dx)); } }
+    @keyframes spa-tx-in { from { opacity: 0; transform: translateX(var(--dx)); } }
   `;
   document.head.append(txStyle, txRules);
 
