@@ -6,7 +6,9 @@
 <title>Health</title>
 <meta name="color-scheme" content="light dark">
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank frame in the wrong colour while it opens. -->
-<style>html{background:#f3f7f4}@media (prefers-color-scheme: dark){html{background:#0e1411}}</style>
+<style>html{background:#0e1411}@media (prefers-color-scheme: light){html{background:#f3f7f4}}</style>
+<!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
+<script src="https://example.test/osmosis-start.js"></script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.json">
@@ -14,8 +16,8 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<!-- What iOS shows while it starts the home-screen app, instead of black: this page's first frame in dark (iOS cannot pick a launch picture by theme). -->
-<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/startup-dark.png?v=345">
+<!-- What iOS shows while it starts the home-screen app, instead of black: the page's empty dark background, the same colour as its first frame (iOS cannot pick a launch picture by theme). -->
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/startup-dark.png?v=346">
 <script src="/spa.js"></script>
 <script src="/dom.js"></script>
 <script src="/usage.js"></script>
@@ -1396,6 +1398,7 @@ function apply(d) {
     if (isDown(s)) { if (!downSince[s.name]) downSince[s.name] = d.ts; } else delete downSince[s.name];
   }
   renderAll();
+  if (openingHeld) { openingHeld(); openingHeld = null; }
 }
 
 function setConn(live, text) {
@@ -1644,6 +1647,8 @@ function slideHome(render) {
 // waits for ever on its placeholders. So a stream that has been quiet too long
 // is dropped and opened again, and coming back to the app checks at once.
 let src = null, lastFrame = 0, lastData = Date.now(), stuckMs = 0, everLive = false;
+// Set at start-up when there is no remembered reading; the first live one releases it (see the end).
+let openingHeld = null;
 const QUIET_MS = 4000;
 function connect() {
   if (src) src.close();
@@ -1732,6 +1737,9 @@ ringsScaffold();
 heroFromMemory();
 renderClaude();
 frameFromMemory();
+// With no remembered reading the page is still empty here: the shared opening (osmosis-start.js) waits
+// for the first live one, so the figures don't land while the page is settling in (it waits 1.8 s at most).
+if (!F) window.osmosisStartHold = new Promise((done) => { openingHeld = done; });
 loadDeployInfo();
 setInterval(loadDeployInfo, 60000);
 connect();
