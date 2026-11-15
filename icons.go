@@ -5,11 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -52,6 +54,7 @@ func loadSavedIcons() {
 			fetchedIcons[strings.TrimSuffix(filepath.Base(f), ".svg")] = data
 		}
 	}
+	iconSetChanged()
 }
 
 func syncIcons(services []deploys.Service) {
@@ -76,6 +79,7 @@ func syncIcons(services []deploys.Service) {
 		fetchedMu.Lock()
 		fetchedIcons[s.Name] = data
 		fetchedMu.Unlock()
+		iconSetChanged()
 		if err := os.MkdirAll(iconDir, 0o755); err == nil {
 			if err := os.WriteFile(filepath.Join(iconDir, s.Name+".svg"), data, 0o644); err != nil {
 				log.Printf("icons: saving %s: %v", s.Name, err)
@@ -143,9 +147,93 @@ func fetchedIcon(name string) ([]byte, bool) {
 	return data, ok
 }
 
-// serveIcon hands out a service's icon: the latest copy of its favicon, else the
-// embedded one. Fetched icons change on the apps' schedule, not Health's, so the
-// browser revalidates each time (cheap, by ETag) rather than caching for a day.
+// iconData is the icon as served: the latest copy of the app's favicon, else the embedded one.
+func iconData(name string) ([]byte, bool) {
+	if data, ok := fetchedIcon(name); ok {
+		return data, true
+	}
+	data, err := staticFS.ReadFile("static/icons/" + name + ".svg")
+	return data, err == nil
+}
+
+// The icon set's version: a short hash of every icon as it is served right now.
+// Each page carries it (withIconVersion tags dom.js's address with it), dom.js puts
+// it on every icon address, and an icon asked for under the current version may be
+// kept by the browser for a year. So a launch or a tab switch draws the icons from
+// the phone's own copies without asking the server first. A redrawn favicon changes
+// the version, so the next page load asks for the new icons; an address carrying
+// any other version (a page loaded before the change, or none) is revalidated as
+// before. Cloudflare's 4-hour edge rule doesn't matter here: it only ever shortened
+// the browser's keep, and a new version is a new address.
+var (
+	iconSetMu sync.Mutex
+	iconSetV  string // "" until worked out again
+)
+
+func iconSetChanged() {
+	iconSetMu.Lock()
+	iconSetV = ""
+	iconSetMu.Unlock()
+}
+
+func iconSetVersion() string {
+	iconSetMu.Lock()
+	defer iconSetMu.Unlock()
+	if iconSetV != "" {
+		return iconSetV
+	}
+	names := map[string]bool{}
+	if entries, err := fs.ReadDir(staticFS, "static/icons"); err == nil {
+		for _, e := range entries {
+			if n := e.Name(); strings.HasSuffix(n, ".svg") {
+				names[strings.TrimSuffix(n, ".svg")] = true
+			}
+		}
+	}
+	fetchedMu.RLock()
+	for n := range fetchedIcons {
+		names[n] = true
+	}
+	fetchedMu.RUnlock()
+	sorted := make([]string, 0, len(names))
+	for n := range names {
+		sorted = append(sorted, n)
+	}
+	sort.Strings(sorted)
+	h := sha256.New()
+	for _, n := range sorted {
+		data, _ := iconData(n)
+		sum := sha256.Sum256(data)
+		h.Write([]byte(n + "\x00"))
+		h.Write(sum[:])
+	}
+	iconSetV = hex.EncodeToString(h.Sum(nil)[:6])
+	return iconSetV
+}
+
+// withIconVersion tags the page's dom.js address with the icon set's version
+// (src="/dom.js?icons=<set>&v=<build>"), for dom.js to read and put on the icons.
+func withIconVersion(data []byte) []byte {
+	tag := []byte(`src="/dom.js`)
+	i := bytes.Index(data, tag)
+	if i < 0 {
+		return data
+	}
+	j := i + len(tag)
+	q := "?icons=" + iconSetVersion()
+	if j < len(data) && data[j] == '?' {
+		q += "&"
+		j++
+	}
+	out := make([]byte, 0, len(data)+len(q))
+	out = append(out, data[:i+len(tag)]...)
+	out = append(out, q...)
+	return append(out, data[j:]...)
+}
+
+// serveIcon hands out a service's icon (iconData). Asked for under the current icon
+// set version it may be kept for a year; otherwise the browser revalidates it each
+// time (cheap, by ETag), as fetched icons change on the apps' schedule, not Health's.
 func serveIcon(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/icons/")
 	// The name comes off the wire, so it does not get to pick a path.
@@ -153,18 +241,19 @@ func serveIcon(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	data, ok := fetchedIcon(strings.TrimSuffix(name, ".svg"))
+	data, ok := iconData(strings.TrimSuffix(name, ".svg"))
 	if !ok {
-		var err error
-		if data, err = staticFS.ReadFile("static/icons/" + name); err != nil {
-			http.NotFound(w, r)
-			return
-		}
+		http.NotFound(w, r)
+		return
 	}
 	sum := sha256.Sum256(data)
 	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
 	w.Header().Set("Content-Type", "image/svg+xml")
-	w.Header().Set("Cache-Control", "no-cache")
+	if v := r.URL.Query().Get("v"); v != "" && v == iconSetVersion() {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
 	w.Header().Set("ETag", etag)
 	// Another app's file served from this origin: never let it run script here if opened directly.
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")

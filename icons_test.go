@@ -87,3 +87,54 @@ func TestNoFrozenAppIcons(t *testing.T) {
 		}
 	}
 }
+
+// The page tells dom.js the icon set's version, and an icon asked for under it is
+// kept by the browser (no question to the server on a launch or a tab switch). A
+// redrawn favicon changes the version, and the old address is revalidated again.
+func TestIconsKeptUnderTheSetVersion(t *testing.T) {
+	iconDir = t.TempDir()
+	fetchedIcons = map[string][]byte{}
+	favicon := `<svg xmlns="http://www.w3.org/2000/svg" id="kept-v1"/>`
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Write([]byte(favicon))
+	}))
+	defer app.Close()
+	services := []deploys.Service{{Name: "care", Enabled: true, PublicURL: app.URL}}
+	syncIcons(services)
+
+	setOf := func() string {
+		t.Helper()
+		page := string(withBadge([]byte(`<script src="/dom.js"></script></body>`)))
+		i := strings.Index(page, "icons=")
+		if i < 0 {
+			t.Fatalf("the page does not carry the icon set's version: %s", page)
+		}
+		v := page[i+len("icons="):]
+		return v[:strings.IndexAny(v, `&"`)]
+	}
+	keep := func(v string) string {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		serveIcon(rec, httptest.NewRequest("GET", "/icons/care.svg?v="+v, nil))
+		return rec.Header().Get("Cache-Control")
+	}
+
+	v1 := setOf()
+	if cc := keep(v1); !strings.Contains(cc, "immutable") || !strings.Contains(cc, "max-age=31536000") {
+		t.Fatalf("an icon under the current set version is not kept by the browser: Cache-Control %q", cc)
+	}
+	if cc := keep("v999"); cc != "no-cache" {
+		t.Fatalf("an icon under another version must be revalidated: Cache-Control %q", cc)
+	}
+
+	favicon = `<svg xmlns="http://www.w3.org/2000/svg" id="kept-v2"/>`
+	syncIcons(services)
+	v2 := setOf()
+	if v2 == v1 {
+		t.Fatalf("a redrawn favicon did not change the icon set's version (%s)", v1)
+	}
+	if cc := keep(v1); cc != "no-cache" {
+		t.Fatalf("the old version's address is still kept after a redraw: Cache-Control %q", cc)
+	}
+}

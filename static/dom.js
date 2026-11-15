@@ -98,12 +98,14 @@ function serviceLabel(name) { return SERVICE_LABELS[name] || name; }
 
 // An app's logo, from /icons/<name>.svg. Hidden until it loads, and stays hidden
 // for a service that has no icon, so a missing file never shows a broken image.
-// The server keeps each icon as the latest copy of that app's own favicon and has
-// the browser revalidate it on every load. The server also tags this script's own
-// address with the build (?v=…); the same tag on every icon address makes each
-// deploy drop any copy cached before that.
+// The server keeps each icon as the latest copy of that app's own favicon, and
+// tags this script's own address with the version of the whole icon set
+// (?icons=…, a hash of every icon as served). The same tag on every icon address
+// lets the browser keep the icons for good: a redrawn favicon changes the tag, so
+// the next page load asks for the new one. Without the tag (an older page) the
+// build (?v=…) is used, and the server has the browser revalidate those.
 const ICON_V = (() => {
-  try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; }
+  try { const q = new URL(document.currentScript.src).searchParams; return q.get('icons') || q.get('v') || ''; } catch (e) { return ''; }
 })();
 
 const iconSrc = (name) => `/icons/${name}.svg` + (ICON_V ? `?v=${ICON_V}` : '');

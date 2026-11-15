@@ -75,6 +75,7 @@ func withBadge(data []byte) []byte {
 		}
 		data = bytes.Replace(data, []byte(`href="/`+tabsCSS+`"`), []byte(`href="/`+tabsCSS+`?v=`+version+`"`), 1)
 	}
+	data = withIconVersion(data)
 	i := bytes.LastIndex(data, []byte("</body>"))
 	if i < 0 {
 		return data
