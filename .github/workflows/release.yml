@@ -48,9 +48,9 @@ jobs:
       - name: Test access rules
         run: go vet ./... && go test -count=1 ./authz/ .
 
-      # The asset is named per-architecture because vps-health deploys itself: the
-      # deployer picks the one matching its own runtime.GOARCH (see selfAssetPattern),
-      # so a mismatched binary would take the deployer down with it.
+      # The asset is named per-architecture: Deploy (the deployer repo) installs the one
+      # matching its own runtime.GOARCH (deployer/deployer.go), so a binary built for the
+      # wrong machine is never picked.
       - name: Build linux/amd64
         run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-X main.version=v${RELEASE_NUMBER}" -o vps-health-linux-amd64 .
 
