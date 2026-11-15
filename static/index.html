@@ -270,6 +270,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .ring .rl { font-size:.8rem; font-weight:650; color:var(--ink-soft); }
 .ring .top b { font-family:var(--display); font-size:1rem; font-weight:750; letter-spacing:-.02em;
   color:var(--ink); font-variant-numeric:tabular-nums; }
+.ring .top b span:empty + small { display:none; }
 .ring .top b small { font-size:.72rem; font-weight:700; color:var(--ink-faint); margin-left:1px; }
 .ring.warn .top b { color:var(--amber); } .ring.bad .top b { color:var(--red); }
 .ring .bar { display:block; position:relative; height:6px; border-radius:3px; background:var(--ring-track); overflow:hidden; }
@@ -338,6 +339,8 @@ body.scrolling .ring .bar i { transition:none; }
 .badge.warn { background:var(--amber-solid); }
 .badge.busy { background:var(--blue-solid); }
 .badge.busy svg { animation:spin 1.6s linear infinite; }
+.badge:not([hidden]) { animation:badge-in .22s cubic-bezier(.2,.8,.2,1); }
+@keyframes badge-in { from { opacity:0; transform:scale(.5); } }
 @keyframes spin { to { transform:rotate(360deg); } }
 .foot { display:flex; justify-content:center; gap:8px; margin-top:22px !important; }
 .foot .btn { display:inline-flex; align-items:center; gap:6px; padding:7px 13px 7px 11px; border-radius:999px;
@@ -443,6 +446,8 @@ body.scrolling .ring .bar i { transition:none; }
 @media (prefers-reduced-motion: reduce) {
   .sheet, .scrim, .ring .bar i, .shiprow .bar i { transition:none; }
   .badge.busy svg, .pill.live .lamp { animation:none; }
+  .badge:not([hidden]) { animation-name:badge-fade; }
+  @keyframes badge-fade { from { opacity:0; } }
 }
 
 /* ---- Releases strip ----
@@ -781,7 +786,13 @@ function setPct(el, v) { if (el.style.getPropertyValue('--p') !== v) el.style.se
 
 /* ── state ───────────────────────────────────────────────── */
 let F = null;          // the latest frame from /events
-let L = null;          // the latest Claude quota from /api/limits
+// The latest Claude quota from /api/limits. The last one seen (if under 10 minutes
+// old) is drawn at once, so the Claude card comes with the first reading instead of
+// arriving a moment later and pushing the apps down.
+const LIMITS_KEY = 'health-limits';
+let L = (() => {
+  try { const c = JSON.parse(localStorage.getItem(LIMITS_KEY)); return c && Date.now() - c.at < 600000 ? c.L : null; } catch (_) { return null; }
+})();
 let PI = null, PISP = null; // the home Pi (/api/pi) and its speed tests (/api/pi/speed)
 let deployInfo = {};   // release per service from /api/status (signed-in owner only)
 const H = { cpu:[], mem:[], rx:[], tx:[] };   // the last minute, one sample a second
@@ -925,7 +936,7 @@ const RINGS = [
 // The bars' frame needs no data, so it is drawn before the first reading too: empty bars, not a blank card.
 function ringsScaffold() {
   scaffold($('rings'), RINGS.map(r => `<button class="ring" type="button" data-open="${r.k}">
-    <span class="top"><span class="rl">${r.lbl}</span><b></b></span><span class="bar" aria-hidden="true"><i></i></span></button>`).join(''));
+    <span class="top"><span class="rl">${r.lbl}</span><b><span></span><small>%</small></b></span><span class="bar" aria-hidden="true"><i></i></span></button>`).join(''));
 }
 function renderRings() {
   const host = $('rings');
@@ -943,7 +954,7 @@ function renderRings() {
     setAttr(el, 'title', v.tip);
     setAttr(el, 'aria-label', `${RINGS[i].lbl} ${pct}%, ${v.tip}`);
     setStyle(el.querySelector('.bar i'), 'width', pct + '%');
-    setHTML(el.querySelector('.top b'), `${pct}<small>%</small>`);
+    setText(el.querySelector('.top b').firstChild, String(pct));
   });
 }
 
@@ -960,10 +971,22 @@ function renderClaude() {
   if (!L || !(L.fetched > 0)) { setHidden(el, true); return; }
   const l5 = left(L.five_h), lw = left(L.seven_d), now = Date.now() / 1000;
   const circ = r => 2 * Math.PI * r;
-  const arc = (r, p, cls, w) => `<circle class="trk" cx="32" cy="32" r="${r}" stroke-width="${w}"/><circle class="${cls}" cx="32" cy="32" r="${r}" stroke-width="${w}" stroke-dasharray="${(circ(r) * p / 100).toFixed(1)} ${circ(r).toFixed(1)}"/>`;
-  setHTML(el, `<span class="c-ring ${quotaLvl(l5)}"><svg class="r" viewBox="0 0 64 64" aria-hidden="true">${arc(27, l5, 'o', 6)}${arc(18, lw, 'in', 5)}</svg>${claudeMark()}</span>
-    <span class="c-q"><span class="c-qk"><i class="${quotaLvl(l5)}"></i>5-hour</span><b class="${quotaLvl(l5)}">${l5}%<small>left</small></b>${chip('clock', dur(L.five_h.reset - now), '', 'Until it resets')}
-    <span class="c-qk"><i class="in"></i>Weekly</span><b class="${quotaLvl(lw)}">${lw}%<small>left</small></b>${chip('clock', dur(L.seven_d.reset - now), '', 'Until it resets')}</span>${ico('chev', 'i chev')}`);
+  const arc = (r, cls, w) => `<circle class="trk" cx="32" cy="32" r="${r}" stroke-width="${w}"/><circle class="${cls}" cx="32" cy="32" r="${r}" stroke-width="${w}"/>`;
+  // Built once and then only filled in, so the arcs ease to a new value instead of being redrawn.
+  scaffold(el, `<span class="c-ring"><svg class="r" viewBox="0 0 64 64" aria-hidden="true">${arc(27, 'o', 6)}${arc(18, 'in', 5)}</svg>${claudeMark()}</span>
+    <span class="c-q"><span class="c-qk"><i></i>5-hour</span><b><span></span><small>left</small></b>${chip('clock', '', '', 'Until it resets')}
+    <span class="c-qk"><i class="in"></i>Weekly</span><b><span></span><small>left</small></b>${chip('clock', '', '', 'Until it resets')}</span>${ico('chev', 'i chev')}`);
+  const ring = el.firstElementChild, arcs = ring.querySelector('svg').children;
+  setClass(ring, 'c-ring ' + quotaLvl(l5));
+  setAttr(arcs[1], 'stroke-dasharray', `${(circ(27) * l5 / 100).toFixed(1)} ${circ(27).toFixed(1)}`);
+  setAttr(arcs[3], 'stroke-dasharray', `${(circ(18) * lw / 100).toFixed(1)} ${circ(18).toFixed(1)}`);
+  const [k5, b5, c5, , bw, cw] = el.querySelector('.c-q').children;
+  setClass(k5.firstElementChild, quotaLvl(l5));
+  for (const [b, c, l, w] of [[b5, c5, l5, L.five_h], [bw, cw, lw, L.seven_d]]) {
+    setClass(b, quotaLvl(l));
+    setText(b.firstChild, l + '%');
+    setText(c.querySelector('.cx'), dur(w.reset - now));
+  }
   setHidden(el, false);
 }
 
@@ -1296,7 +1319,8 @@ document.addEventListener('touchstart', () => {}, { passive:true });   // lets i
 
 function renderAll() {
   if (!F) return;
-  renderHero(); renderRings(); renderClaude(); renderHome(); refreshSheet();
+  slideHome(() => { renderHero(); renderRings(); renderClaude(); renderHome(); });
+  refreshSheet();
 }
 
 /* ── stream ─────────────────────────────────────────────── */
@@ -1316,13 +1340,38 @@ function apply(d) {
 function setConn(live, text) {
   setClass($('conn'), 'pill ' + (live ? 'live' : 'stale'));
   setText($('conn-t'), text);
-  connLost = !live; heroShow();
+  connLost = !live; slideHome(heroShow);
 }
 // The verdict card shows only when it has something to say: a problem, or the
 // live stream lost. Before the first reading it stays hidden too, so a good
 // start doesn't show a card and then take it away.
 var heroOk = true, connLost = false;
 function heroShow() { $('hero').hidden = heroOk && !connLost; }
+// A refresh can open or close a card (the verdict, Claude) or add an app, and
+// everything below it would jump in one frame. Instead each card already on the
+// page slides from where it was to its new place, and one that just appeared
+// fades in. With reduced motion there is only the fade.
+function slideHome(render) {
+  const kids = [...$('page').children].filter(el => el.tagName !== 'SCRIPT');
+  const was = new Map();
+  for (const el of kids) if (!el.hidden && el.offsetHeight) was.set(el, el.getBoundingClientRect().top);
+  render();
+  if (!document.body.animate) return;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const el of kids) {
+    if (el.hidden || !el.offsetHeight) continue;
+    if (!was.has(el)) {
+      if (el._slide) el._slide.cancel();
+      el._slide = el.animate([{ opacity:0 }, { opacity:1 }], { duration:240, easing:'ease-out' });
+      continue;
+    }
+    const dy = was.get(el) - el.getBoundingClientRect().top;
+    if (Math.abs(dy) < 1 || calm) continue;
+    if (el._slide) el._slide.cancel();
+    el._slide = el.animate([{ transform:`translateY(${dy}px)` }, { transform:'none' }],
+      { duration:260, easing:'cubic-bezier(.2,.8,.2,1)' });
+  }
+}
 
 // Marks the page as scrolling until it has been still for 200ms, so the rings'
 // transitions pause. One timer per pause: spa.js keeps every timer a page starts.
@@ -1349,6 +1398,7 @@ function heroShow() { $('hero').hidden = heroOk && !connLost; }
       const r = await fetch('/api/limits', { cache:'no-store' });
       if (!r.ok) return;
       L = await r.json();
+      try { localStorage.setItem(LIMITS_KEY, JSON.stringify({ at: Date.now(), L })); } catch (_) {}
       renderAll();
     } catch (_) {}
   };

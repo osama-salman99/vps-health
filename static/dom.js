@@ -106,16 +106,42 @@ const ICON_V = (() => {
   try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; }
 })();
 
+const iconSrc = (name) => `/icons/${name}.svg` + (ICON_V ? `?v=${ICON_V}` : '');
+
+// The icons shown last time are fetched and decoded as this script loads, before
+// the first reading arrives, so the first tiles are drawn with their icons
+// instead of a frame or two before them.
+const ICONS_KEY = 'health-icons';
+const iconsSeen = new Set((() => { try { return JSON.parse(localStorage.getItem(ICONS_KEY)) || []; } catch (e) { return []; } })());
+const iconsWarm = [...iconsSeen].map((name) => {
+  const im = new Image();
+  im.src = iconSrc(name);
+  if (im.decode) im.decode().catch(() => {});
+  return im;
+});
+let iconsSave = 0;
+function iconSeen(name) {
+  if (iconsSeen.has(name)) return;
+  iconsSeen.add(name);
+  clearTimeout(iconsSave);
+  iconsSave = setTimeout(() => { try { localStorage.setItem(ICONS_KEY, JSON.stringify([...iconsSeen].slice(-80))); } catch (e) {} }, 1000);
+}
+
 function setIcon(img, name) {
-  const src = `/icons/${name}.svg` + (ICON_V ? `?v=${ICON_V}` : '');
+  const src = iconSrc(name);
   if (img.getAttribute('src') === src) return;   // already right; don't re-fetch
   img.hidden = true;
-  img.onload = () => { img.hidden = false; };
   img.onerror = () => { img.hidden = true; };
   img.setAttribute('src', src);
   // An icon the browser already holds is complete at once: show it with its tile,
   // not a moment after (on a tab switch the tile was drawn first, its icon later).
-  if (img.complete && img.naturalWidth > 0) img.hidden = false;
+  if (img.complete && img.naturalWidth > 0) { img.hidden = false; iconSeen(name); return; }
+  // One that arrives after its tile fades in rather than popping.
+  img.onload = () => {
+    img.hidden = false;
+    iconSeen(name);
+    if (img.animate) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+  };
 }
 
 // Glides a layout change instead of letting it snap. Each element in `els` is
