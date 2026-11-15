@@ -85,7 +85,7 @@ function scaffold(host, html) {
 // is added.
 const SERVICE_LABELS = {
   'vps-health': 'Health', 'orders-app': 'Orders', 'home-app': 'Home', 'media-app': 'Media',
-  'transport-service': 'Transport', 'session-controller': 'Sessions', 'mail': 'Mail',
+  'transport-service': 'Transport', 'session-controller': 'Sessions', 'mail': 'Mail', 'deploy': 'Deploy',
   'milestones': 'Milestones', 'cart': 'Cart', 'care': 'Care', 'home-control': 'Home Control', 'gold': 'Gold', 'osmosis-auth': 'Login', 'osmosis-index': 'Launcher',
   'feed-a-crawler': 'Feed A', 'feed-b-crawler': 'Feed B', 'feed-c-crawler': 'Feed C',
   'feed-d-crawler': 'Feed D', 'feed-e-crawler': 'Feed E', 'feed-f-crawler': 'vb&t',
