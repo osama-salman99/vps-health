@@ -197,7 +197,7 @@ summary::-webkit-details-marker { display:none; }
 .chev { width:14px; height:14px; color:var(--ink-faint); flex:none; transition:transform .2s ease; }
 
 /* ---- verdict and rings ---- */
-.hero { padding:11px 11px 4px 12px; }
+.hero { padding:11px 14px 4px; }
 .hero-top { display:flex; align-items:center; gap:12px; }
 .glyph { width:38px; height:38px; border-radius:12px; flex:none; display:grid; place-items:center; }
 .glyph svg.i { width:20px; height:20px; stroke-width:2.2; }
@@ -302,6 +302,8 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .speed > summary { display:block; padding:8px 0; }
 .sp-line { display:flex; align-items:center; gap:10px; min-height:30px; }
 .sp-line h3 { font-family:var(--display); font-size:1rem; font-weight:700; letter-spacing:-.01em; white-space:nowrap; color:var(--ink); }
+/* A chip in a plain span sits on the text baseline with room below it; as a flex box it centres. */
+#sp-med, #l-fresh { display:flex; }
 .spark { flex:1; min-width:0; height:28px; display:block; }
 .spark .ln { fill:none; stroke:var(--green-solid); stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
 .spark .ar { fill:var(--green-solid); opacity:.13; }
@@ -338,7 +340,7 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .rr.thd { min-height:0; padding:0 0 2px; }
 .rr.thd .chip { font-size:.6875rem; font-weight:650; color:var(--ink-faint); font-family:inherit; text-transform:uppercase; letter-spacing:.04em; }
 /* Figures drawn, not boxed: a bar for a share, a split for parts of a whole, a range for typical to slow. */
-.vr { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,12rem); column-gap:12px; align-items:center; min-height:40px; padding:7px 0; }
+.vr { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,12rem); column-gap:12px; align-items:baseline; min-height:40px; padding:7px 0; }
 .vr + .vr, .rr + .vr, .vr + .rr { border-top:1px dashed var(--line-soft); }
 .vr > .nm { min-width:0; }
 .vr > .nm b { display:block; font-size:.86rem; font-weight:600; color:var(--ink); line-height:1.25; overflow-wrap:anywhere; }
@@ -350,7 +352,7 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .vl { display:flex; align-items:center; gap:7px; min-width:0; }
 .vl[hidden] { display:none; }
 .vl > svg.i { width:13px; height:13px; flex:none; color:var(--ink-faint); }
-.vl > b { flex:none; min-width:3.3em; font-size:.8rem; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.vl > b { align-self:baseline; flex:none; min-width:3.3em; font-size:.8rem; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .vl > b.r { min-width:4.4em; text-align:right; }
 .vl > b.mono { font-family:var(--mono); font-weight:600; font-size:.76rem; }
 .vl > small { flex:none; min-width:3.3em; font-size:.72rem; font-weight:600; color:var(--ink-faint); font-variant-numeric:tabular-nums; white-space:nowrap; }
