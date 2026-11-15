@@ -214,6 +214,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 /* ---- verdict ---- */
 .hero { padding:11px 11px 11px 12px; }
 .hero[hidden] { display:none; }
+.hero.remembered .issues { pointer-events:none; }
 .hero-top { display:flex; align-items:center; gap:12px; }
 .glyph { width:38px; height:38px; border-radius:12px; flex:none; display:grid; place-items:center; }
 .glyph svg.i { width:20px; height:20px; stroke-width:2.2; }
@@ -915,18 +916,50 @@ function renderHero() {
   const worst = list.some(i => i.sev === 'bad') ? 'bad' : list.length ? 'warn' : 'ok';
   setClass($('hero'), 'card hero ' + worst);
   heroOk = worst === 'ok'; heroShow();
-  setHTML($('v-glyph'), ico(worst === 'ok' ? 'check' : 'bang'));
-  setText($('v-title'), worst === 'ok' ? 'All good' : list.length === 1 ? (worst === 'bad' ? '1 problem' : '1 thing to check') : `${list.length} things need you`);
+  const glyph = ico(worst === 'ok' ? 'check' : 'bang');
+  setHTML($('v-glyph'), glyph);
+  const head = worst === 'ok' ? 'All good' : list.length === 1 ? (worst === 'bad' ? '1 problem' : '1 thing to check') : `${list.length} things need you`;
+  setText($('v-title'), head);
   const busy = F.services.filter(isDeploying);
   const deploying = busy.length === 1 ? `Deploying ${label(busy[0].name)}${busy[0].deploy_tag ? ' ' + vnum(busy[0].deploy_tag) : ''}`
     : busy.length ? `Deploying ${busy.length} apps` : '';
-  setText($('v-sub'), worst === 'ok' ? (deploying || 'Nothing needs you') : 'Tap one for details');
+  const sub = worst === 'ok' ? (deploying || 'Nothing needs you') : 'Tap one for details';
+  setText($('v-sub'), sub);
   // The title counts; each row names one thing and opens it.
-  setHTML($('issues'), list.map(i => `${i.href ? `<a class="issue ${i.sev}" href="${i.href}">` : `<button class="issue ${i.sev}" type="button" data-open="${i.open}">`}
+  const rows = list.map(i => `${i.href ? `<a class="issue ${i.sev}" href="${i.href}">` : `<button class="issue ${i.sev}" type="button" data-open="${i.open}">`}
     <span class="ic">${i.img ? iconImg(i.img) : i.mark || ico(i.icon)}</span><span class="lbl">${esc(i.lbl)}</span>
-    <span class="chips">${i.chips.join('')}</span>${ico('chev', 'i chev')}${i.href ? '</a>' : '</button>'}`).join(''));
+    <span class="chips">${i.chips.join('')}</span>${ico('chev', 'i chev')}${i.href ? '</a>' : '</button>'}`).join('');
+  setHTML($('issues'), rows);
   const title = list.length ? `(${list.length}) Health` : 'Health';
   if (document.title !== title) document.title = title;
+  rememberHero(worst === 'ok' ? { worst } : { worst, glyph, head, sub, rows, title });
+}
+
+// The verdict as last seen is kept, so that while a problem lasts the next start-up
+// draws its card in the first frame, before the first reading. Otherwise the card
+// arrived a moment after start-up and pushed the server bars and everything below
+// it down by its height (134 px). The first reading then updates it in place, or
+// slides it away if the problem has gone. Kept for two hours: an older one is more
+// likely gone than still there, and is not shown.
+const HERO_KEY = 'health-hero', HERO_KEEP = 2 * 3600 * 1000;
+let heroKept = '', heroKeptAt = 0;
+function rememberHero(state) {
+  const s = JSON.stringify(state), now = Date.now();
+  if (s === heroKept && now - heroKeptAt < 60000) return;   // the same verdict: its time refreshed once a minute
+  heroKept = s; heroKeptAt = now;
+  try { localStorage.setItem(HERO_KEY, JSON.stringify({ at: now, state })); } catch (_) {}
+}
+function heroFromMemory() {
+  let c = null;
+  try { c = JSON.parse(localStorage.getItem(HERO_KEY)); } catch (_) {}
+  const h = c && c.state;
+  if (!h || h.worst === 'ok' || !(Date.now() - c.at < HERO_KEEP)) return;
+  // "remembered": its rows wait for the first reading before they can be tapped.
+  setClass($('hero'), 'card hero ' + h.worst + ' remembered');
+  setHTML($('v-glyph'), h.glyph); setText($('v-title'), h.head); setText($('v-sub'), h.sub);
+  setHTML($('issues'), h.rows);
+  if (h.title) document.title = h.title;
+  heroOk = false; heroShow();
 }
 
 // The bars are built once; each frame moves the fill and rewrites the figure.
@@ -1344,7 +1377,9 @@ function setConn(live, text) {
 }
 // The verdict card shows only when it has something to say: a problem, or the
 // live stream lost. Before the first reading it stays hidden too, so a good
-// start doesn't show a card and then take it away.
+// start doesn't show a card and then take it away; but a problem shown in the
+// last two hours is drawn again from memory at once (heroFromMemory), so a
+// launch while it lasts doesn't slide the rings down 134 px when it arrives.
 var heroOk = true, connLost = false;
 function heroShow() { $('hero').hidden = heroOk && !connLost; }
 // A refresh can open or close a card (the verdict, Claude) or add an app, and
@@ -1641,6 +1676,7 @@ async function loadDeployInfo() {
 }
 
 ringsScaffold();
+heroFromMemory();
 loadDeployInfo();
 setInterval(loadDeployInfo, 60000);
 connect();
