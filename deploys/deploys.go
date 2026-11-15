@@ -10,8 +10,11 @@ package deploys
 import (
 	"encoding/json"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -35,6 +38,11 @@ type Service struct {
 	HealthURL string `json:"health_url"`
 	PublicURL string `json:"public_url"`
 	Enabled   bool   `json:"enabled"`
+	// Two-copy apps: Unit is a template (cart@.service) and the copy serving now is
+	// in .active-slot beside the app's files. Get resolves it, so readers see a real unit.
+	Slots  bool   `json:"slots,omitempty"`
+	Kind   string `json:"kind"`
+	Target string `json:"target"`
 }
 
 // Config is the app list. The token and webhook secret in the same file are never decoded.
@@ -66,11 +74,57 @@ func Load() {
 	log.Printf("deploys: %d services in Deploy's config", len(c.Services))
 }
 
-// Get returns the app list.
+// Get returns the app list, each two-copy app resolved to the copy serving now.
 func Get() Config {
 	mu.RLock()
 	defer mu.RUnlock()
-	return current
+	c := Config{Services: make([]Service, len(current.Services))}
+	for i, s := range current.Services {
+		c.Services[i] = live(s)
+	}
+	return c
+}
+
+// slotOffset is how far copy b's ports sit above copy a's, as Deploy has them.
+const slotOffset = 5
+
+// live is a two-copy app as the copy that serves now: its unit and its health port.
+func live(s Service) Service {
+	if !s.Slots {
+		return s
+	}
+	dir := filepath.Dir(s.Target)
+	if s.Kind == "tarball" {
+		dir = s.Target
+	}
+	slot := "a"
+	if b, _ := os.ReadFile(filepath.Join(dir, ".active-slot")); strings.TrimSpace(string(b)) == "b" {
+		slot = "b"
+	}
+	prefix, _, _ := strings.Cut(s.Unit, "@")
+	s.Unit = prefix + "@" + slot + ".service"
+	if slot == "b" {
+		s.HealthURL = shiftPort(s.HealthURL)
+	}
+	return s
+}
+
+// shiftPort moves a URL's port up to copy b's.
+func shiftPort(addr string) string {
+	u, err := url.Parse(addr)
+	if err != nil || u.Host == "" {
+		return addr
+	}
+	host, port, err := net.SplitHostPort(u.Host)
+	if err != nil {
+		return addr
+	}
+	p, err := strconv.Atoi(port)
+	if err != nil {
+		return addr
+	}
+	u.Host = net.JoinHostPort(host, strconv.Itoa(p+slotOffset))
+	return u.String()
 }
 
 func fileStamp() string {

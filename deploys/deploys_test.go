@@ -138,3 +138,28 @@ func TestConfigIsReadWithoutItsSecrets(t *testing.T) {
 		t.Fatalf("services = %+v", s)
 	}
 }
+
+// A two-copy app reads as the copy that serves now, never as its template unit: systemd
+// refuses a template name, and one in the list makes it answer nothing for every app.
+func TestTwoCopyAppsResolveToTheServingCopy(t *testing.T) {
+	dir := t.TempDir()
+	old := configPath
+	configPath = filepath.Join(dir, "deploy-config.json")
+	defer func() { configPath = old }()
+	os.WriteFile(configPath, []byte(`{"services":[
+	  {"name":"cart","unit":"cart@.service","slots":true,"target":"`+dir+`/cart/app.jar","health_url":"http://localhost:8280/actuator/health"},
+	  {"name":"vps-health","unit":"vps-health.service","target":"/opt/vps-health/vps-health","health_url":"http://127.0.0.1:8200/version"}]}`), 0o600)
+	os.MkdirAll(filepath.Join(dir, "cart"), 0o755)
+	Load()
+	s := Get().Services
+	if s[0].Unit != "cart@a.service" || s[0].HealthURL != "http://localhost:8280/actuator/health" {
+		t.Errorf("copy a: %s %s", s[0].Unit, s[0].HealthURL)
+	}
+	if s[1].Unit != "vps-health.service" {
+		t.Errorf("a one-copy app changed: %s", s[1].Unit)
+	}
+	os.WriteFile(filepath.Join(dir, "cart", ".active-slot"), []byte("b\n"), 0o644)
+	if s := Get().Services[0]; s.Unit != "cart@b.service" || s.HealthURL != "http://localhost:8285/actuator/health" {
+		t.Errorf("copy b: %s %s", s.Unit, s.HealthURL)
+	}
+}
