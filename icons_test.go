@@ -105,7 +105,7 @@ func TestIconsKeptUnderTheSetVersion(t *testing.T) {
 
 	setOf := func() string {
 		t.Helper()
-		page := string(withBadge([]byte(`<script src="/dom.js"></script></body>`)))
+		page := string(withFit([]byte(`<script src="/dom.js"></script></body>`)))
 		i := strings.Index(page, "icons=")
 		if i < 0 {
 			t.Fatalf("the page does not carry the icon set's version: %s", page)
