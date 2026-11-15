@@ -1384,8 +1384,11 @@ function apply(d) {
 function setConn(live, text) {
   setClass($('conn'), 'pill ' + (live ? 'live' : 'stale'));
   setText($('conn-t'), text);
-  connLost = !live; slideHome(heroShow);
+  // Before the first reading there is nothing to lose yet: no "lost" card at start-up.
+  connLost = !live && everLive; slideHome(heroShow);
 }
+// What the pill says while there is no stream: start-up only ever "connects".
+const waitText = () => everLive ? 'reconnecting…' : 'connecting…';
 // The verdict card shows only when it has something to say: a problem, or the
 // live stream lost. Before the first reading it stays hidden too, so a good
 // start doesn't show a card and then take it away; but a problem shown in the
@@ -1623,7 +1626,7 @@ function slideHome(render) {
 // changed, the request stays open and silent, so no error comes and the page
 // waits for ever on its placeholders. So a stream that has been quiet too long
 // is dropped and opened again, and coming back to the app checks at once.
-let src = null, lastFrame = 0, lastData = Date.now(), stuckMs = 0;
+let src = null, lastFrame = 0, lastData = Date.now(), stuckMs = 0, everLive = false;
 const QUIET_MS = 4000;
 function connect() {
   if (src) src.close();
@@ -1631,15 +1634,18 @@ function connect() {
   lastFrame = Date.now();   // the clock starts at opening: one that never answers counts too
   src.onopen = () => setConn(true, 'live');
   src.onerror = () => {
-    setConn(false, 'reconnecting…');
+    setConn(false, waitText());
     src.close();
-    lastFrame = Date.now() - QUIET_MS + 3000;   // the watchdog opens it again in 3 s
+    // The watchdog opens it again in 3 s; at start-up, while the phone's network
+    // wakes, already after 1 s.
+    lastFrame = Date.now() - QUIET_MS + (everLive ? 3000 : 1000);
   };
   src.onmessage = (e) => {
     lastFrame = lastData = Date.now();
     stuckMs = 0;
+    everLive = true;
     setConn(true, 'live');
-    try { apply(JSON.parse(e.data)); } catch (_) { /* skip a malformed frame */ }
+    try { const d = JSON.parse(e.data); apply(d); rememberFrame(d); } catch (_) { /* skip a malformed frame */ }
   };
 }
 // Reopening the home-screen app after a long while could leave it on
@@ -1662,7 +1668,7 @@ const revive = () => {
   }
   const quiet = Date.now() - lastFrame;
   if (quiet <= (document.hidden ? 30000 : QUIET_MS)) return;
-  if (src && src.readyState !== EventSource.CLOSED) setConn(false, 'reconnecting…');
+  if (src && src.readyState !== EventSource.CLOSED) setConn(false, waitText());
   connect();
 };
 setInterval(revive, 1000);
@@ -1674,6 +1680,25 @@ const comeBack = () => {
 document.addEventListener('visibilitychange', comeBack);
 window.addEventListener('pageshow', comeBack);
 window.addEventListener('focus', comeBack);
+
+// The last reading is kept too, so a start-up draws the figures as last seen in
+// its first frame instead of grey placeholders, with the pill on "connecting…";
+// the first live reading then replaces them in place, about a second later.
+// Kept for 30 minutes: older figures say more about then than about now.
+const FRAME_KEY = 'health-frame', FRAME_KEEP = 30 * 60 * 1000;
+let frameKeptAt = 0;
+function rememberFrame(d, now = Date.now()) {
+  if (now - frameKeptAt < 15000) return;   // ~10 KB: written every 15 s, not every second
+  frameKeptAt = now;
+  try { localStorage.setItem(FRAME_KEY, JSON.stringify({ at: now, d })); } catch (_) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && F && everLive) { frameKeptAt = 0; rememberFrame(F); } });
+function frameFromMemory() {
+  let c = null;
+  try { c = JSON.parse(localStorage.getItem(FRAME_KEY)); } catch (_) {}
+  if (!c || !c.d || !(Date.now() - c.at < FRAME_KEEP) || F) return;
+  try { F = c.d; renderAll(); } catch (_) { F = null; }
+}
 
 // Release versions are only for whoever can act on them; anonymous visitors get
 // a 401 here and simply see no version.
@@ -1689,6 +1714,7 @@ async function loadDeployInfo() {
 ringsScaffold();
 heroFromMemory();
 renderClaude();
+frameFromMemory();
 loadDeployInfo();
 setInterval(loadDeployInfo, 60000);
 connect();
