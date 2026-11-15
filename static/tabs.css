@@ -20,10 +20,10 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
    link's background, so the text never moves or squashes. On a tab switch it
    slides from the tapped moment, not once the new page has arrived: nav.js moves
    it (pillTo, called by spa.js) and the next page's pill carries on the same
-   slide, so it never waits on the network or starts over. Only the page body
-   takes part in spa.js's view transition (root has no name, the header has
-   none), so the shell stays live and still. Anyone who asks for less motion
-   just switches. */
+   slide, so it never waits on the network or starts over. In spa.js's view
+   transition the root has no name, so the shell stays live; the old page body is
+   held as a picture, and the bar is drawn live on its own layer above it, never
+   moved or faded. Anyone who asks for less motion just switches. */
 @view-transition { navigation: auto; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 :root { view-transition-name:none; }

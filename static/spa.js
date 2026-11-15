@@ -231,21 +231,22 @@
       }
     };
 
-    // Switching tabs runs a view transition. The pages leave their root out of
-    // it (see "Tab pill" in their CSS), so the shell, tab pill included, stays
-    // live and still. The old page stays up as a still picture until
-    // the new tab's cards are drawn; then each new card glides from where the
-    // card before it in reading order sat, at that card's size, into its own
-    // place, while the old picture fades away (see "Card morph" below). The swap
-    // itself runs straight away, never waiting for the new page's data: the
-    // phone's browser keeps drawing the page during such a wait, which showed an
-    // empty screen.
+    // Switching tabs runs a view transition, only to keep the old page up as a
+    // still picture until the new tab is ready: its first data in, its cards drawn
+    // and holding still, its icons loaded. Then the new tab is simply there, as an
+    // iPhone tab bar switches, with the old picture gone in a few frames; nothing
+    // slides or fades in. The pages leave their root out of it (see "Tab pill" in
+    // tabs.css), and the tab bar and version badge get layers of their own above
+    // the picture, so the shell stays live and still: the bar used to vanish under
+    // the picture whenever the old page had content beneath it. The swap itself
+    // runs straight away, never waiting for the new page's data: the phone's
+    // browser keeps drawing the page during such a wait, which showed an empty
+    // screen.
     if (fromClick) history.replaceState({ spa: true }, '', url);
     if (document.startViewTransition && document.querySelector('.navpill') &&
         !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       try {
         const page = document.getElementById('page');
-        const before = cardsOnScreen().map(el => el.getBoundingClientRect());
         if (page) page.style.viewTransitionName = 'tx-page';
         txRules.textContent = '';
         wait = true;
@@ -254,7 +255,7 @@
         // already running through it jumped half its way at once.
         let drawn;
         window.spaDrawn = new Promise((res) => { drawn = res; });
-        const vt = document.startViewTransition(() => { swap(); morphCards(before); });
+        const vt = document.startViewTransition(() => { swap(); whenReady(); });
         vt.finished.finally(() => { txRules.textContent = ''; });
         vt.ready.then(() => requestAnimationFrame(() => drawn()), () => drawn());
         return;
@@ -267,10 +268,10 @@
   const txRules = document.createElement('style');
   txRules.id = 'spa-tx-rules';
 
-  // ---- Card morph ----
+  // ---- When the new tab is ready ----
   // A card is anything in the page with rounded corners and a fill, border or
-  // shadow of its own; the search stops at the first card down each branch, so
-  // cards inside cards are carried along by their parent.
+  // shadow of its own; the search stops at the first card down each branch.
+  // The cards on screen standing still is how the page says it has drawn.
   const MAX = 24;
   function isCard(el) {
     const cs = getComputedStyle(el);
@@ -295,24 +296,29 @@
     walk(page);
     return out;
   }
-  // Waits (at most 700ms) for the new page's first data to arrive and its cards
-  // to be drawn and hold still,
-  // then moves each one in from the old card at the same place in reading order:
-  // it starts at that card's spot, cut down to its size, and opens out into its
-  // own place as it lands, so nothing is ever stretched. Cards with no partner
-  // rise in where they are. Cards drawn later still, within the first moments,
-  // rise in too. (Native timers: the page's own are torn down on the way out.)
-  function morphCards(before) {
+  // An icon on screen still on its way: not loaded yet, or loaded and about to be
+  // shown (dom.js's setIcon shows an app's icon once it has loaded). One that
+  // failed stays hidden, so it holds nothing up.
+  function iconsPending(page) {
+    const vh = window.innerHeight;
+    for (const img of page.querySelectorAll('img[src]')) {
+      if (img.complete && !(img.hidden && img.naturalWidth > 0)) continue;
+      const r = (img.hidden ? img.parentElement : img).getBoundingClientRect();
+      if (r.bottom > 0 && r.top < vh) return true;
+    }
+    return false;
+  }
+  // Waits (at most 700ms) for the new page's first data to arrive, its cards to
+  // be drawn and hold still, and its icons to be in, then lets the old picture
+  // go. Until then the new page stays hidden, or it would show through the gaps
+  // between the old page's cards. (Native timers: the page's own are torn down
+  // on the way out.)
+  function whenReady() {
     const page = document.getElementById('page');
-    const seen = new WeakSet();
     const t0 = performance.now();
-    const ease = 'cubic-bezier(.2,.8,.2,1)';
-    let last = '', still = 0, n = 0, released = false;
-    // The new page stays hidden while it waits, or it would show through the
-    // gaps between the old page's cards.
+    let last = '', still = 0;
     if (page) page.style.opacity = '0';
     const release = () => {
-      released = true;
       waiting = null;
       if (page) page.style.opacity = '';
       // Swapping the old picture's animation in a style sheet: a script
@@ -322,41 +328,12 @@
     };
     const tick = () => {
       if (document.getElementById('page') !== page) return; // already left again
-      const cards = cardsOnScreen();
-      if (!released) {
-        // Still = the same cards in the same places, with no answer outstanding.
-        const sig = cards.map((el) => { const r = el.getBoundingClientRect(); return Math.round(r.top) + ',' + Math.round(r.height); }).join(';');
-        still = cards.length > 0 && sig === last && !(waiting && waiting.n > 0) ? still + 1 : 0;
-        last = sig;
-        if (still < 2 && performance.now() - t0 < 700) { _setTimeout(tick, 16); return; }
-        release();
-      }
-      cards.forEach((el) => {
-        if (seen.has(el)) return;
-        seen.add(el);
-        if (!el.animate) return;
-        const i = n++;
-        // All partnered cards move together: staggering them makes cards that
-        // have landed get crossed by ones still on their way.
-        // A card whose partner sat far away rises in instead: a long slide
-        // drags it across the cards around it.
-        const r = el.getBoundingClientRect();
-        const was = before[i] && Math.hypot(before[i].left - r.left, before[i].top - r.top) < 140 ? before[i] : null;
-        const delay = was ? 0 : 60 + Math.min(i * 14, 100);
-        if (was) {
-          const rad = getComputedStyle(el).borderTopLeftRadius;
-          const cut = `inset(0 ${Math.max(0, r.width - was.width)}px ${Math.max(0, r.height - was.height)}px 0 round ${rad})`;
-          el.animate([
-            { translate: `${was.left - r.left}px ${was.top - r.top}px`, clipPath: cut },
-            { translate: '0 0', clipPath: `inset(0 0 0 0 round ${rad})` }],
-            { duration: 320, easing: ease, fill: 'backwards' });
-          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out', fill: 'backwards' });
-        } else {
-          el.animate([{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }],
-            { duration: 260, delay, easing: ease, fill: 'backwards' });
-        }
-      });
-      if (performance.now() - t0 < 900) _setTimeout(tick, 16);
+      // Still = the same cards in the same places, no answer outstanding, every icon in.
+      const sig = cardsOnScreen().map((el) => { const r = el.getBoundingClientRect(); return Math.round(r.top) + ',' + Math.round(r.height); }).join(';');
+      still = sig && sig === last && !(waiting && waiting.n > 0) && !(page && iconsPending(page)) ? still + 1 : 0;
+      last = sig;
+      if (still < 2 && performance.now() - t0 < 700) { _setTimeout(tick, 16); return; }
+      release();
     };
     tick();
   }
@@ -370,6 +347,11 @@
     #osmosis-ver { view-transition-name: tx-badge; }
     ::view-transition-group(tx-badge), ::view-transition-new(tx-badge) { animation: none; }
     ::view-transition-old(tx-badge) { display: none; }
+    /* The tab bar too: drawn live above the old page's picture, never under it,
+       and never moved, faded or swapped for a picture of itself. */
+    header.console .nav { view-transition-name: tx-bar; }
+    ::view-transition-group(tx-bar), ::view-transition-new(tx-bar) { animation: none; }
+    ::view-transition-old(tx-bar) { display: none; }
     @keyframes spa-tx-hold { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes spa-tx-out { to { opacity: 0; } }
   `;

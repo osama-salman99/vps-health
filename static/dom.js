@@ -113,6 +113,9 @@ function setIcon(img, name) {
   img.onload = () => { img.hidden = false; };
   img.onerror = () => { img.hidden = true; };
   img.setAttribute('src', src);
+  // An icon the browser already holds is complete at once: show it with its tile,
+  // not a moment after (on a tab switch the tile was drawn first, its icon later).
+  if (img.complete && img.naturalWidth > 0) img.hidden = false;
 }
 
 // Glides a layout change instead of letting it snap. Each element in `els` is
