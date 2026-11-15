@@ -26,10 +26,12 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // ---------- the offers ----------
 // data: the last good reply from /api/hetzner. Fetched once by warm() and again
 // on every mount; rebuilt only when the reply's text changed.
+// quiet: a refresh of offers already drawn, which a tab switch need not wait for (spa.js).
 let data = null, fetching = null;
-function fetchOffers(priority) {
+function fetchOffers(priority, quiet = false) {
   if (fetching) return fetching;
-  fetching = fetch('/api/hetzner', { cache: 'no-store', credentials: 'same-origin', priority })
+  const early = window.takeEarlyOffers && window.takeEarlyOffers();   // asked for in <head> on a direct open (nav.js)
+  fetching = (early || fetch('/api/hetzner', { cache: 'no-store', credentials: 'same-origin', priority, spaWait: !quiet }))
     .then(r => { if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error('offers ' + r.status); return r.json(); })
     .then(d => {
       const offers = (d.offers || []).filter(o => o.price > 0 && o.km > 0 && o.spec > 0 && o.loc && o.city);
@@ -38,6 +40,7 @@ function fetchOffers(priority) {
       data = { key, offers, ours: offers.find(o => o.ours) || null };
       return data;
     })
+    .then(d => { d.at = Date.now(); return d; })
     .finally(() => { fetching = null; });
   return fetching;
 }
@@ -321,6 +324,9 @@ export function mount(stage) {
       if (!w.orbit.touched) w.orbit.fit(w.box, stage.clientWidth || 360, stage.clientHeight || 400, camera, w.labels);
     }
     labelsEl.replaceChildren(...w.spans);
+    // Islands that arrive after the card was shown (opened straight on the tab) fade in, not pop.
+    if (m.fade) { m.fade = false; if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      for (const el of [renderer.domElement, labelsEl]) el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' }); }
     if (!w.orbit.touched) w.orbit.autoUntil = performance.now() + 7000;
     clearSel();
     m.note(lost ? 'The 3D view stopped. Reload the page to bring it back.' : '');
@@ -418,7 +424,9 @@ export function mount(stage) {
   // The offers again: at once (the warm copy may be an hour old), then every ten minutes while the tab is open.
   async function load() {
     try {
-      await fetchOffers('high');
+      // Offers fetched in the last ten minutes are drawn at once (below) and only refreshed here,
+      // so switching to the tab doesn't wait on the network for them; older ones are waited for.
+      await fetchOffers('high', !!(data && data.ours && Date.now() - data.at < 600000));
       if (mounted !== m) return;
       if (!data.ours) { m.note('No offers yet: the hourly check has not run.'); return; }
       show();
@@ -464,7 +472,8 @@ export function mount(stage) {
   stage.prepend(renderer.domElement);
   m.ro = new ResizeObserver(resize); m.ro.observe(stage); resize();
   if (data && data.ours) { show(); }
-  else if (!data) setTimeout(() => { if (mounted === m && !view) m.note('Loading the islands…'); }, 600);
+  else m.fade = true;
+  if (!data) setTimeout(() => { if (mounted === m && !view) m.note('Loading the islands…'); }, 600);
   load();
   m.timer = setInterval(load, 10 * 60 * 1000);
   m.raf = requestAnimationFrame(loop);

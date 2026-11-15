@@ -77,8 +77,10 @@
     let once = false;
     return () => { if (once) return; once = true; _setTimeout(() => { w.n--; }, 0); };
   };
+  // A request that only refreshes what the tab already shows says so ({ spaWait: false }, as a
+  // stream can), and the switch doesn't wait for it.
   if (_fetch) window.fetch = (...a) => {
-    const done = track();
+    const done = a[1] && a[1].spaWait === false ? () => {} : track();
     return _fetch(...a).then((r) => {
       if (!r.ok) { done(); return r; }
       for (const k of ['json', 'text']) {

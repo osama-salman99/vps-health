@@ -61,6 +61,21 @@ function navIcons(nav) {
 const ISLANDS_MODULE = '/islands.js' + ((document.currentScript && new URL(document.currentScript.src, location.href).search) || '');
 const THREE_MODULE = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';   // the URL islands.js imports
 function loadIslands() { return import(ISLANDS_MODULE); }
+// Opened straight on the Hetzner tab (a reload, or iOS bringing back a page it had dropped), nothing
+// was warmed. Each step waited for the one before: the page, then islands.js, then three.js it
+// imports, then the offers asked for once the module ran - 1.8 s from first paint to the islands on
+// a phone-speed processor. This script runs in <head>, once per document, so here the two modules and
+// the offers all start together, at full priority; islands.js picks the offers up (takeEarlyOffers).
+let earlyOffers = null;
+if (location.pathname === '/hetzner') {
+  for (const href of [THREE_MODULE, ISLANDS_MODULE]) {
+    const l = document.createElement('link');
+    l.rel = 'modulepreload'; l.href = href; l.setAttribute('fetchpriority', 'high');
+    document.head.appendChild(l);
+  }
+  if (window.fetch) earlyOffers = fetch('/api/hetzner', { cache: 'no-store', credentials: 'same-origin', priority: 'high' });
+}
+function takeEarlyOffers() { const p = earlyOffers; earlyOffers = null; return p; }
 let islandsWarmed = false;
 function warmIslands() {
   if (islandsWarmed) return;
