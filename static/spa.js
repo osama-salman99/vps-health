@@ -93,6 +93,9 @@
     const Wrapped = window.EventSource;
     window.EventSource = function (url, cfg) {
       const es = new Wrapped(url, cfg);
+      // A stream whose first word only refines a page already drawn says so, and the
+      // switch doesn't wait for it (the Pi's live line takes 1.3 s to start).
+      if (cfg && cfg.spaWait === false) return es;
       const done = track();
       es.addEventListener('message', done, { once: true });
       es.addEventListener('error', done, { once: true });

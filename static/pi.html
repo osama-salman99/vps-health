@@ -722,7 +722,8 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
   // The live stream runs only while the tab is in view, so a phone in a pocket doesn't keep the Pi busy.
   function stream() {
     if (es || document.hidden) return;
-    es = new EventSource('/api/pi/live');
+    // spaWait: the page is drawn from /api/pi; the live line, slow to start, only refines it.
+    es = new EventSource('/api/pi/live', { spaWait: false });
     esAt = Date.now();
     es.onmessage = (e) => { esAt = Date.now(); try { live = JSON.parse(e.data); liveAt = Date.now(); render(); } catch (_) {} };
     es.addEventListener('ping', () => { esAt = Date.now(); });

@@ -3,8 +3,10 @@ package pi
 // The Pi tab's live readings. While at least one page has /api/pi/live open,
 // one ssh to the Pi runs pi-status in its "live" mode, which prints the quick
 // readings (CPU, load, temperature, memory, network) once a second, and every
-// line goes to every open page. The last page to leave stops it, so the Pi is
-// only asked for this while someone is looking.
+// line goes to every open page. It stops a minute after the last page leaves, so
+// the Pi is only asked for this while someone is looking, and coming back to the
+// tab within that minute shows the newest reading at once instead of waiting
+// for a fresh ssh and the Pi's one-second CPU sample (about 1.3 s).
 
 import (
 	"bufio"
@@ -38,7 +40,11 @@ var (
 	liveSubs = map[chan []byte]struct{}{}
 	liveStop context.CancelFunc // set while the ssh loop runs
 	liveLast []byte             // the newest line, sent first to a page that joins
+	liveIdle *time.Timer        // set while the stream runs on with no page, about to stop
 )
+
+// liveLinger is how long the stream runs on after the last page left; swappable for tests.
+var liveLinger = time.Minute
 
 // liveStreamer runs one live ssh until ctx ends, handing each line on; swappable for tests.
 var liveStreamer = streamPi
@@ -48,6 +54,10 @@ func subscribe() chan []byte {
 	liveMu.Lock()
 	defer liveMu.Unlock()
 	liveSubs[ch] = struct{}{}
+	if liveIdle != nil {
+		liveIdle.Stop()
+		liveIdle = nil
+	}
 	if liveLast != nil {
 		ch <- liveLast
 	}
@@ -63,9 +73,19 @@ func unsubscribe(ch chan []byte) {
 	liveMu.Lock()
 	defer liveMu.Unlock()
 	delete(liveSubs, ch)
-	if len(liveSubs) == 0 && liveStop != nil {
-		liveStop()
-		liveStop, liveLast = nil, nil
+	if len(liveSubs) == 0 && liveStop != nil && liveIdle == nil {
+		var t *time.Timer
+		t = time.AfterFunc(liveLinger, func() {
+			liveMu.Lock()
+			defer liveMu.Unlock()
+			if liveIdle != t || len(liveSubs) != 0 {
+				return // a page came back meanwhile
+			}
+			liveIdle = nil
+			liveStop()
+			liveStop, liveLast = nil, nil
+		})
+		liveIdle = t
 	}
 }
 
