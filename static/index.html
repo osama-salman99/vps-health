@@ -549,6 +549,9 @@ body.scrolling .ring .bar i { transition:none; }
 .c-claude { display:flex; align-items:center; gap:14px; width:100%; padding:12px 14px 12px 12px; color:var(--ink);
   transition:background-color .15s, transform .12s; }
 .c-claude[hidden] { display:none; }
+/* Remembered numbers, drawn before the fresh ones come: faded until then. */
+.c-claude .c-ring, .c-claude .c-q b { transition:opacity .2s ease-out; }
+.c-claude.stale .c-ring, .c-claude.stale .c-q b { opacity:.5; }
 .c-claude:active { transform:scale(.99); background:var(--panel-2); transition-duration:60ms; }
 @media (hover: hover) and (pointer: fine) { .c-claude:hover { background:var(--panel-2); } }
 .c-ring { width:58px; height:58px; flex:none; display:grid; }
@@ -787,12 +790,14 @@ function setPct(el, v) { if (el.style.getPropertyValue('--p') !== v) el.style.se
 
 /* ── state ───────────────────────────────────────────────── */
 let F = null;          // the latest frame from /events
-// The latest Claude quota from /api/limits. The last one seen (if under 10 minutes
-// old) is drawn at once, so the Claude card comes with the first reading instead of
-// arriving a moment later and pushing the apps down.
+// The latest Claude quota from /api/limits. The last one seen (up to a week old) is
+// drawn as the page opens, before the first reading, so the card is in place from the
+// first frame instead of arriving a moment later and pushing the apps down 94 px. One
+// over 10 minutes old is drawn faded (stale) until the fresh numbers come.
 const LIMITS_KEY = 'health-limits';
 let L = (() => {
-  try { const c = JSON.parse(localStorage.getItem(LIMITS_KEY)); return c && Date.now() - c.at < 600000 ? c.L : null; } catch (_) { return null; }
+  try { const c = JSON.parse(localStorage.getItem(LIMITS_KEY)), age = c ? Date.now() - c.at : Infinity;
+    return age < 7 * 86400000 ? Object.assign(c.L, { stale: age > 600000 }) : null; } catch (_) { return null; }
 })();
 let PI = null, PISP = null; // the home Pi (/api/pi) and its speed tests (/api/pi/speed)
 let deployInfo = {};   // release per service from /api/status (signed-in owner only)
@@ -1002,7 +1007,10 @@ const claudeMark = () => navMark('/claude', 'cl');
 function renderClaude() {
   const el = $('claude');
   if (!L || !(L.fetched > 0)) { setHidden(el, true); return; }
-  const l5 = left(L.five_h), lw = left(L.seven_d), now = Date.now() / 1000;
+  const now = Date.now() / 1000;
+  // A remembered window whose reset has passed has started again in full.
+  const leftOf = w => L.stale && w && w.reset < now ? 100 : left(w);
+  const l5 = leftOf(L.five_h), lw = leftOf(L.seven_d);
   const circ = r => 2 * Math.PI * r;
   const arc = (r, cls, w) => `<circle class="trk" cx="32" cy="32" r="${r}" stroke-width="${w}"/><circle class="${cls}" cx="32" cy="32" r="${r}" stroke-width="${w}"/>`;
   // Built once and then only filled in, so the arcs ease to a new value instead of being redrawn.
@@ -1018,8 +1026,9 @@ function renderClaude() {
   for (const [b, c, l, w] of [[b5, c5, l5, L.five_h], [bw, cw, lw, L.seven_d]]) {
     setClass(b, quotaLvl(l));
     setText(b.firstChild, l + '%');
-    setText(c.querySelector('.cx'), dur(w.reset - now));
+    setText(c.querySelector('.cx'), w && w.reset > now ? dur(w.reset - now) : '');
   }
+  el.classList.toggle('stale', !!L.stale);
   setHidden(el, false);
 }
 
@@ -1434,7 +1443,7 @@ function slideHome(render) {
       if (!r.ok) return;
       L = await r.json();
       try { localStorage.setItem(LIMITS_KEY, JSON.stringify({ at: Date.now(), L })); } catch (_) {}
-      renderAll();
+      if (F) renderAll(); else renderClaude();   // before the first reading: the card alone, in place
     } catch (_) {}
   };
   load();
@@ -1677,6 +1686,7 @@ async function loadDeployInfo() {
 
 ringsScaffold();
 heroFromMemory();
+renderClaude();
 loadDeployInfo();
 setInterval(loadDeployInfo, 60000);
 connect();
