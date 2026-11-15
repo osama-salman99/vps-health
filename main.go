@@ -17,7 +17,7 @@ import (
 	"github.com/osama-salman99/vps-health/authz"
 	"github.com/osama-salman99/vps-health/canary"
 	"github.com/osama-salman99/vps-health/collector"
-	"github.com/osama-salman99/vps-health/deployer"
+	"github.com/osama-salman99/vps-health/deploys"
 	"github.com/osama-salman99/vps-health/ntfy"
 	"github.com/osama-salman99/vps-health/otel"
 	"github.com/osama-salman99/vps-health/pi"
@@ -87,22 +87,11 @@ func withBadge(data []byte) []byte {
 }
 
 func main() {
-	// Load first: the collector reads the deployer's service list, so an empty
-	// config here would mean a dashboard with no services on it.
-	deployer.Load()
-	// If the self-check had to restore this binary after a bad release, record it.
-	deployer.CheckSelfRollback()
-
-	// The build-failure watchdog is a systemd unit, so the config toggle only
-	// means anything if something reconciles it — at boot, and on every save.
-	deployer.OnSave = func(c deployer.Config) { watchdog.SetBuildWatchdog(c.WatchdogEnabled) }
-	// Only while Health deploys: once /etc/osmosis/deployer says "deploy", the unit is
-	// Deploy's to keep in line (see deployer/mode.go).
-	if deployer.Active() {
-		go watchdog.SetBuildWatchdog(deployer.Get().WatchdogEnabled)
-	}
-	// Deploy saves the config while it is in charge; pick its changes up from the file.
-	go deployer.WatchConfig(15 * time.Second)
+	// Load first: the collector reads Deploy's app list, so an empty list here would
+	// mean a dashboard with no services on it. Deploy (deploy.example.test) installs
+	// every release; Health only shows what it does (see package deploys).
+	deploys.Load()
+	go deploys.Watch(15 * time.Second)
 
 	// Open the dashboard's port before anything polls. The first service check runs
 	// at once and includes this service, which would otherwise find nothing listening
@@ -116,8 +105,6 @@ func main() {
 
 	go collector.Run()
 	go watchdog.Run()
-	go deployer.Poll()
-	go deployer.PollBuilds()
 
 	// Ingest Claude Code's own OpenTelemetry: the sessions run inside the Coder
 	// container and export to the host across the docker bridge, so this listener
@@ -145,7 +132,6 @@ func main() {
 	// Ask the session controller what each session is called, so the Claude page
 	// can list "Health" rather than a piece of a random id.
 	go telemetry.RunSessionNames(time.Minute)
-	deployer.SessionName = telemetry.NameForLink
 
 	// Watch the portal APIs' published OpenAPI specs and page on a contract change
 	// (e.g. a newly-required parameter) before it breaks a live application.
@@ -244,11 +230,8 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	view("/api/push/key", push.HandleKey)
 	deploy("/api/push/subscription", push.HandleSubscription)
 
-	// GitHub calls this; it authenticates with an HMAC signature, not a session.
-	mux.Public("/hooks/github", deployer.HandleWebhook)
-
 	// No local login — /logout clears the shared cookie and returns to auth.example.test.
-	mux.Public("/logout", deployer.HandleLogout)
+	mux.Public("/logout", deploys.HandleLogout)
 
 	// The Claude Code telemetry page and its data feed.
 	view("/claude", serveStaticFile("static/claude.html", "text/html; charset=utf-8"))
@@ -276,28 +259,20 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	view("/api/pi/live", pi.HandleLive)
 	view("/api/pi/speed", pi.HandleSpeed)
 
-	// Builds tab: every recorded push, from commit to live.
-	view("/builds", serveStaticFile("static/builds.html", "text/html; charset=utf-8"))
-
-	// Config tab and the deployer. The config holds the GitHub token and the webhook
-	// secret, so even reading it needs deploy.
-	view("/config", serveStaticFile("static/config.html", "text/html; charset=utf-8"))
-	deploy("/api/config", deployer.HandleConfig)
-	view("/api/status", deployer.HandleStatus)
-	view("/api/pipelines", deployer.HandlePipelines)
-	view("/api/deploy-metrics", deployer.HandleDeployMetrics)
-	deploy("/api/redeploy/", deployer.HandleRedeploy)
+	// Deploys, read from Deploy: each app's release state, and the pushes that failed.
+	// Builds, configs, retries and the full push list live at deploy.example.test.
+	view("/api/status", deploys.HandleStatus)
+	view("/api/pipelines", deploys.HandlePipelines)
 	deploy("/api/warnings-seen/", collector.HandleWarningsSeen)
-	deploy("/api/decommission/", deployer.HandleDecommission)
 
 	// Public, CORS-enabled fleet health for the example.test launcher, which fetches it
 	// cross-origin without credentials — one of the two data routes NOT behind the
 	// login (the other is /api/services below; minimal: id/url/up only).
-	mux.Public("/api/fleet", deployer.HandleFleet)
+	mux.Public("/api/fleet", deploys.HandleFleet)
 
 	// Public, CORS-enabled enabled/disabled state per service — lets a consumer
 	// tell "switched off on purpose" apart from "down" (fleet omits disabled).
-	mux.Public("/api/services", deployer.HandleServices)
+	mux.Public("/api/services", deploys.HandleServices)
 
 	// The QA-reports dashboard (/cleanup, /cleanup/report, /api/qa-reports) was
 	// retired 2026-08-09 along with the QA nav tab: the agent that wrote those

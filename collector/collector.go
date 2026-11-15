@@ -4,7 +4,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/osama-salman99/vps-health/deployer"
+	"github.com/osama-salman99/vps-health/deploys"
 	"github.com/osama-salman99/vps-health/metrics"
 )
 
@@ -64,7 +64,7 @@ func Latest() (Snapshot, bool) {
 // the apps from the deployer config means the dashboard cannot drift out of sync
 // with what actually gets deployed — add a service there and it shows up here.
 func serviceTargets() []metrics.ServiceTarget {
-	apps := deployer.Get().Services
+	apps := deploys.Get().Services
 	targets := make([]metrics.ServiceTarget, 0, len(apps)+len(infraServices))
 	for _, s := range apps {
 		targets = append(targets, metrics.ServiceTarget{
@@ -87,9 +87,9 @@ func serviceTargets() []metrics.ServiceTarget {
 // deploy that was running at either end of it could have restarted the unit while
 // it was being read. Both ends count; requiring the deploy to still be running
 // when the probe returns would let a short one land a red card anyway.
-func markDeploying(statuses []metrics.ServiceStatus, atStart map[string]deployer.InFlight) {
+func markDeploying(statuses []metrics.ServiceStatus, atStart map[string]deploys.InFlight) {
 	for i := range statuses {
-		d, ok := deployer.Deploying(statuses[i].Name)
+		d, ok := deploys.Deploying(statuses[i].Name)
 		if !ok {
 			d, ok = atStart[statuses[i].Name]
 		}
@@ -121,7 +121,7 @@ func runServices() {
 	var prevAt time.Time
 
 	update := func() {
-		atStart := deployer.DeployingAll()
+		atStart := deploys.DeployingAll()
 		statuses := metrics.ReadServiceStatuses(serviceTargets())
 		markDeploying(statuses, atStart)
 		statuses = append(statuses, metrics.ReadContainer(workspace))

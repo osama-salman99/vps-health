@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/osama-salman99/vps-health/deployer"
+	"github.com/osama-salman99/vps-health/deploys"
 )
 
 func getIcon(t *testing.T, name string) (int, string) {
@@ -32,7 +32,7 @@ func TestCardIconFollowsFavicon(t *testing.T) {
 		w.Write([]byte(favicon))
 	}))
 	defer app.Close()
-	services := []deployer.Service{
+	services := []deploys.Service{
 		{Name: "care", Enabled: true, HealthURL: strings.Replace(app.URL, "127.0.0.1", "localhost", 1) + "/actuator/health"},
 		{Name: "osmosis-auth", Enabled: true, PublicURL: app.URL + "/nothing-here"},
 	}
@@ -71,7 +71,7 @@ func TestCardIconRejectsNonSVG(t *testing.T) {
 		w.Write([]byte("<html>login</html>"))
 	}))
 	defer app.Close()
-	syncIcons([]deployer.Service{{Name: "care", Enabled: true, PublicURL: app.URL}})
+	syncIcons([]deploys.Service{{Name: "care", Enabled: true, PublicURL: app.URL}})
 	if code, body := getIcon(t, "care"); code != http.StatusNotFound {
 		t.Fatalf("a non-SVG reply became an icon (code %d): %q", code, body)
 	}

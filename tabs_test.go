@@ -8,7 +8,7 @@ import (
 // Every tab page loads the one shared tab bar, and each deploy's pages point at
 // that deploy's copy (the edge caches CSS for hours).
 func TestPagesShareTabsCSS(t *testing.T) {
-	for _, page := range []string{"index", "claude", "pi", "hetzner", "builds", "config"} {
+	for _, page := range []string{"index", "claude", "pi", "hetzner"} {
 		data, err := staticFS.ReadFile("static/" + page + ".html")
 		if err != nil {
 			t.Fatal(err)

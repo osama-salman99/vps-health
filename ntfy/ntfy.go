@@ -37,11 +37,7 @@ var Push func(title, message, link string) bool
 // package so an error line is still attributable after unification. Errors are
 // logged, never fatal — a dropped alert must not take down the caller.
 func Send(logPrefix, title, message, tag, priority string) {
-	link := "/"
-	if logPrefix == "deployer" {
-		link = "/config"
-	}
-	SendLink(logPrefix, title, message, tag, priority, link)
+	SendLink(logPrefix, title, message, tag, priority, "/")
 }
 
 // SendLink is Send with the page a tap on the alert opens, for an alert whose

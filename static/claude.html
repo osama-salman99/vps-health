@@ -123,8 +123,7 @@ header.console .host { color:var(--ink-faint); font-size:.78rem; font-family:var
   header.console { background:#0e1411; }
 }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
-/* The tabs are icons (nav.js draws them). They sit on the left, and Configs
-   alone on the right. */
+/* The tabs are icons (nav.js draws them). Builds and configs live at deploy.example.test. */
 .wordmark { position:relative; }
 .wordmark::before { content:''; position:absolute; inset:-9px 0; } /* 44pt tall to a finger */
 body { height:100vh; height:100dvh; overflow:hidden; margin:0; }
@@ -399,8 +398,6 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
       <a class="navlink current" href="/claude">Claude</a>
       <a class="navlink" href="/hetzner">Hetzner</a>
       <a class="navlink" href="/pi">Pi</a>
-      <a class="navlink" href="/builds">Pipelines</a>
-      <a class="navlink" href="/config">Configs</a>
     <script>navPill(); // the tab pill — see nav.js</script>
     </div>
   </header>

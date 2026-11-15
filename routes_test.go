@@ -27,18 +27,17 @@ var wantRoutes = map[string]string{
 	// Pages, reads and live feeds; any other method on them needs deploy.
 	"/": "view", "/events": "view", "/claude": "view", "/api/claude": "view", "/api/limits": "view",
 	"/hetzner": "view", "/api/hetzner": "view", "/pi": "view", "/api/pi": "view", "/api/pi/live": "view",
-	"/api/pi/speed": "view", "/pi-rules.js": "view", "/builds": "view", "/config": "view", "/api/status": "view",
-	"/api/pipelines": "view", "/api/deploy-metrics": "view", "/api/push/key": "view",
-	// Changes, and the config with its secrets.
-	"/api/config": "deploy", "/api/redeploy/": "deploy", "/api/warnings-seen/": "deploy",
-	"/api/decommission/": "deploy", "/api/push/subscription": "deploy",
+	"/api/pi/speed": "view", "/pi-rules.js": "view", "/api/status": "view",
+	"/api/pipelines": "view", "/api/push/key": "view",
+	// Changes. Deploys, retries and the deploy config are Deploy's, not Health's.
+	"/api/warnings-seen/": "deploy", "/api/push/subscription": "deploy",
 	// Public before privileges existed, public now.
 	"/version": "public", "/favicon.svg": "public", "/favicon.png": "public", "/apple-touch-icon.png": "public",
 	"/startup-dark.png": "public", "/brand.css": "public", "/tabs.css": "public",
 	"/manifest.json": "public", "/icon-192.png": "public", "/icon-512.png": "public",
 	"/icon-maskable-512.png": "public", "/icons/": "public", "/spa.js": "public", "/dom.js": "public",
 	"/nav.js": "public", "/usage.js": "public", "/sw.js": "public", "/islands.js": "public",
-	"/hooks/github": "public", "/logout": "public", "/api/fleet": "public", "/api/services": "public",
+	"/logout": "public", "/api/fleet": "public", "/api/services": "public",
 }
 
 func kind(r authz.RouteInfo) string {
@@ -167,7 +166,7 @@ func TestOnlyFleetAndServicesAreOpenAPIs(t *testing.T) {
 			}
 		}
 	}
-	if n < 3*15 {
+	if n < 3*10 {
 		t.Fatalf("only %d checks: the route list is not what it should be", n)
 	}
 }
@@ -177,7 +176,7 @@ func TestAnonymousPagesGoToTheSignIn(t *testing.T) {
 	me, _ := fakeMe(t)
 	defer authz.SetForTest(signingKey, "owner", me)()
 	mux := newMux(noTelemetry{})
-	for _, p := range []string{"/", "/builds", "/config", "/claude", "/pi", "/hetzner", "/events", "/no-such-page"} {
+	for _, p := range []string{"/", "/claude", "/pi", "/hetzner", "/events", "/no-such-page"} {
 		w := request(mux, "GET", p, nil, "text/html")
 		if w.Code != http.StatusSeeOther || !strings.HasPrefix(w.Header().Get("Location"), "https://auth.example.test/?next=https%3A%2F%2Fhealth.example.test") {
 			t.Errorf("%s: %d to %q", p, w.Code, w.Header().Get("Location"))
@@ -193,7 +192,7 @@ func TestOwnerSeesEverythingWithoutOsmosisAuth(t *testing.T) {
 	defer func() { push.Path = oldPath }()
 	mux := newMux(noTelemetry{})
 	owner := cookie("owner")
-	for _, p := range []string{"/", "/builds", "/config", "/claude", "/pi", "/hetzner", "/api/limits", "/api/claude", "/api/push/key"} {
+	for _, p := range []string{"/", "/claude", "/pi", "/hetzner", "/api/limits", "/api/claude", "/api/push/key"} {
 		if w := request(mux, "GET", p, owner, "text/html"); w.Code != http.StatusOK {
 			t.Errorf("owner %s: %d", p, w.Code)
 		}
@@ -201,9 +200,22 @@ func TestOwnerSeesEverythingWithoutOsmosisAuth(t *testing.T) {
 	if w := request(mux, "GET", "/no-such-page", owner, "text/html"); w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), "Nothing monitoring here") {
 		t.Errorf("owner, unknown page: %d, want the 404 page", w.Code)
 	}
-	// The handler itself answers (an unknown service), so the owner got through.
-	if w := request(mux, "POST", "/api/redeploy/nothing-by-this-name", owner, ""); w.Code != http.StatusNotFound {
-		t.Errorf("owner redeploy: %d, want the handler's 404", w.Code)
+}
+
+// Health only shows deploys now: every route that installed, retried or configured a
+// release has gone to Deploy, so an owner asking Health for one finds nothing there.
+func TestHealthCannotDeploy(t *testing.T) {
+	defer authz.SetForTest(signingKey, "owner", "http://127.0.0.1:1/api/me")()
+	mux := newMux(noTelemetry{})
+	owner := cookie("owner")
+	for _, c := range []struct{ method, path string }{
+		{"POST", "/hooks/github"}, {"GET", "/api/config"}, {"PUT", "/api/config"},
+		{"POST", "/api/redeploy/cart"}, {"POST", "/api/decommission/cart"}, {"GET", "/api/deploy-metrics"},
+		{"GET", "/builds"}, {"GET", "/config"},
+	} {
+		if w := request(mux, c.method, c.path, owner, ""); w.Code != http.StatusNotFound {
+			t.Errorf("owner %s %s: %d, want 404", c.method, c.path, w.Code)
+		}
 	}
 }
 
@@ -223,16 +235,12 @@ func TestGuestsGetOnlyWhatTheyHold(t *testing.T) {
 		path   string
 		code   int
 	}{
-		{"viewer", viewer, "GET", "/builds", 200},
+		{"viewer", viewer, "GET", "/claude", 200},
 		{"viewer", viewer, "GET", "/api/limits", 200},
-		{"viewer", viewer, "GET", "/api/config", 403}, // holds the GitHub token
-		{"viewer", viewer, "PUT", "/api/config", 403},
-		{"viewer", viewer, "POST", "/api/redeploy/nothing-by-this-name", 403},
-		{"viewer", viewer, "POST", "/api/decommission/nothing-by-this-name", 403},
 		{"viewer", viewer, "POST", "/api/warnings-seen/nothing-by-this-name", 403},
 		{"viewer", viewer, "PUT", "/api/push/subscription", 403},
 		{"viewer", viewer, "POST", "/api/pi/speed", 403},
-		{"deployer", deployer, "POST", "/api/redeploy/nothing-by-this-name", 404}, // reached the handler
+		{"deployer", deployer, "POST", "/api/warnings-seen/nothing-by-this-name", 404}, // reached the handler
 		{"lights only", lights, "GET", "/api/limits", 403},
 		{"lights only", lights, "GET", "/api/fleet", 200},
 		{"unknown to osmosis-auth", gone, "GET", "/api/status", 403},
@@ -250,14 +258,14 @@ func TestNoAccessPage(t *testing.T) {
 	defer authz.SetForTest(signingKey, "owner", me)()
 	lights := cookie("gus")
 	grant(lights, "gus", "home-control:lights")
-	w := request(newMux(noTelemetry{}), "GET", "/builds?tab=1", lights, "text/html,application/xhtml+xml")
+	w := request(newMux(noTelemetry{}), "GET", "/pi?tab=1", lights, "text/html,application/xhtml+xml")
 	body := w.Body.String()
 	if w.Code != http.StatusForbidden || w.Header().Get("Content-Type") != "text/html; charset=utf-8" {
 		t.Fatalf("%d %q, want a 403 page", w.Code, w.Header().Get("Content-Type"))
 	}
 	for _, want := range []string{
 		">Health<", "Ask the owner for access.",
-		`href="https://auth.example.test/logout?next=https%3A%2F%2Fhealth.example.test%2Fbuilds%3Ftab%3D1"`,
+		`href="https://auth.example.test/logout?next=https%3A%2F%2Fhealth.example.test%2Fpi%3Ftab%3D1"`,
 		`<div id="osmosis-ver">`, "@media (hover: hover) and (pointer: fine)", "touchstart",
 	} {
 		if !strings.Contains(body, want) {
@@ -266,16 +274,6 @@ func TestNoAccessPage(t *testing.T) {
 	}
 	if strings.Contains(body, "{{") || strings.Contains(body, "·") {
 		t.Error("no-access page has a placeholder or a middle dot left in it")
-	}
-}
-
-// The GitHub webhook is public: no cookie, and its own signature check answers.
-func TestWebhookIsJudgedByItsSignatureNotACookie(t *testing.T) {
-	me, _ := fakeMe(t)
-	defer authz.SetForTest(signingKey, "owner", me)()
-	w := request(newMux(noTelemetry{}), "POST", "/hooks/github", nil, "")
-	if w.Code == http.StatusOK || w.Code == http.StatusSeeOther || strings.TrimSpace(w.Body.String()) == "unauthorized" {
-		t.Fatalf("%d %q: the webhook's own check did not answer", w.Code, w.Body.String())
 	}
 }
 

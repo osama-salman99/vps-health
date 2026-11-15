@@ -125,8 +125,7 @@ header.console .host { color:var(--ink-faint); font-size:.78rem; font-family:var
   header.console { background:#0e1411; }
 }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
-/* The tabs are icons (nav.js draws them). They sit on the left, and Configs
-   alone on the right. */
+/* The tabs are icons (nav.js draws them). Builds and configs live at deploy.example.test. */
 .wordmark { position:relative; }
 .wordmark::before { content:''; position:absolute; inset:-9px 0; } /* 44pt tall to a finger */
 body { height:100vh; height:100dvh; overflow:hidden; margin:0; }
@@ -618,8 +617,6 @@ body.scrolling .c-ring circle { transition:none; }
       <a class="navlink" href="/claude">Claude</a>
       <a class="navlink" href="/hetzner">Hetzner</a>
       <a class="navlink" href="/pi">Pi</a>
-      <a class="navlink" href="/builds">Pipelines</a>
-      <a class="navlink" href="/config">Configs</a>
     <script>navPill(); // the tab pill — see nav.js</script>
     </div>
   </header>
@@ -708,7 +705,7 @@ body.scrolling .c-ring circle { transition:none; }
   <!-- 3. Claude: what is left of the 5-hour window (outer) and the week (inner). -->
   <button class="card c-claude" type="button" id="claude" data-open="claude" hidden aria-label="Claude usage"></button>
 
-  <!-- 4. Releases on their way to live, only while something moves. -->
+  <!-- 4. Pushes that failed, only while there are any. -->
   <div class="pipes" id="pipes" hidden aria-label="Releases"></div>
 
   <!-- 5. The apps as a home screen, the infrastructure as its dock. -->
@@ -1084,33 +1081,18 @@ function sheetApp(s) {
         <span class="cf${(b.cpu_pct || 0) >= 1 ? ' on' : ''}" title="Share of the VPS's processor, last 10 s">${ico('cpu')}${pc(b.cpu_pct || 0)}</span>`).join('')}</div></div>`;
   }
   if (s.note) out += `<div class="s-sec"><h4>Last check</h4><p class="note">${esc(s.note)}</p></div>`;
-  const acts = [], rd = redeploys.get(s.name);
-  // A deploy that failed can be tried again from here (a failed build needs a new push, so it gets no button).
-  if (p && p.stage === 'deploy_failed' && !s.deploying || rd && rd.until > Date.now()) {
-    const busy = rd && rd.until > Date.now();
-    acts.push(`<button type="button" class="retry" data-redeploy="${esc(s.name)}"${busy ? ' disabled' : ''}>${ico('sync')}${busy ? 'Starting…' : p && p.retrying ? 'Retry now' : 'Retry deploy'}</button>`);
-  }
-  if (rd && rd.err) out += `<div class="callout bad">${ico('oom')}<span>${esc(rd.err)}</span></div>`;
+  const acts = [];
+  // A failed push is fixed in Deploy, which installs every release: the app opens there.
+  if (p && failedPipe(p) && !s.deploying)
+    acts.push(`<a class="retry" href="${DEPLOY_APP(s.name)}">${ico('sync')}${p.stage === 'deploy_failed' ? 'Retry in Deploy' : 'Open in Deploy'}</a>`);
   if (s.url) acts.push(`<a class="primary" href="${esc(s.url)}" target="_blank" rel="noopener">${ico('ext')}Open</a>`);
   if (s.repo) acts.push(`<a href="https://github.com/${esc(s.repo)}" target="_blank" rel="noopener">${GH}GitHub</a>`);
   if (s.name === 'hetzner-deals') acts.push(`<a class="primary" href="/hetzner">${ico('chev')}Hetzner tab</a>`);
   if (acts.length) out += `<div class="s-acts">${acts.join('')}</div>`;
   return out;
 }
-// Retry from the app's sheet: the same request as Configs' Retry button. While it is being sent the button
-// holds "Starting…"; then the deploy shows up in the release card above as it runs.
-const redeploys = new Map();
-async function redeploy(name) {
-  redeploys.set(name, { until: Date.now() + 6000 }); refreshSheet(true);
-  let err = '';
-  try {
-    const r = await fetch('/api/redeploy/' + encodeURIComponent(name), { method:'POST', credentials:'same-origin' });
-    if (r.status === 403) err = 'Only the owner can deploy';
-    else if (!r.ok) err = 'Could not start the deploy';
-  } catch { err = 'Could not reach the server'; }
-  if (err) redeploys.set(name, { until: 0, err }); else setTimeout(() => { redeploys.delete(name); refreshSheet(true); }, 6000);
-  refreshSheet(true);
-}
+// Deploy's page for one app, where a failed push is retried.
+const DEPLOY_APP = name => 'https://deploy.example.test/?app=' + encodeURIComponent(name);
 function rankRows(rows, max) {
   return rows.map(r => `${r.img ? iconImg(r.img) : `<span class="sw" style="background:${r.colour}${r.dim ? ';opacity:.55' : ''}"></span>`}<span class="lb">${esc(r.lbl)}</span>
     <span class="rail"><i style="width:${Math.min(100, r.v / (max || 1) * 100)}%;background:${r.colour}"></i></span><b>${r.txt}</b>`).join('');
@@ -1248,7 +1230,7 @@ function refreshSheet(now) {
 sheet.addEventListener('transitionend', e => {
   if (e.target !== sheet || e.propertyName !== 'transform') return;
   if (layer.classList.contains('open')) layer.classList.add('rest');      // landed: drop the layer
-  else { layer.classList.remove('on'); openKey = null; for (const [k, v] of redeploys) if (v.err) redeploys.delete(k); }
+  else { layer.classList.remove('on'); openKey = null; }
 });
 function closeSheet() {
   if (!layer.classList.contains('open')) return;
@@ -1292,8 +1274,6 @@ document.addEventListener('pointercancel', () => { holding = false; });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-open]');
   if (t && !t.closest('#sheet')) { e.preventDefault(); openSheet(t.dataset.open); return; }
-  const rd = e.target.closest('[data-redeploy]');
-  if (rd && !rd.disabled) { redeploy(rd.dataset.redeploy); return; }
   const seen = e.target.closest('.seen-able');
   if (seen && F) {
     const s = F.services.find(x => x.unit === seen.dataset.seen);
@@ -1369,9 +1349,8 @@ function setConn(live, text) {
   setInterval(speed, 300000);
 })();
 
-// Releases strip — every push from the build on GitHub to live here. The server
-// asks GitHub every 10 s, so asking it every 5 s keeps the stage fresh; the bars
-// and clocks tick locally in between.
+// Releases strip — only the pushes that failed to build or deploy, read from Deploy
+// (which has the full list). Asking every 5 s keeps it fresh; clocks tick locally.
 (() => {
   const dur = s => { s = Math.max(0, Math.round(s));
     return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`
@@ -1473,7 +1452,7 @@ function setConn(live, text) {
         if (lines.every(l => /^[-*] /.test(l))) return `<ul>${lines.map(l => `<li>${esc(l.slice(2))}</li>`).join('')}</ul>`;
         return `<p>${lines.map(esc).join('<br>')}</p>`;
       }).join(''));
-      setAttr(gh, 'href', p.url || '/config');
+      setAttr(gh, 'href', p.url || DEPLOY_APP(p.name));
       setAttr(gh, 'title', 'Open the build on GitHub');
       setHTML(gh, GH_MARK + esc(p.sha));
       setClass(a.children[0], 'lamp ' + (running(p) ? 'busy' : fail ? 'down' : 'up'));

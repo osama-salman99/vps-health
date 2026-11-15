@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/osama-salman99/vps-health/deployer"
+	"github.com/osama-salman99/vps-health/deploys"
 )
 
 // The card icons follow each app's own favicon, so a redrawn favicon shows up on
@@ -38,7 +38,7 @@ var (
 func startIconSync() {
 	loadSavedIcons()
 	for {
-		syncIcons(deployer.Get().Services)
+		syncIcons(deploys.Get().Services)
 		time.Sleep(iconInterval)
 	}
 }
@@ -54,7 +54,7 @@ func loadSavedIcons() {
 	}
 }
 
-func syncIcons(services []deployer.Service) {
+func syncIcons(services []deploys.Service) {
 	for _, s := range services {
 		if !s.Enabled || !iconName.MatchString(s.Name+".svg") {
 			continue
@@ -86,7 +86,7 @@ func syncIcons(services []deployer.Service) {
 
 // faviconURL asks the app itself on the VPS when its health check is local, so the
 // fetch skips Cloudflare and its cache; otherwise it goes through the public site.
-func faviconURL(s deployer.Service) string {
+func faviconURL(s deploys.Service) string {
 	if h, err := url.Parse(s.HealthURL); err == nil && (h.Hostname() == "localhost" || h.Hostname() == "127.0.0.1") {
 		return h.Scheme + "://" + h.Host + "/favicon.svg"
 	}

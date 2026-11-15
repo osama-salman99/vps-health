@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/osama-salman99/vps-health/deployer"
+	"github.com/osama-salman99/vps-health/deploys"
 	"github.com/osama-salman99/vps-health/metrics"
 )
 
@@ -110,7 +110,7 @@ func HandleWarningsSeen(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if !deployer.SameOriginOnly(w, r) {
+	if !deploys.SameOriginOnly(w, r) {
 		return
 	}
 	unit := strings.TrimPrefix(r.URL.Path, "/api/warnings-seen/")

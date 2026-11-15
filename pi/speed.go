@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/osama-salman99/vps-health/deployer"
+	"github.com/osama-salman99/vps-health/deploys"
 )
 
 const (
@@ -238,7 +238,7 @@ func HandleSpeed(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 	case http.MethodPost:
 		// It makes the Pi use the home connection, so only the page itself may ask.
-		if !deployer.SameOriginOnly(w, r) {
+		if !deploys.SameOriginOnly(w, r) {
 			return
 		}
 		speedMu.Lock()
