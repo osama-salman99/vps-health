@@ -271,8 +271,8 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 
 /* ---- sessions: a ranked bar list ---- */
 .sess { padding:12px 14px 2px; }
-.seg { display:inline-flex; padding:2px; border-radius:999px; background:var(--panel-2); flex:none; }
-.seg button { position:relative; min-width:44px; height:26px; border-radius:999px; font-size:.74rem; font-weight:700;
+.seg { display:inline-flex; gap:2px; padding:2px; border-radius:999px; background:var(--panel-2); flex:none; }
+.seg button { position:relative; min-width:44px; height:26px; padding:0 11px; border-radius:999px; font-size:.74rem; font-weight:700;
   color:var(--ink-faint); text-align:center; font-variant-numeric:tabular-nums; }
 .seg button::after { content:''; position:absolute; inset:-9px 0; }
 .seg button.on { background:var(--panel); color:var(--ink); box-shadow:0 1px 3px rgba(18,40,28,.14); }
@@ -867,8 +867,8 @@ function renderWeeks(d) {
   const W = d.weeks || [];
   setHidden($('wk'), !W.length);
   if (!W.length) return;
-  // The limit is the measure that matters, once two weeks of it are known.
-  if (!weekBy) weekBy = W.filter(w => w.used != null).length >= 2 ? 'limit' : 'cost';
+  // Spend first; the limit and replies are a tap away.
+  if (!weekBy) weekBy = 'cost';
   for (const b of $('wk').querySelectorAll('.seg button')) {
     setClass(b, b.dataset.m === weekBy ? 'on' : '');
     setAttr(b, 'aria-pressed', String(b.dataset.m === weekBy));
