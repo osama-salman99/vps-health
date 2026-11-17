@@ -34,10 +34,11 @@ function fetchOffers(priority, quiet = false) {
   fetching = (early || fetch('/api/hetzner', { cache: 'no-store', credentials: 'same-origin', priority, spaWait: !quiet }))
     .then(r => { if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error('offers ' + r.status); return r.json(); })
     .then(d => {
-      const offers = (d.offers || []).filter(o => o.price > 0 && o.km > 0 && o.spec > 0 && o.loc && o.city);
-      const key = JSON.stringify(offers);   // same offers, same islands
+      const offers = (d.offers || []).filter(okOffer);
+      const states = timeline(d, offers);
+      const key = JSON.stringify(offers) + '|' + states.map(s => s.t).join(',');   // same offers and history, same islands
       if (data && data.key === key) return data;
-      data = { key, offers, ours: offers.find(o => o.ours) || null };
+      data = { key, offers, states, ours: offers.find(o => o.ours) || null };
       return data;
     })
     .then(d => { d.at = Date.now(); return d; })
@@ -45,16 +46,38 @@ function fetchOffers(priority, quiet = false) {
   return fetching;
 }
 
+// The history: Health keeps what each of the watcher's checks changed (see hetzner.go),
+// and the offers as of each of those checks are rebuilt here, oldest first. The latest
+// check is always the last state, even before Health has recorded it.
+const okOffer = o => o.price > 0 && o.km > 0 && o.spec > 0 && o.loc && o.city;
+const keyOf = o => o.type + '@' + o.loc;
+const canon = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
+function timeline(d, offers) {
+  const cur = new Map(), states = [];
+  for (const c of d.history || []) {
+    for (const k of c.del || []) cur.delete(k);
+    for (const o of c.set || []) cur.set(keyOf(o), o);
+    states.push({ t: c.t, offers: [...cur.values()].filter(okOffer) });
+  }
+  const now = new Map(offers.map(o => [keyOf(o), canon(o)])), last = states.at(-1);
+  const same = last && last.offers.length === offers.length && last.offers.every(o => now.get(keyOf(o)) === canon(o));
+  if (same) last.offers = offers;
+  else states.push({ t: d.checked || Math.round(Date.now() / 1000), offers });
+  return states.filter(s => s.offers.some(o => o.ours));
+}
+
 // ---------- scales and places ----------
 // Everything about the layout comes from the offers themselves, so a new data
 // centre or a new price range just shows up: the islands' rows from the sites seen,
 // the left-right and height scales from the cheapest-to-dearest and weakest-to-
 // strongest on offer, the price ticks from whichever round prices fall inside.
+// Every check in the history counts, so the map holds still while the slider moves.
 function layout(d) {
+  const all = d.states.flatMap(s => s.offers);
   const span = (vals, pad) => { const lo = Math.min(...vals) / pad, hi = Math.max(...vals) * pad; return v => (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)); };
-  const PU = span(d.offers.map(o => o.price), 1.25), SU = span(d.offers.map(o => o.spec), 1.25);
+  const PU = span(all.map(o => o.price), 1.25), SU = span(all.map(o => o.spec), 1.25);
   const short = c => c.replace(/, [A-Z]{2}$/, '');
-  const sites = [...new Map(d.offers.map(o => [o.loc, { loc: o.loc, city: short(o.city), km: o.km }])).values()].sort((a, b) => a.km - b.km);
+  const sites = [...new Map(all.map(o => [o.loc, { loc: o.loc, city: short(o.city), km: o.km }])).values()].sort((a, b) => a.km - b.km);
   sites.forEach((s, i) => { s.i = i; });
   const siteOf = Object.fromEntries(sites.map(s => [s.loc, s]));
   return { PU, SU, sites, siteOf, oursSite: siteOf[d.ours.loc], PRICE_TICKS: [1, 3, 10, 30, 100, 300, 1000, 3000, 10000].filter(v => PU(v) > 0 && PU(v) < 1) };
@@ -97,8 +120,11 @@ function glassBox(K, x0, x1, y0, y1, z0, z1) {
 }
 
 // ---------- the islands ----------
+// The terrain is drawn for one point in the history: a whole state (a check), or part
+// of the way from one to the next while the slider moves, each height and colour
+// blended between the two so the hills rise and sink smoothly.
 function build(d, K) {
-  const { PU, SU, sites, siteOf, oursSite, PRICE_TICKS } = layout(d), ours = d.ours;
+  const { PU, SU, sites, siteOf, PRICE_TICKS } = layout(d), ours = d.ours, oursSite = siteOf[ours.loc], states = d.states, last = states.length - 1;
   const g = new THREE.Group(), labels = [], pick = [];
   const ROW = 0.58, X = p => -1.5 + PU(p) * 3.0, Z = i => (sites.length - 1) / 2 * ROW - i * ROW, Y = s => 0.1 + SU(s) * 1.1;
   const W = 3.5, Dp = sites.length * ROW + 0.32, SEA = Y(ours.spec);
@@ -107,18 +133,7 @@ function build(d, K) {
     const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), dd = hash(i + 1, j + 1); return (a + (b - a) * sx + (c - a) * sz + (a - b - c + dd) * sx * sz) * 2 - 1; };
   const noise = (x, z) => 0.65 * vnoise(x, z) + 0.35 * vnoise(x * 2.3 + 5, z * 2.3 + 7);
   const smooth = (e0, e1, v) => { const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-  const peaks = d.offers.map(o => ({ x: X(o.price), z: Z(siteOf[o.loc].i), h: Y(o.spec), o }));
-  // A rounded hill per server, plus a shallow shoal around it so weak servers still show under the water.
-  const height = (x, z) => {
-    const wx = x + 0.035 * noise(x * 2.7 + 3, z * 2.7), wz = z + 0.025 * noise(x * 2.7, z * 2.7 + 9);
-    let h = 0.02 + 0.02 * (noise(x * 1.3, z * 1.3) + 1);
-    for (const p of peaks) {
-      const dx = wx - p.x, dz = (wz - p.z) * 2.1; if (Math.abs(dx) > 1.3 || Math.abs(dz) > 1.3) continue;
-      const r2 = dx * dx + dz * dz, s = 0.1 + 0.28 * p.h;   // a bell: the taller the hill, the broader its base
-      h = Math.max(h, p.h * Math.exp(-r2 / (2 * s * s)), Math.min(p.h, SEA - 0.03) - 0.9 * Math.max(0, Math.sqrt(r2) - 0.1));
-    }
-    return h + 0.02 * noise(x * 3.3, z * 3.3) * smooth(SEA + 0.04, SEA + 0.3, h);
-  };
+  const peaksOf = s => s.peaks || (s.peaks = s.offers.map(o => ({ x: X(o.price), z: Z(siteOf[o.loc].i), h: Y(o.spec), o })));
   const toCol = s => new THREE.Color(s), c = new THREE.Color();
   const ramp = (stops, v) => { if (v <= stops[0][0]) return stops[0][1]; for (let i = 1; i < stops.length; i++) if (v <= stops[i][0]) return c.copy(stops[i - 1][1]).lerp(stops[i][1], (v - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0])); return stops.at(-1)[1]; };
   // Land by height over the sea: shallows, sand, grass, rock, snow. By night the same slopes in moonlight.
@@ -135,37 +150,109 @@ function build(d, K) {
   const NX = PHONE ? 112 : 170, NZ = Math.round(NX * Dp / W);
   const land = new THREE.PlaneGeometry(W, Dp, NX, NZ); land.rotateX(-Math.PI / 2);
   const sea = new THREE.PlaneGeometry(W, Dp, NX, NZ); sea.rotateX(-Math.PI / 2);
-  const lp = land.attributes.position, sp = sea.attributes.position, lc = new Float32Array(lp.count * 3), sc = new Float32Array(sp.count * 3);
-  for (let i = 0; i < lp.count; i++) {
-    const x = lp.getX(i), z = lp.getZ(i), edge = Math.abs(x) > W / 2 - 0.001 || Math.abs(z) > Dp / 2 - 0.001;
-    const h = edge ? 0 : height(x, z); lp.setY(i, h);
-    const k = ramp(landStops, h - SEA); lc[i * 3] = k.r; lc[i * 3 + 1] = k.g; lc[i * 3 + 2] = k.b;
-    sp.setY(i, SEA); const w = ramp(seaStops, SEA - h); sc[i * 3] = w.r; sc[i * 3 + 1] = w.g; sc[i * 3 + 2] = w.b;
+  const lp = land.attributes.position, sp = sea.attributes.position, NV = lp.count, lc = new Float32Array(NV * 3), sc = new Float32Array(NV * 3);
+  // What does not change with the offers is worked out once per vertex: where the coast's
+  // wobble moves it, the ground under the sea and the rock's grain.
+  const WX = new Float32Array(NV), WZ = new Float32Array(NV), BASE = new Float32Array(NV), GRAIN = new Float32Array(NV), EDGE = new Uint8Array(NV);
+  for (let i = 0; i < NV; i++) {
+    const x = lp.getX(i), z = lp.getZ(i);
+    EDGE[i] = Math.abs(x) > W / 2 - 0.001 || Math.abs(z) > Dp / 2 - 0.001 ? 1 : 0;
+    WX[i] = x + 0.035 * noise(x * 2.7 + 3, z * 2.7); WZ[i] = z + 0.025 * noise(x * 2.7, z * 2.7 + 9);
+    BASE[i] = 0.02 + 0.02 * (noise(x * 1.3, z * 1.3) + 1); GRAIN[i] = 0.02 * noise(x * 3.3, z * 3.3);
+    sp.setY(i, SEA);
   }
-  land.setAttribute('color', new THREE.BufferAttribute(lc, 3)); land.computeVertexNormals();
+  // A rounded hill per server, plus a shallow shoal around it so weak servers still show under the water.
+  // Each state's heights are kept once worked out, up to about 24 MB of them.
+  const cache = new Map(), keep = Math.max(8, Math.floor(24e6 / (NV * 4)));
+  const heightsOf = si => {
+    let H = cache.get(si);
+    if (H) return H;
+    const peaks = peaksOf(states[si]); H = new Float32Array(NV);
+    for (let i = 0; i < NV; i++) {
+      if (EDGE[i]) continue;
+      const wx = WX[i], wz = WZ[i]; let h = BASE[i];
+      for (const p of peaks) {
+        const dx = wx - p.x; if (dx > 1.3 || dx < -1.3) continue;
+        const dz = (wz - p.z) * 2.1; if (dz > 1.3 || dz < -1.3) continue;
+        const r2 = dx * dx + dz * dz, s = 0.1 + 0.28 * p.h;   // a bell: the taller the hill, the broader its base
+        h = Math.max(h, p.h * Math.exp(-r2 / (2 * s * s)), Math.min(p.h, SEA - 0.03) - 0.9 * Math.max(0, Math.sqrt(r2) - 0.1));
+      }
+      H[i] = h + GRAIN[i] * smooth(SEA + 0.04, SEA + 0.3, h);
+    }
+    if (cache.size >= keep) cache.delete(cache.keys().next().value);
+    cache.set(si, H);
+    return H;
+  };
+  const la = lp.array;
+  const paint = (H0, H1, f) => {
+    for (let i = 0; i < NV; i++) {
+      const h = f ? H0[i] + (H1[i] - H0[i]) * f : H0[i]; la[i * 3 + 1] = h;
+      let k = ramp(landStops, h - SEA); lc[i * 3] = k.r; lc[i * 3 + 1] = k.g; lc[i * 3 + 2] = k.b;
+      k = ramp(seaStops, SEA - h); sc[i * 3] = k.r; sc[i * 3 + 1] = k.g; sc[i * 3 + 2] = k.b;
+    }
+    lp.needsUpdate = true; land.attributes.color.needsUpdate = true; sea.attributes.color.needsUpdate = true;
+    land.computeVertexNormals();
+  };
+  land.setAttribute('color', new THREE.BufferAttribute(lc, 3));
   sea.setAttribute('color', new THREE.BufferAttribute(sc, 3));
   const landM = new THREE.Mesh(land, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
-  landM.castShadow = true; landM.receiveShadow = true; g.add(landM);
+  landM.castShadow = true; landM.receiveShadow = true; landM.frustumCulled = false; g.add(landM);
   const seaM = new THREE.Mesh(sea, new THREE.MeshPhysicalMaterial({ vertexColors: true, transparent: true, opacity: 0.86, roughness: K.dark ? 0.12 : 0.18, metalness: 0, clearcoat: 0.7, clearcoatRoughness: K.dark ? 0.15 : 0.25 }));
   seaM.receiveShadow = true; seaM.renderOrder = 5; g.add(seaM);
   const side = new THREE.Mesh(new THREE.BoxGeometry(W, SEA - 0.004, Dp), new THREE.MeshPhysicalMaterial({ color: K.dark ? '#112744' : '#2f7fc0', transparent: true, opacity: 0.55, roughness: 0.2, depthWrite: false }));
   side.position.y = (SEA - 0.004) / 2; side.renderOrder = 4; g.add(side);
   const base = new THREE.Mesh(new THREE.BoxGeometry(W + 0.1, 0.06, Dp + 0.1), solid(K.line)); base.position.y = -0.03; base.receiveShadow = true; g.add(base);
-  // Tap anywhere: the nearest server to the spot you touched.
-  const nearest = pt => { let best = null, bd = 0.3; for (const p of peaks) { const dd = Math.hypot(pt.x - p.x, (pt.z - p.z) * 2); if (dd < bd) { bd = dd; best = p; } } return best && { o: best.o, pos: V(best.x, Math.max(best.h, SEA) + 0.02, best.z), size: 0.1 }; };
+  // Tap anywhere: the nearest server to the spot you touched, in the check on show.
+  let shown = last;
+  const tops = o => Math.max(Y(o.spec), SEA);
+  const nearest = pt => { let best = null, bd = 0.3; for (const p of peaksOf(states[shown])) { const dd = Math.hypot(pt.x - p.x, (pt.z - p.z) * 2); if (dd < bd) { bd = dd; best = p; } } return best && { o: best.o, pos: V(best.x, Math.max(best.h, SEA) + 0.02, best.z), size: 0.1 }; };
   landM.userData.nearest = nearest; seaM.userData.nearest = nearest; pick.push(landM, seaM);
-  // Pins only where they matter: ours, and any better deal.
-  for (const p of peaks) if (p.o.ours || p.o.deal) {
-    const top = Math.max(p.h, SEA) + 0.2, col = p.o.ours ? K.green : K.amber;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.2, 6), solid(col)); pole.position.set(p.x, top - 0.1, p.z); g.add(pole);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.04, 20, 14), solid(col)); ball.position.set(p.x, top, p.z); ball.castShadow = true; g.add(ball);
-    ball.userData.nearest = () => ({ o: p.o, pos: V(p.x, Math.max(p.h, SEA) + 0.02, p.z), size: 0.1 }); pick.push(ball);   // a tap on the pin itself
-    if (p.o.ours) labels.push(label(V(p.x, top + 0.12, p.z), 'Ours', 'ours'));
-  }
+  // Pins only where they matter: ours, and any better deal. A deal pin grows out of its hill
+  // when the deal appears and sinks back when it goes.
+  const pins = [];
+  const pin = (col, of) => {
+    const grp = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.2, 6), solid(col)); pole.position.y = 0.1; grp.add(pole);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.04, 20, 14), solid(col)); ball.position.y = 0.2; ball.castShadow = true; grp.add(ball);
+    const p = { grp, of };
+    ball.userData.nearest = () => { const o = of(states[shown]); return o && { o, pos: V(X(o.price), tops(o) + 0.02, Z(siteOf[o.loc].i)), size: 0.1 }; }; pick.push(ball);   // a tap on the pin itself
+    g.add(grp); pins.push(p); return p;
+  };
+  const oursPin = pin(K.green, s => s.offers.find(o => o.ours));
+  const oursLabel = label(V(0, 0, 0), 'Ours', 'ours'); labels.push(oursLabel);
+  for (const k of new Set(states.flatMap(s => s.offers.filter(o => o.deal && !o.ours).map(keyOf))))
+    pin(K.amber, s => s.offers.find(o => o.deal && !o.ours && keyOf(o) === k));
   // City names on the far side, small; price ticks under the front edge.
   for (const s of sites) labels.push(label(V(W / 2 + 0.05, SEA + 0.02, Z(s.i)), s.city, 'city l' + (s === oursSite ? ' ours' : ''), kmTxt(s.km)));
   for (const v of PRICE_TICKS) labels.push(label(V(X(v), -0.06, Dp / 2 + 0.04), '€' + v, 'b'));
-  g.add(glassBox(K, -1.65, X(ours.price), SEA, Math.max(...peaks.map(p => p.h)) + 0.12, Z(oursSite.i) - 0.29, Z(oursSite.i) + 0.29));
+  // The amber box over our island, up to our price: one unit wide, stretched to fit each check.
+  const topH = Math.max(...states.flatMap(s => peaksOf(s).map(p => p.h))) + 0.12;
+  const box = glassBox(K, -0.5, 0.5, SEA, topH, -0.29, 0.29); g.add(box);
+  const lerp = (a, b, f) => a + (b - a) * f;
+  // Shows the history at p: 0 is the first check, states.length - 1 the latest.
+  let at = -1;
+  function show(p) {
+    p = Math.max(0, Math.min(last, p));
+    if (p === at) return false;
+    at = p;
+    const i = Math.min(last, Math.floor(p)), j = Math.min(last, i + 1), f = j === i ? 0 : p - i;
+    shown = Math.round(p);
+    paint(heightsOf(i), f ? heightsOf(j) : null, f);
+    for (const q of pins) {
+      const a = q.of(states[i]), b = q.of(states[j]);
+      if (!a && !b) { q.grp.visible = false; continue; }
+      const A = a || b, B = b || a, k = lerp(a ? 1 : 0, b ? 1 : 0, f);
+      q.grp.visible = k > 0.002; q.grp.scale.setScalar(Math.max(k, 0.002));
+      q.grp.position.set(lerp(X(A.price), X(B.price), f), lerp(tops(A), tops(B), f), lerp(Z(siteOf[A.loc].i), Z(siteOf[B.loc].i), f));
+      if (q === oursPin) {
+        oursLabel.pos.set(q.grp.position.x, q.grp.position.y + 0.32, q.grp.position.z);
+        const x1 = q.grp.position.x, x0 = -1.65;
+        box.scale.x = Math.max(0.001, x1 - x0); box.position.x = (x0 + x1) / 2; box.position.z = q.grp.position.z;
+      }
+    }
+    return true;
+  }
+  show(last);
   // At night the islands lie under the moon: cool light from behind, a glint on the water, soft blue sky light.
   let light;
   if (K.dark) {
@@ -173,7 +260,9 @@ function build(d, K) {
     const moon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 16), new THREE.MeshBasicMaterial({ color: '#eef3fb', fog: false }));
     moon.position.copy(light.pos).normalize().multiplyScalar(15); moon.userData.noFit = true; g.add(moon);
   }
-  return { group: g, labels, pick, light, siteOf };
+  // Works out a state's heights ahead of need (from idle time), newest first, so playing never waits on it.
+  const prepare = () => { if (cache.size >= keep) return false; for (let si = last; si >= 0; si--) if (!cache.has(si)) { heightsOf(si); return true; } return false; };
+  return { group: g, labels, pick, light, siteOf, show, prepare, n: states.length, states };
 }
 
 // ---------- camera ----------
@@ -265,7 +354,7 @@ function makeView(d, K) {
   const orbit = new Orbit(CAM);
   // A first framing without the labels' sizes (measured on the page itself at mount) so the view has a camera before it is shown.
   orbit.fit(box, 360, 400, camera, built.labels);
-  return { scene, labels: built.labels, spans, pick: built.pick, orbit, box, siteOf: built.siteOf, offers: d.key, key: K.key, measured: false };
+  return { scene, labels: built.labels, spans, pick: built.pick, orbit, box, siteOf: built.siteOf, show: built.show, prepare: built.prepare, n: built.n, states: built.states, offers: d.key, key: K.key, measured: false };
 }
 // The scene matches the offers and the theme in hand, or is rebuilt to.
 function ensureView(K) {
@@ -304,6 +393,12 @@ export const status = () => ({ offers: !!data, built: !!view, warmed, mounted: !
 
 // ---------- on the Hetzner page ----------
 let mounted = null;
+// Where the time slider was left, kept across tab switches; null is the latest check, and
+// stays the latest when a new check arrives.
+let timeAt = null;
+const fmtWhen = t => { const d = new Date(t * 1000), two = n => String(n).padStart(2, '0');
+  return d.getDate() + ' ' + d.toLocaleString('en', { month: 'short' }) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()); };
+const PLAY_MS = 3000, REWIND_MS = 700;
 // stage: the .h3d card holding .labels, .measure, .tip and .note.
 export function mount(stage) {
   if (mounted) mounted.unmount();
@@ -324,6 +419,7 @@ export function mount(stage) {
       if (!w.orbit.touched) w.orbit.fit(w.box, stage.clientWidth || 360, stage.clientHeight || 400, camera, w.labels);
     }
     labelsEl.replaceChildren(...w.spans);
+    syncTime(w);
     // Islands that arrive after the card was shown (opened straight on the tab) fade in, not pop.
     if (m.fade) { m.fade = false; if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
       for (const el of [renderer.domElement, labelsEl]) el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' }); }
@@ -339,6 +435,7 @@ export function mount(stage) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix(); m.needs = true;
     if (view && view.measured && !view.orbit.touched) view.orbit.fit(view.box, w, h, camera, view.labels);
+    drawSlider();
   }
   function placeLabels() {
     const w = stage.clientWidth, h = stage.clientHeight, out = [];
@@ -369,8 +466,96 @@ export function mount(stage) {
     m.raf = requestAnimationFrame(loop);
     const dt = Math.min(0.25, (t - last) / 1000); last = t;   // capped, so a pause in the background is no leap
     if (!view || !renderer || lost || document.hidden) return;
+    const timed = stepTime(dt, t);
     const moved = view.orbit.update(dt, camera);
-    if (moved || m.needs) { renderer.render(view.scene, camera); placeLabels(); m.needs = false; }
+    if (moved || timed || m.needs) { renderer.render(view.scene, camera); placeLabels(); m.needs = false; }
+  }
+
+  // ---- the time slider: every check that changed something, oldest on the left ----
+  // Dragging blends the islands between the checks either side of the finger; let go and it
+  // settles on the nearest. Play runs from wherever it stands to the latest check in 3
+  // seconds; from the end it first winds back to the start.
+  const hist = stage.closest('.isl')?.querySelector('.hist');
+  const H = hist && { play: hist.querySelector('.hplay'), track: hist.querySelector('.htrack'), thumb: hist.querySelector('.hthumb'),
+    fill: hist.querySelector('.hrail i'), ticks: hist.querySelector('.hticks'), when: hist.querySelector('.hwhen span') };
+  const tl = { pos: 0, goal: 0, drag: null, play: null, n: 0, idx: -1, mode: '', ticks: '' };
+  const lastIdx = () => tl.n - 1;
+  function syncTime(w) {
+    tl.n = w.n;
+    tl.pos = tl.goal = timeAt == null ? lastIdx() : Math.min(lastIdx(), Math.round(timeAt));
+    tl.play = tl.drag = null; tl.idx = -1; hist?.classList.remove('drag');
+    w.show(tl.pos); drawSlider();
+    // Every check's terrain worked out in idle time, so playing never waits on it.
+    const pre = () => { if (mounted === m && view === w && w.prepare()) idle().then(pre); };
+    idle().then(pre);
+  }
+  function drawSlider() {
+    if (!H || !view) return;
+    const end = lastIdx(), frac = end > 0 ? tl.pos / end : 1, travel = Math.max(0, H.track.clientWidth - 28);
+    hist.classList.toggle('one', end < 1);
+    H.thumb.style.transform = `translateX(${(frac * travel).toFixed(1)}px)`;
+    H.fill.style.transform = `scaleX(${frac.toFixed(4)})`;
+    const idx = Math.round(tl.pos);
+    if (idx !== tl.idx) {
+      tl.idx = idx;
+      const when = idx >= end ? 'Now' : fmtWhen(view.states[idx].t);
+      H.when.textContent = when;
+      H.track.setAttribute('aria-valuemax', String(Math.max(0, end))); H.track.setAttribute('aria-valuenow', String(idx));
+      H.track.setAttribute('aria-valuetext', idx >= end ? 'The latest check' : 'The check of ' + when);
+    }
+    const mode = tl.play ? 'pause' : end > 0 && tl.pos >= end - 0.01 ? 'replay' : 'play';
+    if (mode !== tl.mode) { tl.mode = mode; H.play.dataset.mode = mode; H.play.setAttribute('aria-label', mode === 'pause' ? 'Pause' : mode === 'replay' ? 'Play the history from the start' : 'Play the history'); }
+    const tk = end + '|' + travel;
+    if (tk !== tl.ticks) {   // a dot per check, while there is room for them
+      tl.ticks = tk;
+      const dots = [];
+      if (end > 0 && travel / end >= 5) for (let k = 0; k <= end; k++) { const d = document.createElement('i'); d.style.left = (14 + k / end * travel).toFixed(1) + 'px'; dots.push(d); }
+      H.ticks.replaceChildren(...dots);
+    }
+  }
+  // One step of the slider per frame; true when the islands moved.
+  function stepTime(dt, now) {
+    if (!view || tl.n < 2) return false;
+    const before = tl.pos;
+    if (tl.play) {
+      const P = tl.play, e = Math.min(1, (now - P.t0) / P.dur), k = 0.5 - Math.cos(Math.PI * e) / 2;   // eased in and out
+      tl.pos = tl.goal = P.from + (P.to - P.from) * k;
+      if (e >= 1) tl.play = P.then != null ? { from: tl.pos, to: P.then, t0: now, dur: PLAY_MS } : null;
+    } else {
+      const goal = tl.drag ? tl.drag.target : tl.goal, gap = goal - tl.pos;
+      tl.pos = Math.abs(gap) < 1e-3 ? goal : tl.pos + gap * (1 - Math.exp(-dt * (tl.drag ? 22 : 12)));
+    }
+    timeAt = !tl.play && !tl.drag && tl.goal >= lastIdx() ? null : tl.goal;
+    if (tl.pos === before) { if (tl.mode === 'pause' && !tl.play) drawSlider(); return false; }
+    if (Math.round(tl.pos) !== Math.round(before)) clearSel();
+    view.show(tl.pos); drawSlider();
+    return true;
+  }
+  if (H) {
+    const posAt = x => { const r = H.track.getBoundingClientRect(), travel = r.width - 28; return Math.max(0, Math.min(1, (x - r.left - 14) / travel)) * lastIdx(); };
+    H.track.addEventListener('pointerdown', e => {
+      if (tl.n < 2) return;
+      e.preventDefault(); H.track.setPointerCapture(e.pointerId); H.track.focus({ preventScroll: true });
+      tl.play = null; tl.drag = { id: e.pointerId, target: posAt(e.clientX) }; hist.classList.add('drag');
+    });
+    H.track.addEventListener('pointermove', e => { if (tl.drag && tl.drag.id === e.pointerId) tl.drag.target = posAt(e.clientX); });
+    const let_go = e => { if (!tl.drag || tl.drag.id !== e.pointerId) return; tl.goal = Math.round(tl.drag.target); tl.drag = null; hist.classList.remove('drag'); };
+    H.track.addEventListener('pointerup', let_go); H.track.addEventListener('pointercancel', let_go);
+    H.track.addEventListener('keydown', e => {
+      const end = lastIdx(), g = Math.round(tl.goal);
+      const to = { ArrowLeft: g - 1, ArrowDown: g - 1, ArrowRight: g + 1, ArrowUp: g + 1, Home: 0, End: end }[e.key];
+      if (to == null || end < 1) return;
+      e.preventDefault(); tl.play = null; tl.goal = Math.max(0, Math.min(end, to));
+    });
+    H.play.addEventListener('click', () => {
+      const end = lastIdx(), now = performance.now();
+      if (end < 1 || !view) return;
+      if (tl.play) tl.goal = Math.round(tl.pos), tl.play = null;
+      else if (tl.pos >= end - 0.01) tl.play = { from: tl.pos, to: 0, t0: now, dur: REWIND_MS, then: end };
+      else tl.play = { from: tl.pos, to: end, t0: now, dur: PLAY_MS };
+      tl.drag = null; drawSlider();
+    });
+    H.play.addEventListener('touchstart', () => {}, { passive: true });
   }
 
   // Pointer handling: one pointer turns, two pinch and slide; a still tap picks a server.
@@ -470,7 +655,7 @@ export function mount(stage) {
   // Go: the canvas into the card, the islands if they are built already, and the latest offers.
   try { ensureRenderer(); } catch (_) { m.note('This browser cannot draw the 3D view.'); return m.unmount; }
   stage.prepend(renderer.domElement);
-  m.ro = new ResizeObserver(resize); m.ro.observe(stage); resize();
+  m.ro = new ResizeObserver(resize); m.ro.observe(stage); if (hist) m.ro.observe(hist); resize();
   if (data && data.ours) { show(); }
   else m.fade = true;
   if (!data) setTimeout(() => { if (mounted === m && !view) m.note('Loading the islands…'); }, 600);

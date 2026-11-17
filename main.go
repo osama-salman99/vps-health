@@ -147,6 +147,8 @@ func main() {
 	ntfy.Push = push.Send
 	go startNotifyInbox()
 	go startIconSync()
+	// The Hetzner tab's history: what each of the deal watcher's checks changed.
+	go hetznerHistory.run(30 * time.Second)
 
 	// Bind loopback only: Caddy reverse-proxies health.example.test to
 	// 127.0.0.1:8200 and the GitHub webhook arrives through Caddy too, so the
@@ -248,8 +250,8 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 		json.NewEncoder(w).Encode(telemetry.Quota())
 	})
 
-	// Hetzner tab: every offer the deal watcher saw on its last hourly check, as a
-	// 3D chart. The watcher (outside this repo) writes the file; this only serves it.
+	// Hetzner tab: every offer the deal watcher saw on its last check, as a 3D chart,
+	// with how the offers changed over time for its slider (see hetzner.go).
 	view("/hetzner", serveStaticFile("static/hetzner.html", "text/html; charset=utf-8"))
 	view("/api/hetzner", serveHetznerOffers)
 
@@ -437,17 +439,4 @@ func serveSSE(w http.ResponseWriter, r *http.Request) {
 			send()
 		}
 	}
-}
-
-// hetznerOffersFile is written by hetzner-watch (/opt/deals/check.py).
-const hetznerOffersFile = "/var/lib/deals/offers.json"
-
-func serveHetznerOffers(w http.ResponseWriter, r *http.Request) {
-	data, err := os.ReadFile(hetznerOffersFile)
-	if err != nil {
-		data = []byte(`{"offers":[]}`)
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Write(data)
 }
