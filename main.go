@@ -99,7 +99,10 @@ func main() {
 	// yet and show Health as "not answering" for the 10 s after each of its own
 	// deploys (it has no second copy to stand in). A request that arrives before
 	// Serve starts waits in the listen queue.
-	ln, err := net.Listen("tcp", "127.0.0.1:8200")
+	// Health runs as two copies that Deploy switches between for deploys with no
+	// downtime: copy a serves on 8200, copy b on 8205 (PORT, from the copy's slot file).
+	addr := "127.0.0.1:" + dashboardPort()
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -154,7 +157,7 @@ func main() {
 	// 127.0.0.1:8200 and the GitHub webhook arrives through Caddy too, so the
 	// service never needs a public interface. ufw already blocks the port; this
 	// makes the bind match that intent.
-	log.Println("vps-health listening on 127.0.0.1:8200")
+	log.Println("vps-health listening on " + addr)
 	log.Fatal(authz.Serve(ln, newMux(telemetry)))
 }
 
@@ -291,8 +294,7 @@ func startNotifyInbox() {
 	const addr = "127.0.0.1:8201"
 	srv := authz.NewServer(addr, newInboxMux())
 	srv.ReadHeaderTimeout, srv.ReadTimeout, srv.WriteTimeout = 5*time.Second, 10*time.Second, 60*time.Second
-	log.Printf("notify inbox listening on %s", addr)
-	if err := srv.ListenAndServe(); err != nil {
+	if err := srv.Serve(listenWhenFree(addr, "notify inbox")); err != nil {
 		log.Printf("notify inbox stopped: %v", err)
 	}
 }
@@ -311,7 +313,6 @@ func newInboxMux() *authz.Mux {
 // must keep serving even if telemetry ingest cannot come up.
 func startOTLP(store *otel.Store) {
 	const addr = "172.17.0.1:4318"
-	log.Printf("otel ingest listening on %s", addr)
 	// Explicit timeouts: this listener is reachable by everything in the workspace
 	// container (docker-bridge gateway), so a stuck/slow OTLP client (or a Slowloris
 	// from inside the container) must not hold connections + goroutines open forever on
@@ -321,7 +322,7 @@ func startOTLP(store *otel.Store) {
 	srv.ReadTimeout = 30 * time.Second
 	srv.WriteTimeout = 30 * time.Second
 	srv.IdleTimeout = 60 * time.Second
-	if err := srv.ListenAndServe(); err != nil {
+	if err := srv.Serve(listenWhenFree(addr, "otel ingest")); err != nil {
 		log.Printf("otel ingest stopped: %v", err)
 	}
 }
@@ -438,5 +439,34 @@ func serveSSE(w http.ResponseWriter, r *http.Request) {
 		case <-ticker.C:
 			send()
 		}
+	}
+}
+
+// dashboardPort is the copy's own dashboard port: 8200 unless its slot file says otherwise.
+func dashboardPort() string {
+	if p := os.Getenv("PORT"); p != "" {
+		return p
+	}
+	return "8200"
+}
+
+// listenWhenFree binds addr, waiting for it while the other copy still holds it.
+// The inbox and the telemetry receiver have fixed addresses the watcher scripts
+// and the Claude sessions send to, so only one copy can have them: during a deploy
+// the new copy starts while the old one is still serving, and takes them over a
+// moment after the old one stops.
+var bindRetry = 2 * time.Second
+
+func listenWhenFree(addr, what string) net.Listener {
+	for waited := false; ; waited = true {
+		ln, err := net.Listen("tcp", addr)
+		if err == nil {
+			log.Printf("%s listening on %s", what, addr)
+			return ln
+		}
+		if !waited {
+			log.Printf("%s: %v; waiting for it to be free", what, err)
+		}
+		time.Sleep(bindRetry)
 	}
 }
