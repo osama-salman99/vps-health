@@ -263,23 +263,26 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .issue:active { background:var(--panel-2); transform:scale(.985); transition-duration:60ms; }
 @media (hover: hover) and (pointer: fine) { .issue:hover { background:var(--panel-2); } }
 
-/* ---- server meters: three small bars, grey while fine, amber or red only when high ---- */
+/* ---- server meters: three tiles, grey while fine, amber or red only when high ---- */
 .rings { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:6px; }
-.ring { display:flex; flex-direction:column; justify-content:center; align-items:stretch; gap:7px; min-height:48px; padding:6px 10px;
+.ring { display:flex; flex-direction:column; align-items:stretch; min-width:0; padding:11px 10px 10px;
   border-radius:12px; text-align:left; transition:transform .12s, background-color .15s; }
 .ring:active { transform:scale(.97); background:var(--panel-2); transition-duration:60ms; }
 @media (hover: hover) and (pointer: fine) { .ring:hover { background:var(--panel-2); } }
-.ring .top { display:flex; align-items:baseline; justify-content:space-between; gap:6px; line-height:1; }
-.ring .rl { font-size:.8rem; font-weight:650; color:var(--ink-soft); }
-.ring .top b { font-family:var(--display); font-size:1rem; font-weight:750; letter-spacing:-.02em;
+.ring .rl { display:flex; align-items:center; gap:5px; font-size:.76rem; font-weight:650; color:var(--ink-soft); line-height:1; }
+.ring .rl svg.i { width:13px; height:13px; color:var(--ink-faint); }
+.ring .val { margin:7px 0 9px; font-family:var(--display); font-size:1.6rem; font-weight:750; letter-spacing:-.03em; line-height:1;
   color:var(--ink); font-variant-numeric:tabular-nums; }
-.ring .top b span:empty + small { display:none; }
-.ring .top b small { font-size:.72rem; font-weight:700; color:var(--ink-faint); margin-left:1px; }
-.ring.warn .top b { color:var(--amber); } .ring.bad .top b { color:var(--red); }
+.ring .val span:empty + small { display:none; }
+.ring .val small { font-size:.8rem; font-weight:700; color:var(--ink-faint); margin-left:1px; letter-spacing:0; }
+.ring.warn .val { color:var(--amber); } .ring.bad .val { color:var(--red); }
 .ring .bar { display:block; position:relative; height:6px; border-radius:3px; background:var(--ring-track); overflow:hidden; }
 .ring .bar i { display:block; height:100%; width:0; min-width:3px; border-radius:3px; background:var(--calm);
   transition:width .8s cubic-bezier(.33,.9,.4,1); }
 .ring.warn .bar i { background:var(--amber-solid); } .ring.bad .bar i { background:var(--red-solid); }
+.ring .sub { margin-top:8px; font-size:.7rem; font-weight:600; color:var(--ink-faint); line-height:1.1; font-variant-numeric:tabular-nums;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ring .sub:empty::before { content:'\00a0'; }
 body.scrolling .ring .bar i { transition:none; }
 
 /* ---- deploys strip ---- */
@@ -718,7 +721,7 @@ body.scrolling .c-ring circle { transition:none; }
     <div class="issues" id="issues"></div>
   </section>
 
-  <!-- 2. The server in three small bars; each opens its detail. -->
+  <!-- 2. The server in three tiles: figure, bar and what is left; each opens its detail. -->
   <section class="card rings" id="rings" aria-label="Server"></section>
 
   <!-- 3. Claude: what is left of the 5-hour window (outer) and the week (inner). -->
@@ -977,12 +980,12 @@ function heroFromMemory() {
 
 // The bars are built once; each frame moves the fill and rewrites the figure.
 const RINGS = [
-  { k:'cpu', lbl:'CPU' }, { k:'memory', lbl:'Memory' }, { k:'disk', lbl:'Disk' },
+  { k:'cpu', lbl:'CPU', ic:'cpu' }, { k:'memory', lbl:'Memory', ic:'mem' }, { k:'disk', lbl:'Disk', ic:'disk' },
 ];
 // The bars' frame needs no data, so it is drawn before the first reading too: empty bars, not a blank card.
 function ringsScaffold() {
   scaffold($('rings'), RINGS.map(r => `<button class="ring" type="button" data-open="${r.k}">
-    <span class="top"><span class="rl">${r.lbl}</span><b><span></span><small>%</small></b></span><span class="bar" aria-hidden="true"><i></i></span></button>`).join(''));
+    <span class="rl">${ico(r.ic)}${r.lbl}</span><b class="val"><span></span><small>%</small></b><span class="bar" aria-hidden="true"><i></i></span><span class="sub"></span></button>`).join(''));
 }
 function renderRings() {
   const host = $('rings');
@@ -990,9 +993,9 @@ function renderRings() {
   const dk = disk() || { used_pct:0, free_gb:0 };
   const cpu = F.cpu.overall, m = memPct();
   const vals = {
-    cpu:    { pct:cpu, lvl:level(cpu), tip:`Load ${F.host.load1.toFixed(1)} of ${F.host.cores} cores` },
-    memory: { pct:m, lvl:level(m, 85, 90), tip:`${gb(F.mem.used_mb)} of ${gb(F.mem.total_mb)} in use` },
-    disk:   { pct:dk.used_pct, lvl:level(dk.used_pct, 85, 90), tip:`${dk.free_gb.toFixed(1)} GB free` },
+    cpu:    { pct:cpu, lvl:level(cpu), tip:`Load ${F.host.load1.toFixed(1)} of ${F.host.cores} cores`, sub:`${F.host.load1.toFixed(1)} / ${F.host.cores} cores` },
+    memory: { pct:m, lvl:level(m, 85, 90), tip:`${gb(F.mem.used_mb)} of ${gb(F.mem.total_mb)} in use`, sub:`${gb(F.mem.total_mb - F.mem.used_mb)} free` },
+    disk:   { pct:dk.used_pct, lvl:level(dk.used_pct, 85, 90), tip:`${dk.free_gb.toFixed(1)} GB free`, sub:`${dk.free_gb.toFixed(dk.free_gb < 10 ? 1 : 0)} GB free` },
   };
   [...host.children].forEach((el, i) => {
     const v = vals[RINGS[i].k], pct = Math.round(Math.max(0, Math.min(100, v.pct)));
@@ -1000,7 +1003,8 @@ function renderRings() {
     setAttr(el, 'title', v.tip);
     setAttr(el, 'aria-label', `${RINGS[i].lbl} ${pct}%, ${v.tip}`);
     setStyle(el.querySelector('.bar i'), 'width', pct + '%');
-    setText(el.querySelector('.top b').firstChild, String(pct));
+    setText(el.querySelector('.val').firstChild, String(pct));
+    setText(el.querySelector('.sub'), v.sub);
   });
 }
 
