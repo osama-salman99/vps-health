@@ -22,6 +22,7 @@
 <script src="/dom.js"></script>
 <script src="/usage.js"></script>
 <script src="/nav.js"></script>
+<script src="https://example.test/osmosis-sheet.js" defer></script>
 <script src="/pi-rules.js"></script>
 <link rel="stylesheet" href="/brand.css">
 <link rel="stylesheet" href="/tabs.css">
@@ -369,7 +370,6 @@ body.scrolling .ring .bar i { transition:none; }
   transform:translateY(105%); transition:transform .42s var(--ease-sheet); }
 .layer.open .sheet { transform:translateY(0); }
 .layer.open.rest .sheet { transform:none; transition:none; }
-.layer.drag .sheet { transition:none; }
 .grab { flex:none; padding:8px 0 4px; touch-action:none; cursor:grab; }
 .grab::before { content:""; display:block; width:38px; height:5px; border-radius:3px; margin:0 auto; background:var(--line); }
 .sheet-in { overflow-y:auto; overscroll-behavior:contain; padding:6px 20px calc(26px + env(safe-area-inset-bottom)); }
@@ -1322,7 +1322,16 @@ function openSheet(k) {
   patchSheet(html);
   host.scrollTop = 0;
   layer.classList.add('on');
+  const c = sheetMoves();
+  if (c) { layer.classList.add('open'); c.open(); return; }
   requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('open')));
+}
+// The sheet moves as every example.test sheet does (example.test/osmosis-sheet.js): it opens at thumb height, the
+// handle or the title drags it, a pull down at the top of its content lowers or closes it, and it glides on at the
+// finger's speed. Without that script it just slides up and down.
+function sheetMoves() {
+  if (!window.osmosisSheet) return null;
+  return osmosisSheet(sheet, { body: $('sheet-in'), grips: '.grab, .s-head', close: closeSheet, keep: '[data-noswipe]' });
 }
 function refreshSheet(now) {
   if (!openKey || (holding && !now) || !layer.classList.contains('open')) return;
@@ -1330,46 +1339,26 @@ function refreshSheet(now) {
   if (html) patchSheet(html);
 }
 sheet.addEventListener('transitionend', e => {
-  if (e.target !== sheet || e.propertyName !== 'transform') return;
+  if (sheet.osmosisSheet || e.target !== sheet || e.propertyName !== 'transform') return;
   if (layer.classList.contains('open')) layer.classList.add('rest');      // landed: drop the layer
   else { layer.classList.remove('on'); openKey = null; }
 });
-function closeSheet() {
+function closeSheet(ms) {
   if (!layer.classList.contains('open')) return;
-  layer.classList.remove('rest', 'drag'); sheet.style.transform = '';
+  const c = sheet.osmosisSheet;
+  if (c) {
+    layer.classList.remove('open', 'rest');
+    c.close(typeof ms === 'number' ? ms : 0, () => {
+      if (!layer.classList.contains('open')) { layer.classList.remove('on'); openKey = null; }
+    });
+    return;
+  }
+  layer.classList.remove('rest'); sheet.style.transform = '';
   requestAnimationFrame(() => layer.classList.remove('open'));
 }
 $('scrim').addEventListener('click', closeSheet);
 $('sx').addEventListener('click', closeSheet);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
-// Drag the handle (or the title, at the top) down to close.
-let drag = null;
-function dragStart(e) {
-  if (e.target.closest('.sx')) return;
-  drag = { y:e.clientY, t:performance.now(), dy:0 };
-  layer.classList.remove('rest'); layer.classList.add('drag');
-  e.currentTarget.setPointerCapture && e.currentTarget.setPointerCapture(e.pointerId);
-}
-function dragMove(e) {
-  if (!drag) return;
-  drag.dy = Math.max(0, e.clientY - drag.y);
-  sheet.style.transform = `translateY(${drag.dy}px)`;
-}
-function dragEnd() {
-  if (!drag) return;
-  const v = drag.dy / Math.max(1, performance.now() - drag.t), dy = drag.dy; drag = null;
-  layer.classList.remove('drag'); sheet.style.transform = '';
-  if (dy > 110 || v > .6) closeSheet(); else layer.classList.add('rest');
-}
-for (const el of [$('grab'), $('sheet-in')]) {
-  el.addEventListener('pointerdown', e => {
-    if (el.id === 'sheet-in' && (!e.target.closest('.s-head') || $('sheet-in').scrollTop > 0)) return;
-    dragStart(e);
-  });
-  el.addEventListener('pointermove', dragMove);
-  el.addEventListener('pointerup', dragEnd);
-  el.addEventListener('pointercancel', dragEnd);
-}
 sheet.addEventListener('pointerdown', () => { holding = true; });
 document.addEventListener('pointerup', () => { holding = false; });
 document.addEventListener('pointercancel', () => { holding = false; });
