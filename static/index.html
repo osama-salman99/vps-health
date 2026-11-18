@@ -586,7 +586,8 @@ svg.cl { fill:#d97757; }
 .c-q b { font-family:var(--display); font-size:1.05rem; font-weight:760; font-variant-numeric:tabular-nums; }
 .c-q b small { font-size:.72rem; color:var(--ink-faint); font-weight:650; margin-left:2px; }
 .c-q b.warn { color:var(--amber); } .c-q b.bad { color:var(--red); }
-.c-q .chip { justify-self:end; }
+/* The reset times start in one column, so their clocks stay put when a time gets shorter ("1h 10m" to "51m"). */
+.c-q .chip { justify-self:start; }
 /* Label, figure and reset time share one baseline (the dot centres on the label). */
 .c-q b, .c-q .chip, .c-q .chip .cx { align-self:baseline; }
 body.scrolling .c-ring circle { transition:none; }
@@ -894,43 +895,43 @@ function issues() {
   const out = [], vpsWait = [], NOW = nowS();
   for (const s of F.services) {
     const st = stateOf(s), w = unseen(s);
-    if (st === 'down') out.push({ sev:'bad', img:s.name, lbl:`${label(s.name)} is down`, open:s.name,
+    if (st === 'down') out.push({ key:'down:' + s.name, sev:'bad', img:s.name, lbl:`${label(s.name)} is down`, open:s.name,
       chips: downSince[s.name] ? [chip('clock', short(NOW - downSince[s.name]), 'bad', 'Down this long')] : [] });
-    if (st === 'sick') out.push({ sev:'bad', img:s.name, lbl:`${label(s.name)} not answering`, open:s.name, chips:[] });
-    if (w.oom) out.push({ sev:'bad', icon:'oom', lbl:`${label(s.name)} ran out of memory`, open:s.name, chips:[chip('', '×' + w.oom, 'bad')] });
-    if (w.restarts) out.push({ sev:'warn', icon:'restart', lbl:`${label(s.name)} restarted`, open:s.name, chips:[chip('', '×' + w.restarts, 'warn')] });
+    if (st === 'sick') out.push({ key:'sick:' + s.name, sev:'bad', img:s.name, lbl:`${label(s.name)} not answering`, open:s.name, chips:[] });
+    if (w.oom) out.push({ key:'oom:' + s.name, sev:'bad', icon:'oom', lbl:`${label(s.name)} ran out of memory`, open:s.name, chips:[chip('', '×' + w.oom, 'bad')] });
+    if (w.restarts) out.push({ key:'restart:' + s.name, sev:'warn', icon:'restart', lbl:`${label(s.name)} restarted`, open:s.name, chips:[chip('', '×' + w.restarts, 'warn')] });
     const p = s.mem_pressure && s.mem_pressure.level;
     if (p === 'heavy' || p === 'medium') {
       // Near its own limit, the thing itself is short. Otherwise the VPS is full and it waits on swap:
       // that is one VPS problem, however many services feel it, so it becomes one item below.
-      if (nearOwnLimit(s)) out.push({ sev:p === 'heavy' ? 'bad' : 'warn', icon:'wait', lbl:`${label(s.name)} short of memory`, open:s.name, chips:[] });
+      if (nearOwnLimit(s)) out.push({ key:'short:' + s.name, sev:p === 'heavy' ? 'bad' : 'warn', icon:'wait', lbl:`${label(s.name)} short of memory`, open:s.name, chips:[] });
       else vpsWait.push(s);
     }
   }
   if (vpsWait.length) {
     vpsWait.sort((a, b) => b.mem_pressure.some - a.mem_pressure.some);
-    out.push({ sev:vpsWait.some(s => s.mem_pressure.level === 'heavy') ? 'bad' : 'warn', icon:'wait', lbl:'VPS short of memory', open:vpsWait[0].name,
+    out.push({ key:'vps-wait', sev:vpsWait.some(s => s.mem_pressure.level === 'heavy') ? 'bad' : 'warn', icon:'wait', lbl:'VPS short of memory', open:vpsWait[0].name,
       chips:[chip('', vpsWait[0].mem_pressure.some.toFixed(0) + '%', '', `${label(vpsWait[0].name)} waited on memory this share of the last minute`)] });
   }
-  for (const p of pipes()) if (failedPipe(p)) out.push({ sev:'bad', icon:'up', lbl:`${label(p.name)} ${p.stage === 'build_failed' ? 'build' : 'deploy'} failed`, open:p.name, chips:[] });
+  for (const p of pipes()) if (failedPipe(p)) out.push({ key:'fail:' + p.name, sev:'bad', icon:'up', lbl:`${label(p.name)} ${p.stage === 'build_failed' ? 'build' : 'deploy'} failed`, open:p.name, chips:[] });
   const cpu = F.cpu.overall, H1 = F.host;
-  if (cpuHighSince && NOW - cpuHighSince >= 120) out.push({ sev:'bad', icon:'cpu', lbl:`CPU ${Math.round(cpu)}%`, open:'cpu',
+  if (cpuHighSince && NOW - cpuHighSince >= 120) out.push({ key:'cpu', sev:'bad', icon:'cpu', lbl:`CPU ${Math.round(cpu)}%`, open:'cpu',
     chips:[chip('timer', short(NOW - cpuHighSince), 'bad', 'Above 90% this long'),
       ...(H1.load1 > H1.cores ? [chip('load', H1.load1.toFixed(1) + '/' + H1.cores, 'bad', `Jobs waiting on a core, of ${H1.cores}`)] : [])] });
   const m = memPct();
-  if (m >= 85) out.push({ sev:m >= 90 ? 'bad' : 'warn', icon:'mem', lbl:`Memory ${Math.round(m)}%`, open:'memory', chips:[chip('', gb(F.mem.total_mb - F.mem.used_mb) + ' free', m >= 90 ? 'bad' : 'warn')] });
-  if (swapPct() >= 90) out.push({ sev:'warn', icon:'mem', lbl:'Swap nearly full', open:'memory', chips:[] });
+  if (m >= 85) out.push({ key:'mem', sev:m >= 90 ? 'bad' : 'warn', icon:'mem', lbl:`Memory ${Math.round(m)}%`, open:'memory', chips:[chip('', gb(F.mem.total_mb - F.mem.used_mb) + ' free', m >= 90 ? 'bad' : 'warn')] });
+  if (swapPct() >= 90) out.push({ key:'swap', sev:'warn', icon:'mem', lbl:'Swap nearly full', open:'memory', chips:[] });
   const dk = disk();
-  if (dk && dk.used_pct >= 85) out.push({ sev:dk.used_pct >= 90 ? 'bad' : 'warn', icon:'disk', lbl:`Disk ${Math.round(dk.used_pct)}%`, open:'disk', chips:[] });
+  if (dk && dk.used_pct >= 85) out.push({ key:'disk', sev:dk.used_pct >= 90 ? 'bad' : 'warn', icon:'disk', lbl:`Disk ${Math.round(dk.used_pct)}%`, open:'disk', chips:[] });
   if (L && L.fetched > 0) {
     const l5 = left(L.five_h), l7 = left(L.seven_d);
-    if (l5 <= 25) out.push({ sev:l5 <= 10 ? 'bad' : 'warn', icon:'claude', lbl:`Claude ${l5}% left`, open:'claude',
+    if (l5 <= 25) out.push({ key:'claude-5h', sev:l5 <= 10 ? 'bad' : 'warn', icon:'claude', lbl:`Claude ${l5}% left`, open:'claude',
       chips:[chip('clock', short(L.five_h.reset - Date.now() / 1000), l5 <= 10 ? 'bad' : 'warn', 'Until the 5-hour window resets')] });
-    if (l7 <= 10) out.push({ sev:'warn', icon:'claude', lbl:`Claude week ${l7}% left`, open:'claude', chips:[] });
+    if (l7 <= 10) out.push({ key:'claude-week', sev:'warn', icon:'claude', lbl:`Claude week ${l7}% left`, open:'claude', chips:[] });
   }
   // The Pi at home, judged by the same rules as its tab (pi-rules.js); a row opens that tab.
-  if (PI && window.PI_RULES) for (const [sev, words] of PI_RULES.piState(PI, PISP, undefined, PI.now).issues)
-    out.push({ sev, mark:navMark('/pi', 'mk'), lbl:words, href:'/pi', chips:[] });
+  if (PI && window.PI_RULES) PI_RULES.piState(PI, PISP, undefined, PI.now).issues.forEach(([sev, words], n) =>
+    out.push({ key:'pi:' + n, sev, mark:navMark('/pi', 'mk'), lbl:words, href:'/pi', chips:[] }));
   return out.sort((a, b) => (a.sev === 'bad' ? 0 : 1) - (b.sev === 'bad' ? 0 : 1));
 }
 
@@ -949,11 +950,25 @@ function renderHero() {
     : busy.length ? `Deploying ${busy.length} apps` : '';
   const sub = worst === 'ok' ? (deploying || 'Nothing needs you') : 'Tap one for details';
   setText($('v-sub'), sub);
-  // The title counts; each row names one thing and opens it.
-  const rows = list.map(i => `${i.href ? `<a class="issue ${i.sev}" href="${i.href}">` : `<button class="issue ${i.sev}" type="button" data-open="${i.open}">`}
-    <span class="ic">${i.img ? iconImg(i.img) : i.mark || ico(i.icon)}</span><span class="lbl">${esc(i.lbl)}</span>
-    <span class="chips">${i.chips.join('')}</span>${ico('chev', 'i chev')}${i.href ? '</a>' : '</button>'}`).join('');
-  setHTML($('issues'), rows);
+  // The title counts; each row names one thing and opens it. Rows are kept by what they are about and only
+  // their words and figures are written, so a refresh (or coming back to the app) never redraws them.
+  const box = $('issues');
+  if (!box._keyed) box.textContent = '';   // the rows drawn from memory at start-up give way to live ones
+  syncList(box, list, i => {
+    const r = h(i.href ? 'a' : 'button');
+    if (!i.href) r.type = 'button';
+    r.append(h('span', 'ic'), h('span', 'lbl'), h('span', 'chips'));
+    r.insertAdjacentHTML('beforeend', ico('chev', 'i chev'));
+    return r;
+  }, (r, i) => {
+    setClass(r, 'issue ' + i.sev);
+    if (i.href) setAttr(r, 'href', i.href); else if (r.dataset.open !== i.open) r.dataset.open = i.open;
+    const [ic, lbl, chips] = r.children;
+    setHTML(ic, i.img ? iconImg(i.img) : i.mark || ico(i.icon));
+    setText(lbl, i.lbl);
+    setHTML(chips, i.chips.join(''));
+  });
+  const rows = box.innerHTML;
   const title = list.length ? `(${list.length}) Health` : 'Health';
   if (document.title !== title) document.title = title;
   rememberHero(worst === 'ok' ? { worst } : { worst, glyph, head, sub, rows, title });
