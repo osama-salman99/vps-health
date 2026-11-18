@@ -147,7 +147,9 @@ func runServices() {
 		prevAt = now
 
 		publishServices(statuses)
+		outages.record(statuses, now.Unix())
 	}
+	outages.begin(time.Now().Unix())
 	update()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()

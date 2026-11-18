@@ -623,6 +623,24 @@ body.scrolling .c-ring circle { transition:none; }
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .ship .legend { margin-top:10px; }
 .ship .chip:is(.ok, .warn, .bad, .busy) { background:var(--panel); }
+/* An app's last 7 days: a day to a cell, green while up, red where down, amber where it did not answer. */
+.s-sec h4.hr { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+.s-sec h4.hr span { text-transform:none; letter-spacing:0; font-size:.86rem; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; }
+.up7 { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; }
+.up7 > div { display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0; }
+.up7 .d { position:relative; width:100%; height:24px; border-radius:5px; background:var(--ring-track); overflow:hidden; }
+.up7 .d i { position:absolute; top:0; bottom:0; }
+.up7 .d i.up { background:var(--green-solid); opacity:.8; }
+.up7 .d i.down { background:var(--red-solid); min-width:3px; }
+.up7 .d i.sick { background:var(--amber-solid); min-width:3px; }
+.up7 small { font-size:.6875rem; font-weight:600; color:var(--ink-faint); }
+.up7 .now small { color:var(--ink); }
+.o7 { display:grid; grid-template-columns:auto auto minmax(0,1fr); column-gap:12px; row-gap:7px; margin-top:12px; font-size:.86rem; align-items:center; }
+.o7 .k { display:inline-flex; align-items:center; gap:6px; font-weight:600; color:var(--ink); }
+.o7 .k i { width:8px; height:8px; border-radius:50%; background:var(--red-solid); }
+.o7 .k.sick i { background:var(--amber-solid); }
+.o7 b { font-weight:650; color:var(--ink); font-variant-numeric:tabular-nums; }
+.o7 .t { justify-self:end; color:var(--ink-faint); font-variant-numeric:tabular-nums; white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -821,6 +839,7 @@ const N = 60;
 const push = (a, v) => { a.push(v); if (a.length > N) a.shift(); };
 let cpuHighSince = null;
 const downSince = {};   // only for a stop seen while the page was open
+let OUT = null;         // each app's outages in the last 7 days (GET /api/outages), and when they were read
 const nowS = () => F ? F.ts : Date.now() / 1000;
 
 // Which state a service is in. Unitless static sites have nothing to be down.
@@ -1168,6 +1187,7 @@ function sheetApp(s) {
         ${chips ? `<div class="legend">${chips}</div>` : ''}
       </div></div>`;
   }
+  if (st !== 'off' && (!isStatic(s) || s.has_health)) out += weekSec(s);
   if (!isStatic(s) && s.mem_mb > 0) {
     const mp = s.mem_max_mb ? s.mem_mb / s.mem_max_mb * 100 : 0;
     out += `<div class="s-sec"><h4>Now</h4>
@@ -1201,6 +1221,42 @@ function sheetApp(s) {
   if (s.name === 'hetzner-deals') acts.push(`<a class="primary" href="/hetzner">${ico('chev')}Hetzner tab</a>`);
   if (acts.length) out += `<div class="s-acts">${acts.join('')}</div>`;
   return out;
+}
+// The last 7 calendar days, today on the right: each day green while the app was up, red where it was stopped,
+// amber where it ran without answering, grey before recording began or still to come. Above it the share of
+// the time it was up; below, the latest outages. Nothing is said until an hour has been watched.
+function weekSec(s) {
+  if (!OUT) return '';
+  const now = OUT.now + (Date.now() / 1000 - OUT.at), list = (OUT.apps || {})[s.name] || [];
+  const day = i => { const d = new Date(now * 1000); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6 + i); return d / 1000; };
+  const t0 = day(0), from = Math.max(OUT.since, t0);
+  if (now - from < 3600) return '';
+  const spans = list.map(o => [Math.max(o.start, from), o.end || now, o.kind, !o.end]).filter(([a, b]) => b > a);
+  const lost = spans.reduce((a, [x, y]) => a + y - x, 0), share = 100 * (1 - lost / (now - from));
+  const pc = share >= 99.995 ? '100%' : (share >= 99 ? share.toFixed(2) : share.toFixed(1)) + '%';
+  const at = t => new Date(t * 1000).toLocaleString('en-GB', { weekday:'short', hour:'2-digit', minute:'2-digit' });
+  const pos = (x, y, a, b) => `left:${(100 * (x - a) / (b - a)).toFixed(2)}%;width:${(100 * (y - x) / (b - a)).toFixed(2)}%`;
+  let cells = '';
+  for (let i = 0; i < 7; i++) {
+    const a = day(i), b = day(i + 1), ua = Math.max(a, from), ub = Math.min(b, now);
+    const mine = spans.filter(([x, y]) => x < b && y > a).map(([x, y, k]) => [Math.max(x, a), Math.min(y, b), k]);
+    const off = mine.reduce((t, [x, y]) => t + y - x, 0), name = new Date(a * 1000).toLocaleString('en-GB', { weekday:'short' });
+    const tip = ub <= ua ? `${name}: not watched` : off ? `${name}: ${mine.length} outage${mine.length > 1 ? 's' : ''}, ${dur(off)}` : `${name}: up all the time`;
+    cells += `<div class="${i === 6 ? 'now' : ''}" title="${tip}"><span class="d">${ub > ua ? `<i class="up" style="${pos(ua, ub, a, b)}"></i>` : ''}${mine.map(([x, y, k]) =>
+      `<i class="${k === 'sick' ? 'sick' : 'down'}" style="${pos(x, y, a, b)}"></i>`).join('')}</span><small>${i === 6 ? 'Today' : name.slice(0, 2)}</small></div>`;
+  }
+  const latest = spans.slice(-3).reverse().map(([x, y, k, open]) => `<span class="k ${k === 'sick' ? 'sick' : ''}"><i></i>${k === 'sick' ? 'Not answering' : 'Down'}</span>
+    <b>${dur(y - x)}</b><span class="t">${open ? 'since ' : ''}${at(x)}</span>`).join('');
+  return `<div class="s-sec"><h4 class="hr">Last 7 days<span title="Share of the time it was up${from > t0 ? ', since recording began ' + at(from) : ''}">${pc} up</span></h4>
+    <div class="up7">${cells}</div>${latest ? `<div class="o7">${latest}</div>` : ''}</div>`;
+}
+// Read at start, every minute, and when a sheet opens, so the section is there as the sheet rises.
+async function loadOutages() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch('/api/outages', { cache:'no-store', ...NO_WAIT });
+    if (r.ok) { OUT = await r.json(); OUT.at = Date.now() / 1000; refreshSheet(); }
+  } catch (_) {}
 }
 // Deploy's page for one app, where a failed push is retried.
 const DEPLOY_APP = name => 'https://deploy.example.test/?app=' + encodeURIComponent(name);
@@ -1335,6 +1391,7 @@ function openSheet(k) {
   const html = sheetFor(k);
   if (!html) return;
   openKey = k;
+  if (F.services.some(x => x.name === k)) loadOutages();
   const host = $('sheet-in');
   host._src = null; host.innerHTML = '';
   patchSheet(html);
@@ -1649,6 +1706,8 @@ function slideHome(render) {
   load();
   setInterval(load, 5000);
   setInterval(() => { if (!document.hidden && list.some(running)) paint(); }, 1000);
+  loadOutages(); setInterval(loadOutages, 60000);
+  document.addEventListener('visibilitychange', loadOutages);
   document.addEventListener('visibilitychange', load);
 })();
 

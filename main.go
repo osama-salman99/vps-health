@@ -270,6 +270,8 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	view("/api/status", deploys.HandleStatus)
 	view("/api/pipelines", deploys.HandlePipelines)
 	edit("/api/warnings-seen/", collector.HandleWarningsSeen)
+	// Each app's outages in the last 7 days, for the strip in its sheet (see collector/outages.go).
+	view("/api/outages", collector.HandleOutages)
 
 	// Public, CORS-enabled fleet health for the example.test launcher, which fetches it
 	// cross-origin without credentials — one of the two data routes NOT behind the
