@@ -825,8 +825,24 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
     const today = new Date(t1 * 1000).toDateString();
     $('days').innerHTML = groups.filter((g, i) => g.n >= 4 || (i === groups.length - 1 && g.at > 0)).map(g =>
       `<span style="left:${((g.at + g.n / 2) / n * 100).toFixed(2)}%">${g.day === today ? 'Today' : new Date(g.t * 1000).toLocaleDateString('en-GB', { weekday: 'short' })}</span>`).join('');
+    fitDays();
     spHover = -1;
     setHidden($('sp-tip'), true);
+  }
+
+  // Today is a part-day at the right end, so its name, centred on its few bars, ran past the strip and into
+  // the day before it ("TueToday"). Each name is kept inside the strip, and a name that would touch the one
+  // after it is left out: the later one (Today) stays.
+  function fitDays() {
+    const box = $('days'), w = box.clientWidth, labels = [...box.children];
+    if (!w) return;
+    let next = Infinity;
+    for (let i = labels.length - 1; i >= 0; i--) {
+      const s = labels[i], half = s.offsetWidth / 2, mid = Math.min(w - half, Math.max(half, parseFloat(s.style.left) / 100 * w));
+      if (mid + half > next - 8) { s.hidden = true; continue; }
+      s.style.left = (mid / w * 100).toFixed(2) + '%';
+      next = mid - half;
+    }
   }
 
   // Hover (or a tap on a phone) picks the nearest test within 24px and shows its figures.
