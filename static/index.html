@@ -283,29 +283,6 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .ring .sub:empty::before { content:'\00a0'; }
 body.scrolling .ring .bar i { transition:none; }
 
-/* ---- deploys strip ---- */
-.ship { padding:4px 12px; }
-.ship[hidden] { display:none; }
-.shiprow { display:grid; grid-template-columns:30px minmax(0,1fr) auto; grid-template-areas:"ic nm ch" "ic bar bar";
-  align-items:center; gap:4px 10px; width:100%; padding:9px 0; }
-.shiprow + .shiprow { border-top:1px solid var(--line-soft); }
-.shiprow .ic { grid-area:ic; width:30px; height:30px; border-radius:9px; background:var(--tile);
-  border:1px solid var(--tile-line); display:grid; place-items:center; }
-.shiprow .ic img { width:19px; height:19px; }
-.shiprow .nm { grid-area:nm; min-width:0; display:flex; align-items:baseline; gap:8px; white-space:nowrap; overflow:hidden; }
-.shiprow .nm b { font-family:var(--display); font-weight:700; font-size:.95rem; color:var(--ink); }
-.shiprow .nm span { font-size:.78rem; color:var(--ink-faint); overflow:hidden; text-overflow:ellipsis; }
-.shiprow.run .nm span { color:var(--blue); }
-.shiprow.live .nm span { font-family:var(--mono); font-size:.72rem; }
-.shiprow .ch { grid-area:ch; display:flex; gap:5px; }
-.shiprow .bar { grid-area:bar; display:flex; gap:3px; }
-.shiprow .bar > span { height:5px; border-radius:3px; background:var(--line-soft); overflow:hidden; }
-.shiprow .bar i { display:block; height:100%; border-radius:3px; background:var(--blue-solid);
-  transform:translateX(calc(var(--p,0%) - 100%)); transition:transform 1s linear; }
-.shiprow.live .bar i { background:var(--green-solid); }
-.shiprow.fail .bar i { background:var(--red-solid); }
-.shiprow:active { opacity:.7; }
-
 /* ---- home screen ---- */
 .sh { display:flex; align-items:center; gap:8px; margin:20px 2px 10px; }
 #page > .sh { margin-top:20px; }
@@ -447,7 +424,7 @@ body.scrolling .ring .bar i { transition:none; }
 .seen-able.going { opacity:0; transform:scale(.6); }
 .note { font-size:.86rem; color:var(--ink-soft); line-height:1.45; }
 @media (prefers-reduced-motion: reduce) {
-  .sheet, .scrim, .ring .bar i, .shiprow .bar i { transition:none; }
+  .sheet, .scrim, .ring .bar i { transition:none; }
   .badge.busy svg, .pill.live .lamp { animation:none; }
   .badge:not([hidden]) { animation-name:badge-fade; }
   @keyframes badge-fade { from { opacity:0; } }
@@ -511,11 +488,9 @@ body.scrolling .ring .bar i { transition:none; }
 .pipe .pe { display:inline-flex; align-items:center; justify-content:flex-end; gap:5px; }
 .pipe .pbar { grid-area:bar; display:flex; gap:2px; }
 .pipe .pbar > span { height:6px; border-radius:3px; background:var(--line-soft); overflow:hidden; min-width:12px; }
-.pipe .pbar i { display:block; height:100%; width:100%; border-radius:3px; background:var(--blue);
-  transform:translateX(calc(var(--p, 0%) - 100%)); transition:transform 1s linear; }
-.pipe.live .pbar i { background:var(--green-solid); }
-.pipe.fail .pbar i { background:var(--red-solid); }
-.pipe.fail .ps { color:var(--red); }
+.pipe .pbar i { display:block; height:100%; width:100%; border-radius:3px; background:var(--red-solid);
+  transform:translateX(calc(var(--p, 0%) - 100%)); }
+.pipe .ps { color:var(--red); }
 /* The release number it ships as, beside the name: the next free one while it builds. */
 .pipe .pv { grid-area:ver; display:flex; min-width:0; }
 .pipe .pv .chip { font-variant-numeric:tabular-nums; }
@@ -610,15 +585,11 @@ body.scrolling .c-ring circle { transition:none; }
           mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 66'%3E%3Crect x='7' width='46' height='46' rx='13'/%3E%3Crect x='15' y='53' width='30' height='8' rx='4'/%3E%3C/svg%3E") 0 0 / calc(100% / 6) 66px repeat-x; }
 .ship { padding:13px 14px 12px; border-radius:16px; background:var(--panel-2); border:1px solid var(--line-soft); }
 .ship-top { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:.88rem; font-weight:650; }
-.ship-st { display:inline-flex; align-items:center; gap:7px; color:var(--blue); }
-.ship.ok .ship-st { color:var(--green); } .ship.bad .ship-st { color:var(--red); }
-.ship-st svg, .ship-tm svg { width:15px; height:15px; flex:none; }
-.ship-tm { display:inline-flex; align-items:center; gap:5px; color:var(--ink-faint); font-variant-numeric:tabular-nums; white-space:nowrap; }
-.ship-tm b { color:var(--ink); font-weight:650; }
+.ship-st { display:inline-flex; align-items:center; gap:7px; color:var(--red); }
+.ship-st svg { width:15px; height:15px; flex:none; }
 .ship-bar { display:flex; gap:3px; margin:11px 0 12px; }
 .ship-bar > span { height:8px; min-width:14px; border-radius:4px; overflow:hidden; background:var(--ring-track); }
-.ship-bar i { display:block; height:100%; border-radius:4px; background:var(--blue-solid); }
-.ship.ok .ship-bar i { background:var(--green-solid); } .ship.bad .ship-bar i { background:var(--red-solid); }
+.ship-bar i { display:block; height:100%; border-radius:4px; background:var(--red-solid); }
 .ship-t { color:var(--ink); font-size:.95rem; font-weight:600; line-height:1.35;
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .ship .legend { margin-top:10px; }
@@ -873,33 +844,11 @@ const left = w => Math.max(0, Math.round(100 - 100 * ((w && w.utilization) || 0)
 const quotaLvl = l => l <= 10 ? 'bad' : l <= 25 ? 'warn' : '';
 const pipes = () => window.__pipes || [];
 const pipeOf = n => pipes().find(p => p.name === n);
-const running = p => ['queued','building','releasing','waiting','deploying'].includes(p.stage);
+// Health lists only the pushes that failed (/api/pipelines); the rest are Deploy's to show.
 const failedPipe = p => ['build_failed','deploy_failed'].includes(p.stage);
-// A finished push's two legs as they really were: the deploy took what the
-// deployer measured, and the build is everything before it (the wait for a
-// runner included), so the two add up to the "took" time beside them.
-const liveLegs = p => {
-  if (!p.live_at || !p.started) return null;
-  const total = Math.max(0, p.live_at - p.started);
-  const d = Math.min(total, p.typical_deploy_sec || 0);
-  return { b: total - d, d };
-};
-// A push's two legs, build then deploy: how long each usually takes (or really
-// took, once live) and how far along each is. A leg in progress creeps toward
-// its usual length and stops just short, so a slow one never claims to be done.
-function pipeLegs(p, now) {
-  let B = p.typical_build_sec || 60, D = p.typical_deploy_sec || 60;
-  const legs = p.stage === 'live' && liveLegs(p);
-  if (legs && legs.b + legs.d > 0) { B = legs.b; D = legs.d; }
-  const near = f => Math.min(0.97, Math.max(0, f));
-  let b = 1, d = 0;
-  // A build waiting for a free runner has not started, so its bar stays empty.
-  if (p.stage === 'queued') b = 0;
-  else if (['building','releasing'].includes(p.stage)) b = p.build_started ? near((now - p.build_started) / B) : 0;
-  else if (p.stage === 'deploying') d = near((now - (p.deploy_since || p.built_at)) / D);
-  else if (p.stage === 'live') d = 1;
-  return { B, D, b, d };
-}
+// A failed push's two legs, build then deploy, sized by how long each usually takes: a build that
+// failed fills the first, a deploy that failed fills the first and leaves the second empty.
+const pipeLegs = p => ({ B: p.typical_build_sec || 60, D: p.typical_deploy_sec || 60, b: 1, d: 0 });
 const vnum = tag => String(tag || '').split('-')[0];
 
 /* Everything that needs the owner, worst first. A normal value never becomes an item. */
@@ -1168,20 +1117,15 @@ function sheetApp(s) {
   if (st === 'sick') out += `<div class="callout bad">${ico('oom')}<span>Running, but its health check fails</span></div>`;
   if (st === 'off') out += `<div class="callout warn">${ico('off')}<span>Switched off; will not start on its own</span></div>`;
   if (p) {
-    const run = running(p), fail = failedPipe(p), now = Date.now() / 1000, L = pipeLegs(p, now);
-    const stage = ({ queued:'Queued', building:'Building', releasing:'Releasing', waiting:'Waiting to deploy', deploying:'Deploying',
-      live:'Live', build_failed:'Build failed', deploy_failed:'Deploy failed' })[p.stage] || p.stage;
-    const lv = run ? 'busy' : fail ? 'bad' : 'ok', about = t => t < 60 ? Math.round(t) + 's' : Math.round(t / 60) + 'm';
-    // Running: time since the push against the usual total. Done: what it took.
-    const clock = run ? `${ico('timer')}<b>${dur(now - p.started)}</b><span>/ ~${about(L.B + L.D)}</span>`
-      : p.live_at ? `${ico('timer')}<b>${dur(p.live_at - p.started)}</b>` : '';
+    const now = Date.now() / 1000, L = pipeLegs(p);
+    const stage = ({ build_failed:'Build failed', deploy_failed:'Deploy failed' })[p.stage] || p.stage;
     const chips = (p.version ? chip('tag', esc(p.version), '', p.tag ? 'Release ' + p.tag : 'Will be released as ' + p.version) : '')
       + (p.by ? chip('claude', esc(p.by), '', 'Pushed by this Claude session') : '')
       + (p.url ? `<a class="chip" href="${esc(p.url)}" target="_blank" rel="noopener" style="text-decoration:none">${GH}<span class="cx">${esc(p.sha)}</span></a>` : '')
-      + (!run && (p.live_at || p.started) ? chip('clock', short(now - (p.live_at || p.started)) + ' ago', '', fail ? 'Failed this long ago' : 'Went live this long ago') : '');
-    out += `<div class="s-sec"><h4>${run ? 'Deploying now' : fail ? 'Last release' : 'Just shipped'}</h4>
-      <div class="ship ${lv}">
-        <div class="ship-top"><span class="ship-st">${ico(run ? 'sync' : fail ? 'oom' : 'check')}${stage}</span><span class="ship-tm" title="${run ? 'Since the push, against the usual total' : p.live_at ? 'From push to live' : ''}">${clock}</span></div>
+      + (p.started ? chip('clock', short(now - p.started) + ' ago', '', 'Pushed this long ago') : '');
+    out += `<div class="s-sec"><h4>Last release</h4>
+      <div class="ship bad">
+        <div class="ship-top"><span class="ship-st">${ico('oom')}${stage}</span></div>
         <div class="ship-bar" aria-hidden="true"><span style="flex:${L.B} 1 0"><i style="width:${(100 * L.b).toFixed(1)}%"></i></span><span style="flex:${L.D} 1 0"><i style="width:${(100 * L.d).toFixed(1)}%"></i></span></div>
         <p class="ship-t">${esc(p.title || p.sha)}</p>
         ${chips ? `<div class="legend">${chips}</div>` : ''}
@@ -1560,7 +1504,6 @@ function slideHome(render) {
   const dur = s => { s = Math.max(0, Math.round(s));
     return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`
       : `${Math.floor(s/3600)}h ${String(Math.floor(s%3600/60)).padStart(2,'0')}m`; };
-  const approx = s => s < 60 ? `${Math.round(s)}s` : `${Math.round(s/60)}m`;
   // When a push started: "just now", "4m ago", "2h ago", else the date; the
   // exact time is the hover line.
   const since = (t, now) => { const s = now - t;
@@ -1568,14 +1511,7 @@ function slideHome(render) {
       : new Date(t * 1000).toLocaleDateString([], { day:'numeric', month:'short' }); };
   const exact = t => new Date(t * 1000).toLocaleString([], { weekday:'short', day:'numeric', month:'short',
     hour:'2-digit', minute:'2-digit', second:'2-digit' });
-  const running = p => ['queued','building','releasing','waiting','deploying'].includes(p.stage);
   const stageText = p => ({
-    queued: 'Queued on GitHub',
-    building: 'Building',
-    releasing: 'Publishing release',
-    waiting: 'Released and waiting to deploy',
-    deploying: 'Deploying',
-    live: 'Live',
     build_failed: p.step === 'cancelled' ? 'Build cancelled' : 'Build failed',
     deploy_failed: p.retrying ? 'Deploy failed and will retry' : 'Deploy failed',
   })[p.stage] || p.stage;
@@ -1583,13 +1519,6 @@ function slideHome(render) {
   const legsHint = (p, now) => {
     const build = p.built_at ? dur(p.built_at - p.started) : null;
     switch (p.stage) {
-      case 'queued': case 'building': case 'releasing': return `Building: ${dur(now - p.started)}`;
-      case 'waiting': return `Built in ${build || '?'}. Waiting for ${dur(now - (p.built_at || now))}.`;
-      case 'deploying': return `Built in ${build || '?'}. Deploying for ${dur(now - (p.built_at || p.deploy_since))}.`;
-      case 'live': {
-        const l = liveLegs(p);
-        return l ? `Built in ${dur(l.b)}, deployed in ${dur(l.d)}.` : null;
-      }
       case 'build_failed': return `Build failed: ${dur((p.built_at || now) - p.started)}`;
       case 'deploy_failed': return `Built in ${build || '?'}, then the deploy failed.`;
     }
@@ -1640,11 +1569,10 @@ function slideHome(render) {
       a.append(more);
       return a;
     }, (a, { key, p }) => {
-      const { B, D, b, d } = pipeLegs(p, now);
-      const fail = p.stage.endsWith('_failed');
+      const { B, D, b, d } = pipeLegs(p);
       const open = opened.has(key);
       a._key = key;
-      setClass(a, 'pipe' + (p.stage === 'live' ? ' live' : fail ? ' fail' : '') + (open ? ' open' : ''));
+      setClass(a, 'pipe' + (open ? ' open' : ''));
       setAttr(a.children[1], 'aria-expanded', open ? 'true' : 'false');
       setAttr(a.children[1], 'aria-label', `${serviceLabel(p.name)}: ${stageText(p)}`);
       // Folded away, the commit message and its link can't be reached by Tab or VoiceOver.
@@ -1660,7 +1588,7 @@ function slideHome(render) {
       setAttr(gh, 'href', p.url || DEPLOY_APP(p.name));
       setAttr(gh, 'title', 'Open the build on GitHub');
       setHTML(gh, GH_MARK + esc(p.sha));
-      setClass(a.children[0], 'lamp ' + (running(p) ? 'busy' : fail ? 'down' : 'up'));
+      setClass(a.children[0], 'lamp down');
       setIcon(a.children[1].children[0], p.name);
       setText(a.children[1].children[1], serviceLabel(p.name));
       const ver = a.children[7].firstChild;
@@ -1674,9 +1602,7 @@ function slideHome(render) {
       setPct(bar.children[0].firstChild, (100*b).toFixed(1) + '%');
       setPct(bar.children[1].firstChild, (100*d).toFixed(1) + '%');
       const t = a.children[4];
-      if (running(p)) setHTML(t, `${icon('timer')}<span><b>${dur(now - p.started)}</b> / ~${approx(B + D)}</span>`);
-      else if (p.stage === 'live') setHTML(t, `${icon('timer')}<b>${dur((p.live_at || now) - p.started)}</b>`);
-      else setHTML(t, `${icon('clock')}<span>${dur(now - (p.built_at || p.started))}</span>`);
+      setHTML(t, `${icon('clock')}<span>${dur(now - (p.built_at || p.started))}</span>`);
       // Hovering the bar or the time shows each leg's duration; the empty
       // title keeps the link's own slower tooltip from popping up on top.
       const hint = legsHint(p, now);
@@ -1705,7 +1631,6 @@ function slideHome(render) {
   };
   load();
   setInterval(load, 5000);
-  setInterval(() => { if (!document.hidden && list.some(running)) paint(); }, 1000);
   loadOutages(); setInterval(loadOutages, 60000);
   document.addEventListener('visibilitychange', loadOutages);
   document.addEventListener('visibilitychange', load);
