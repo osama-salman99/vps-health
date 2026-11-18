@@ -381,18 +381,19 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 
 /* ---- weeks: one bar per allowance week, the chosen one's figures under it ---- */
 .wk { padding:12px 14px 12px; }
-.wk-bars { position:relative; display:flex; align-items:flex-end; gap:2px; height:96px; margin-top:10px; }
+/* The weeks are one slider: tap a bar, or drag along them, to read that week below. */
+.wk-bars { position:relative; display:flex; align-items:flex-end; gap:2px; height:96px; margin-top:10px; cursor:pointer;
+  touch-action:pan-y; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; border-radius:6px; outline:none; }
+.wk-bars:focus-visible { box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--green-solid); }
 .wk-bars::before { content:''; position:absolute; left:0; right:0; bottom:0; border-top:1px solid var(--line-soft); }
 .wk-bar { position:relative; flex:1 1 0; min-width:0; height:100%; display:flex; align-items:flex-end; justify-content:center;
   border-radius:6px; transition:background-color .15s; }
-.wk-bar::after { content:''; position:absolute; inset:-6px 0 -10px; }
 .wk-bar i { display:block; width:min(100%, 26px); border-radius:4px 4px 0 0; background:var(--green-solid); opacity:.4;
   transition:height .5s cubic-bezier(.33,.9,.4,1), opacity .2s; }
 .wk-bar.on i { opacity:1; }
 .wk-bar.cur i { background:repeating-linear-gradient(135deg, var(--green-solid) 0 3px,
   color-mix(in srgb, var(--green-solid) 55%, transparent) 3px 6px); }
 .wk-bar.none i { background:var(--ring-track); opacity:1; }
-.wk-bar:active { background:var(--panel-2); transition-duration:60ms; }
 .wk-ax { display:flex; justify-content:space-between; gap:8px; margin-top:5px; font-size:.6875rem; font-weight:600;
   color:var(--ink-faint); font-variant-numeric:tabular-nums; }
 .wk-sel { margin-top:12px; padding-top:10px; border-top:1px solid var(--line-soft); }
@@ -615,7 +616,7 @@ const SKELETON = `
   <section class="card wk" id="wk">
     <div class="ch"><h3>Weeks</h3><span class="seg" role="group" aria-label="Measure">
       <button type="button" data-m="limit" aria-pressed="false">Limit</button><button type="button" data-m="cost" aria-pressed="false">Spend</button><button type="button" data-m="replies" aria-pressed="false">Replies</button></span></div>
-    <div class="wk-bars" id="wk-bars" role="group" aria-label="Weeks"></div>
+    <div class="wk-bars" id="wk-bars" role="slider" tabindex="0" aria-label="Week" aria-valuemin="0"></div>
     <div class="wk-ax"><span id="wk-a0"></span><span>this week</span></div>
     <div class="wk-sel">
       <div class="sw-h"><b id="wk-range"></b><span id="wk-note"></span></div>
@@ -677,8 +678,33 @@ function bind() {
   $('wk').addEventListener('click', e => {
     const b = e.target.closest('.seg button');
     if (b) { if (b.dataset.m !== weekBy) { weekBy = b.dataset.m; render(last); } return; }
-    const bar = e.target.closest('.wk-bar');
-    if (bar) { const k = +bar._key; weekSel = k === weekSel ? null : k; render(last); }
+  });
+  // The weeks slider. A tap picks a week (the picked one again goes back to this week); a sideways drag scrubs
+  // across them. Nothing is picked as a touch starts, so a finger that scrolls the page changes nothing.
+  const bars = $('wk-bars'), pick = k => { if (k !== weekSel) { weekSel = k; render(last); } };
+  const barAt = x => { const r = bars.getBoundingClientRect(), n = bars.children.length;
+    return n ? bars.children[Math.max(0, Math.min(n - 1, Math.floor((x - r.left) / r.width * n)))] : null; };
+  let drag = null;
+  bars.addEventListener('pointerdown', e => { if (e.button) return; drag = { id: e.pointerId, x: e.clientX, moved: false }; });
+  bars.addEventListener('pointermove', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    if (!drag.moved && Math.abs(e.clientX - drag.x) < 6) return;
+    if (!drag.moved) { drag.moved = true; try { bars.setPointerCapture(e.pointerId); } catch {} }
+    const b = barAt(e.clientX); if (b) pick(b === bars.lastElementChild ? null : +b._key);
+  });
+  bars.addEventListener('pointerup', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const b = !drag.moved && barAt(e.clientX); drag = null;
+    if (b) { const k = +b._key, cur = +bars.lastElementChild._key; pick(k === (weekSel ?? cur) ? null : k); }
+  });
+  bars.addEventListener('pointercancel', () => { drag = null; });
+  bars.addEventListener('keydown', e => {
+    const keys = [...bars.children].map(b => +b._key), cur = keys[keys.length - 1];
+    let i = keys.indexOf(weekSel ?? cur);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') i--; else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') i++;
+    else if (e.key === 'Home') i = 0; else if (e.key === 'End') i = keys.length - 1; else return;
+    e.preventDefault(); i = Math.max(0, Math.min(keys.length - 1, i));
+    pick(keys[i] === cur ? null : keys[i]);
   });
   $('r-more').addEventListener('click', () => { glide(followers($('recent')), () => { recentAll = !recentAll; render(last); }); });
 }
@@ -876,16 +902,17 @@ function renderWeeks(d) {
   const top = weekBy === 'limit' ? 1 : Math.max(1e-9, ...W.map(w => M.val(w) || 0));
   const span = w => `${dayMon(w.start)} to ${dayMon(w.end - 60)}`;
   syncList($('wk-bars'), W.map(w => ({ key: String(w.end), w })), () => {
-    const b = h('button', 'wk-bar'); b.type = 'button'; b.appendChild(h('i')); return b;
+    const b = h('span', 'wk-bar'); b.appendChild(h('i')); return b;
   }, (b, { w }) => {
     b._key = w.end;
     const v = M.val(w), none = v == null;
     setClass(b, 'wk-bar' + (w === sel ? ' on' : '') + (w === cur ? ' cur' : '') + (none ? ' none' : ''));
     setStyle(b.firstChild, 'height', none ? '2px' : Math.max(2, 100 * v / top).toFixed(1) + '%');
-    setAttr(b, 'aria-pressed', String(w === sel));
     setAttr(b, 'title', `${span(w)}: ${M.txt(w)}`);
-    setAttr(b, 'aria-label', `${span(w)}: ${M.txt(w)}`);
   });
+  setAttr($('wk-bars'), 'aria-valuemax', String(W.length - 1));
+  setAttr($('wk-bars'), 'aria-valuenow', String(W.indexOf(sel)));
+  setAttr($('wk-bars'), 'aria-valuetext', `${sel === cur ? 'This week' : span(sel)}: ${M.txt(sel)}`);
   setText($('wk-a0'), dayMon(W[0].start));
   setText($('wk-range'), sel === cur ? 'This week' : span(sel));
   setText($('wk-note'), sel === cur ? 'resets ' + dayTime(cur.end) : sel.from ? 'counted from ' + dayMon(sel.from) : '');
