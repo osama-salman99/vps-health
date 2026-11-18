@@ -76,6 +76,8 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
    tab is as wide as its name needs (44px at least), so a long name never runs
    into the next one. Names on the green pill are dark green: white on that
    green is too faint to read as text.
+   It floats 24px up, so iOS's home bar (the white line 8-13px from the foot)
+   shows clear below it rather than under its edge.
    --tabbar-room is how much of the screen's foot the bar takes, with a gap, so
    each page keeps its last row clear of it. */
 :root { --tabbar-room:0px; --tabbar-bg:rgba(255,255,255,.76); --tabbar-edge:rgba(14,24,18,.09);
@@ -85,7 +87,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
     --tabbar-shadow:0 10px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06); }
 }
 @media (max-width:560px) {
-  :root { --tabbar-gap:max(calc(env(safe-area-inset-bottom) - 6px), 12px); --tabbar-room:calc(var(--tabbar-gap) + 72px); }
+  :root { --tabbar-gap:max(calc(env(safe-area-inset-bottom) - 10px), 24px); --tabbar-room:calc(var(--tabbar-gap) + 72px); }
   /* Sticky rather than relative: the shared fit script then counts the bar as covering the page. */
   html header.console { position:sticky; top:0; }
   header.console .nav {
