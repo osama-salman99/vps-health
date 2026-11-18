@@ -386,6 +386,35 @@ header.console { flex:none; position:relative; margin-bottom:0; }
   mask-image:linear-gradient(to bottom, transparent, #000 14px);
 }
 #page::-webkit-scrollbar{display:none}
+
+/* ---- the deal card: the islands' answer in words, for the check on show ---- */
+.deal { margin-top:10px; border:1px solid var(--line); border-radius:16px; background:var(--panel); padding:12px 14px 4px; }
+.deal[hidden] { display:none; }
+.dv { display:flex; }
+.dst { display:inline-flex; align-items:center; gap:6px; padding:5px 11px 5px 8px; border-radius:999px; font-size:.84rem; font-weight:700; }
+.dst svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.dst.ok { color:var(--green); background:var(--green-bg); }
+.dst.warn { color:var(--amber); background:var(--amber-bg); }
+/* One grid for both rows, so the figures of ours and the rival line up in columns. */
+#deal-rows { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto auto; column-gap:12px; }
+.drow { grid-column:1 / -1; display:grid; grid-template-columns:subgrid; align-items:center; padding:11px 0; }
+.drow > .dp { padding-left:4px; grid-column:5; grid-row:1 / span 2; }
+.drow > .dw { grid-column:1 / span 4; grid-row:2; }
+.drow + .drow { border-top:1px solid var(--line-soft); }
+.dn { display:block; min-width:0; font-family:var(--display); font-size:1rem; font-weight:720; color:var(--ink); letter-spacing:-.01em; }
+.dw { display:flex; align-items:center; gap:5px; margin-top:1px; font-size:.75rem; font-weight:600; color:var(--faint);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dw i { width:8px; height:8px; border-radius:50%; flex:none; background:var(--faint); }
+.drow.ours .dw { color:var(--green); } .drow.ours .dw i { background:var(--green-solid); }
+.drow > span { display:inline-flex; align-items:center; gap:4px; font-size:.8rem; font-weight:600; color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.drow > span svg { width:13px; height:13px; flex:none; fill:none; stroke:var(--faint); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.dp { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.dp b { font-family:var(--display); font-size:1.05rem; font-weight:750; color:var(--ink); }
+.dp b small { font-size:.7rem; font-weight:650; color:var(--faint); margin-left:1px; }
+.dp > small { display:block; font-size:.75rem; font-weight:650; color:var(--faint); }
+.dp > small.save { color:var(--green); }
+@media (max-width:380px) { #deal-rows { grid-template-columns:minmax(0,1fr) auto auto auto; } .drow > span:nth-child(5) { display:none; }
+  .drow > .dp { grid-column:4; } .drow > .dw { grid-column:1 / span 3; } }
 </style>
 </head>
 <body>
@@ -426,6 +455,54 @@ header.console { flex:none; position:relative; margin-bottom:0; }
     </div>
   </section>
 
+  <!-- The islands' answer in words, for the check on show: is ours still the best deal, and the closest alternative. -->
+  <section class="deal" id="deal" hidden aria-live="polite">
+    <div class="dv"><span class="dst" id="deal-st"></span></div>
+    <div id="deal-rows"></div>
+  </section>
+
+<script>
+// The deal card. The islands module says which check is on show (islands:check, the latest unless the slider
+// was moved); without the 3D view it is drawn from the offers alone. A deal is what the watcher calls one:
+// cheaper than ours, at least as good, at least as near.
+(() => {
+  const S = {
+    ok: '<path d="M4.5 12.5l4.5 4.5 10-11"/>',
+    deal: '<path d="M3.5 12.5l8.5-8.5h8v8L11.5 20.5zM15.5 8.5h.01"/>',
+    cpu: '<path d="M4.5 4.5h7v7h-7zM6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/>',
+    mem: '<path d="M2 5h12v6H2zM5 11v2M8 11v2M11 11v2M5 7.5v1M8 7.5v1M11 7.5v1"/>',
+    disk: '<ellipse cx="8" cy="4" rx="5.5" ry="2"/><path d="M2.5 4v8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V4M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/>',
+  };
+  const svg = (k, box = '0 0 16 16') => `<svg viewBox="${box}" aria-hidden="true">${S[k]}</svg>`;
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+  const eur = v => '€' + (v < 100 ? v.toFixed(2) : Math.round(v));
+  const city = c => String(c || '').replace(/, [A-Z]{2}$/, '');
+  const row = (o, cls, who, extra) => `<div class="drow ${cls}">
+      <b class="dn">${esc(String(o.type).toUpperCase())}</b><small class="dw"><i></i>${esc(who)}, ${esc(city(o.city))}</small>
+      <span title="Processor cores">${svg('cpu')}${o.cores}</span><span title="Memory">${svg('mem')}${o.memory} GB</span><span title="Disk">${svg('disk')}${o.disk} GB</span>
+      <div class="dp"><b>${eur(o.price)}<small>/mo</small></b>${extra}</div></div>`;
+  function draw(offers) {
+    const card = document.getElementById('deal'), ours = (offers || []).find(o => o.ours);
+    if (!card || !ours) return;
+    const deals = offers.filter(o => o.deal && !o.ours).sort((a, b) => a.price - b.price);
+    const rival = deals[0] || offers.filter(o => !o.ours && o.spec >= ours.spec).sort((a, b) => a.price - b.price)[0];
+    const st = document.getElementById('deal-st');
+    st.className = 'dst ' + (deals.length ? 'warn' : 'ok');
+    st.innerHTML = deals.length ? `${svg('deal', '0 0 24 24')}${deals.length === 1 ? '1 better deal' : deals.length + ' better deals'}`
+      : `${svg('ok', '0 0 24 24')}Ours is the best deal`;
+    const diff = rival ? rival.price - ours.price : 0;
+    const by = v => '€' + (v < 10 ? v.toFixed(2) : Math.round(v));
+    const extra = !rival ? '' : diff < 0 ? `<small class="save">${by(-diff)} less</small>` : `<small>${by(diff)} more</small>`;
+    document.getElementById('deal-rows').innerHTML = row(ours, 'ours', 'Ours', '')
+      + (rival ? row(rival, '', deals.length ? 'Best deal' : 'Next as good', extra) : '');
+    card.hidden = false;
+  }
+  document.getElementById('h3d').addEventListener('islands:check', e => draw(e.detail.offers));
+  window.dealFallback = () => fetch('/api/hetzner', { cache: 'no-store', credentials: 'same-origin' })
+    .then(r => r.ok ? r.json() : null).then(d => d && draw(d.offers)).catch(() => {});
+})();
+</script>
+
 <script>
 // The islands are drawn by /islands.js, a module shared by every tab: the other tabs load it and
 // build the scene in the background (see warmIslands in nav.js, which also loads it here), so
@@ -436,6 +513,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
   loadIslands().then(m => m.mount(stage)).catch(() => {
     const n = document.getElementById('h3dn');
     n.textContent = 'The 3D view could not be loaded.'; n.classList.add('on');
+    window.dealFallback && dealFallback();
   });
 })();
 </script>

@@ -502,6 +502,8 @@ export function mount(stage) {
       H.when.textContent = when;
       H.track.setAttribute('aria-valuemax', String(Math.max(0, end))); H.track.setAttribute('aria-valuenow', String(idx));
       H.track.setAttribute('aria-valuetext', idx >= end ? 'The latest check' : 'The check of ' + when);
+      // The page's deal card follows the check on show (hetzner.html).
+      m.stage.dispatchEvent(new CustomEvent('islands:check', { detail: { offers: view.states[idx].offers, t: view.states[idx].t, latest: idx >= end } }));
     }
     const mode = tl.play ? 'pause' : end > 0 && tl.pos >= end - 0.01 ? 'replay' : 'play';
     if (mode !== tl.mode) { tl.mode = mode; H.play.dataset.mode = mode; H.play.setAttribute('aria-label', mode === 'pause' ? 'Pause' : mode === 'replay' ? 'Play the history from the start' : 'Play the history'); }
