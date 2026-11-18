@@ -274,6 +274,8 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .ring .rl svg.i { width:13px; height:13px; color:var(--ink-faint); }
 .ring .val { margin:7px 0 9px; font-family:var(--display); font-size:1.6rem; font-weight:750; letter-spacing:-.03em; line-height:1;
   color:var(--ink); font-variant-numeric:tabular-nums; }
+/* An empty number keeps its line, so the tiles don't grow 26px (and slide everything below) when the first reading lands. */
+.ring .val { min-height:1em; }
 .ring .val span:empty + small { display:none; }
 .ring .val small { font-size:.8rem; font-weight:700; color:var(--ink-faint); margin-left:1px; letter-spacing:0; }
 .ring.warn .val { color:var(--amber); } .ring.bad .val { color:var(--red); }
@@ -811,6 +813,12 @@ let L = (() => {
     return age < 7 * 86400000 ? Object.assign(c.L, { stale: age > 600000 }) : null; } catch (_) { return null; }
 })();
 let PI = null, PISP = null; // the home Pi (/api/pi) and its speed tests (/api/pi/speed)
+// A tab switch keeps the old tab up until this one's first data is in (spa.js), so it
+// appears whole. With a reading from the last 30 minutes in memory the page is whole
+// at once (frameFromMemory), and the fresh answers only update it in place, so the
+// switch doesn't wait for them: waiting held a switch to this tab for 0.4 s.
+const NO_WAIT = (() => { try { const c = JSON.parse(localStorage.getItem('health-frame'));
+  return c && c.d && Date.now() - c.at < 30 * 60 * 1000 ? { spaWait: false } : {}; } catch (_) { return {}; } })();
 let deployInfo = {};   // release per service from /api/status (signed-in owner only)
 const H = { cpu:[], mem:[], rx:[], tx:[] };   // the last minute, one sample a second
 const N = 60;
@@ -1457,7 +1465,7 @@ function slideHome(render) {
 (() => {
   const load = async () => {
     try {
-      const r = await fetch('/api/limits', { cache:'no-store' });
+      const r = await fetch('/api/limits', { cache:'no-store', ...NO_WAIT });
       if (!r.ok) return;
       L = await r.json();
       try { localStorage.setItem(LIMITS_KEY, JSON.stringify({ at: Date.now(), L })); } catch (_) {}
@@ -1471,7 +1479,7 @@ function slideHome(render) {
 // The Pi at home: the server reads it every 30 s and runs a speed test every 3 hours,
 // so asking every 30 s and every 5 minutes keeps up without asking twice for the same.
 (() => {
-  const get = async (url) => { try { const r = await fetch(url, { cache:'no-store' }); return r.ok ? await r.json() : null; } catch (_) { return null; } };
+  const get = async (url) => { try { const r = await fetch(url, { cache:'no-store', ...NO_WAIT }); return r.ok ? await r.json() : null; } catch (_) { return null; } };
   const pi = async () => { const d = await get('/api/pi'); if (d) { PI = d; renderAll(); } };
   const speed = async () => { const d = await get('/api/pi/speed'); if (d) { PISP = d; renderAll(); } };
   pi(); speed();
@@ -1619,7 +1627,7 @@ function slideHome(render) {
   const load = async () => {
     if (document.hidden) return;
     try {
-      const r = await fetch('/api/pipelines', { cache:'no-store' });
+      const r = await fetch('/api/pipelines', { cache:'no-store', ...NO_WAIT });
       if (!r.ok) return;
       list = await r.json();
       const keep = new Set(list.map(p => p.name + '|' + p.sha));
@@ -1645,7 +1653,7 @@ let openingHeld = null;
 const QUIET_MS = 4000;
 function connect() {
   if (src) src.close();
-  src = new EventSource('/events');
+  src = new EventSource('/events', NO_WAIT);
   lastFrame = Date.now();   // the clock starts at opening: one that never answers counts too
   src.onopen = () => setConn(true, 'live');
   src.onerror = () => {
@@ -1708,6 +1716,8 @@ function rememberFrame(d, now = Date.now()) {
   try { localStorage.setItem(FRAME_KEY, JSON.stringify({ at: now, d })); } catch (_) {}
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && F && everLive) { frameKeptAt = 0; rememberFrame(F); } });
+// Leaving for another tab keeps the latest reading too, so coming back draws it at once.
+document.addEventListener('spa:leave', () => { if (F && everLive) { frameKeptAt = 0; rememberFrame(F); } });
 function frameFromMemory() {
   let c = null;
   try { c = JSON.parse(localStorage.getItem(FRAME_KEY)); } catch (_) {}
@@ -1716,10 +1726,11 @@ function frameFromMemory() {
 }
 
 // Release versions are only for whoever can act on them; anonymous visitors get
-// a 401 here and simply see no version.
+// a 401 here and simply see no version. They show with the next reading, so a tab
+// switch never waits for them (the answer can take 0.5 s).
 async function loadDeployInfo() {
   try {
-    const r = await fetch('/api/status');
+    const r = await fetch('/api/status', { spaWait: false });
     if (!r.ok) return;
     const rows = await r.json();
     deployInfo = Object.fromEntries(rows.map(x => [x.name, x]));
