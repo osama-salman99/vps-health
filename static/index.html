@@ -98,14 +98,9 @@ header.console {
 header.console::after { display:none; }
 .wordmark { display:flex; align-items:center; gap:9px; text-decoration:none;
   font-family:var(--display); font-size:1.06rem; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
-.wordmark .mk { width:26px; height:26px; border-radius:9px; flex:none; position:relative;
-  background:linear-gradient(150deg,#1ccb7b,#0f9a5c); box-shadow:0 3px 9px rgba(52,199,89,.42); }
-.wordmark .mk::after { content:""; position:absolute; inset:0; margin:auto; width:9px; height:9px;
-  border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.4); }
-.wordmark span.dim { color:var(--ink-faint); font-weight:650; }
-@media (hover: hover) and (pointer: fine) {
-    .wordmark:hover span.dim { color:var(--ink-soft); }
-}
+.wordmark .mk { width:34px; height:34px; margin:-4px -2px -4px -4px; flex:none; background:var(--brand-ink, #1A8736);
+  -webkit-mask:url(/favicon.svg) center / contain no-repeat; mask:url(/favicon.svg) center / contain no-repeat; }
+.wordmark { font-size:1.2rem; line-height:26px; letter-spacing:-.015em; }   /* Health's own logo (the one favicon.svg) and its name */
 header.console .host { color:var(--ink-faint); font-size:.78rem; font-family:var(--sans); }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -634,7 +629,7 @@ body.scrolling .c-ring circle { transition:none; }
 <div class="wrap">
 
   <header class="console">
-    <a class="wordmark" href="/"><span class="mk"></span>osmosis&nbsp;<span class="dim">health</span></a>
+    <a class="wordmark" href="/"><span class="mk" aria-hidden="true"></span>Health</a>
     <div class="nav">
       <span class="navpill" aria-hidden="true"></span>
       <a class="navlink current" href="/">VPS</a>

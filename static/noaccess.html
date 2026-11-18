@@ -36,11 +36,9 @@
     -webkit-backdrop-filter:none; backdrop-filter:none; }
   .wordmark { display:flex; align-items:center; gap:9px; text-decoration:none;
     font-family:var(--display); font-size:1.06rem; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
-  .wordmark .mk { width:26px; height:26px; border-radius:9px; flex:none; position:relative;
-    background:linear-gradient(150deg,#1ccb7b,#0f9a5c); box-shadow:0 3px 9px rgba(52,199,89,.42); }
-  .wordmark .mk::after { content:""; position:absolute; inset:0; margin:auto; width:9px; height:9px;
-    border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.4); }
-  .wordmark .dim { color:var(--ink-faint); font-weight:650; }
+  .wordmark .mk { width:34px; height:34px; margin:-4px -2px -4px -4px; flex:none; background:var(--brand-ink, #1A8736);
+  -webkit-mask:url(/favicon.svg) center / contain no-repeat; mask:url(/favicon.svg) center / contain no-repeat; }
+.wordmark { font-size:1.2rem; line-height:26px; letter-spacing:-.015em; }   /* Health's own logo (the one favicon.svg) and its name */
 
   main { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:16px; text-align:center; padding:40px 20px; }
@@ -86,7 +84,7 @@
 </head>
 <body>
 <header class="console">
-  <span class="wordmark"><span class="mk"></span>osmosis&nbsp;<span class="dim">health</span></span>
+  <span class="wordmark"><span class="mk" aria-hidden="true"></span>Health</span>
 </header>
 <main>
   <div class="card">
