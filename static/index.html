@@ -208,8 +208,11 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
   background:var(--panel); border:1px solid var(--line); color:var(--ink-soft); font-size:.86rem; }
 .pushask[hidden] { display:none; }
 .pushask .t { flex:1; min-width:0; }
-.pushask .on { padding:6px 12px; border-radius:999px; background:var(--green-solid); color:#fff; font-weight:700; font-size:16px; }
-.pushask .x { width:30px; height:30px; display:grid; place-items:center; border-radius:50%; color:var(--ink-faint); }
+.pushask .on { padding:6px 12px; border-radius:999px; background:var(--green-solid); color:#fff; font-weight:700; font-size:16px; position:relative; }
+.pushask .on:disabled { opacity:.6; }
+.pushask .x { width:30px; height:30px; display:grid; place-items:center; border-radius:50%; color:var(--ink-faint); position:relative; }
+.pushask .on::after, .pushask .x::after { content:''; position:absolute; inset:-7px; } /* 44pt to a finger */
+.pushask.bad .t { color:var(--red); font-weight:600; }
 
 /* ---- verdict ---- */
 .hero { padding:11px 11px 11px 12px; }
@@ -677,25 +680,36 @@ body.scrolling .c-ring circle { transition:none; }
           return fetch('/api/push/subscription', { method: 'PUT', credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
         })
-        .catch(function () {});
+        .then(function (r) { if (!r.ok) throw new Error('not saved ' + r.status); });
     }
-    function ask(reg, denied) {
-      var box = $('pushask');
-      $('pushsay').textContent = denied
-        ? 'Notifications are off for Health. Turn them on in Settings › Notifications › Health.'
+    // "Not now" holds for a week, not only until the next open (this phone only).
+    var LATER = 'health-push-later', WEEK = 7 * 24 * 3600 * 1000;
+    function later() { try { return Date.now() - Number(localStorage.getItem(LATER) || 0) < WEEK; } catch (_) { return false; } }
+    // Shown at once, from the permission the page already knows, so it never pushes the cards down late.
+    function ask(ready, denied, failed) {
+      var box = $('pushask'), on = $('pushon');
+      $('pushsay').textContent = failed ? 'Alerts did not turn on'
+        : denied ? 'Notifications are off for Health. Turn them on in Settings › Notifications › Health.'
         : "Get Health's alerts as quiet notifications.";
-      $('pushon').hidden = denied;
+      box.classList.toggle('bad', !!failed);
+      on.hidden = denied && !failed;
+      on.disabled = false;
+      on.textContent = failed ? 'Try again' : 'Turn on';
       box.hidden = false;
-      $('pushlater').onclick = function () { box.hidden = true; };
-      $('pushon').onclick = function () {
+      $('pushlater').onclick = function () { box.hidden = true; try { localStorage.setItem(LATER, String(Date.now())); } catch (_) {} };
+      on.onclick = function () {
+        if (on.disabled) return;
+        on.disabled = true; on.textContent = 'Turning on…';
         Notification.requestPermission().then(function (p) {
-          if (p === 'granted') { box.hidden = true; subscribe(reg); } else { ask(reg, p === 'denied'); }
+          if (p !== 'granted') return ask(ready, p === 'denied');
+          return ready.then(subscribe).then(function () { box.hidden = true; }, function () { ask(ready, false, true); });
         });
       };
     }
-    navigator.serviceWorker.register('/sw.js').then(function (reg) {
-      if (Notification.permission === 'granted') subscribe(reg); else ask(reg, Notification.permission === 'denied');
-    }).catch(function () {});
+    var ready = navigator.serviceWorker.register('/sw.js');
+    if (Notification.permission === 'granted') ready.then(subscribe).catch(function () {});
+    else if (!later()) ask(ready, Notification.permission === 'denied');
+    ready.catch(function () {});
   })();
 
   </script>

@@ -30,3 +30,18 @@ func TestSpeedTestSaysWhyItDidNotStart(t *testing.T) {
 		t.Error("Test now gives no feedback when the test could not be started")
 	}
 }
+
+// The phone alerts banner is shown from the start (not once the worker has registered, which pushed the cards
+// down after they were drawn), "Not now" holds for a week, and a sign-up that fails says so.
+func TestAlertsBannerShowsAtOnceAndRemembersNotNow(t *testing.T) {
+	data, err := staticFS.ReadFile("static/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(data)
+	for _, want := range []string{"else if (!later()) ask(ready,", "localStorage.setItem(LATER", "'Alerts did not turn on'"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("index.html lacks %q", want)
+		}
+	}
+}
