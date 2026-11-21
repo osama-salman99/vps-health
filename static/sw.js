@@ -16,15 +16,24 @@ self.addEventListener('push', function (event) {
   }));
 });
 
-// A tap opens the app on the page the notification is about.
+// A tap opens the app on the page the notification is about. An app already open is brought forward as it
+// was, never reloaded: on that page already it is only focused, and for another of Health's tabs the page is
+// asked to switch tabs itself, in place (dom.js). Only a page elsewhere is loaded into the window.
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  var url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  var to = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin);
+  var url = to.href;
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (open) {
     for (var i = 0; i < open.length; i++) {
       if ('focus' in open[i]) {
-        var c = open[i];
-        return c.focus().then(function () { return c.navigate ? c.navigate(url) : null; }).catch(function () {});
+        var c = open[i], at = new URL(c.url);
+        var here = to.origin === at.origin;
+        var same = here && to.pathname === at.pathname && to.search === at.search;
+        return c.focus().then(function () {
+          if (same) return null;
+          if (here) return c.postMessage({ health: 'open', path: to.pathname + to.search });
+          return c.navigate ? c.navigate(url) : null;
+        }).catch(function () {});
       }
     }
     return self.clients.openWindow(url);

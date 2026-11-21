@@ -53,3 +53,22 @@ func TestEveryTabSaysWhenHealthCannotBeReached(t *testing.T) {
 		}
 	}
 }
+
+// A notification tapped while the app is open brings it forward as it was: the worker focuses it, and for
+// another tab asks the page to switch in place (dom.js), never reloading Health's own window.
+func TestNotificationTapDoesNotReloadTheOpenApp(t *testing.T) {
+	sw, err := staticFS.ReadFile("static/sw.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dom, err := staticFS.ReadFile("static/dom.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(sw), "if (same) return null;") || !strings.Contains(string(sw), "postMessage({ health: 'open'") {
+		t.Error("sw.js reloads the open app on a notification tap instead of focusing it")
+	}
+	if !strings.Contains(string(dom), "m.health !== 'open'") {
+		t.Error("dom.js does not switch tabs when the worker asks")
+	}
+}

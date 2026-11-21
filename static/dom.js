@@ -283,3 +283,16 @@ function reachFrom(r) {
   else if (r.ok) reach(null);
   return r;
 }
+
+// A notification tapped while the app is open asks for another tab (sw.js): switch to it as a tap on the tab
+// bar would, in place, rather than reloading the app. dom.js stays loaded across tab switches, so once is enough.
+if (navigator.serviceWorker && !window.__healthOpenHooked) {
+  window.__healthOpenHooked = true;
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    const m = e.data;
+    if (!m || m.health !== 'open' || typeof m.path !== 'string' || !m.path.startsWith('/') || m.path.startsWith('//')) return;
+    const a = document.createElement('a');
+    a.href = m.path; a.hidden = true;
+    document.body.append(a); a.click(); a.remove();
+  });
+}
