@@ -32,7 +32,8 @@ function fetchOffers(priority, quiet = false) {
   if (fetching) return fetching;
   const early = window.takeEarlyOffers && window.takeEarlyOffers();   // asked for in <head> on a direct open (nav.js)
   fetching = (early || fetch('/api/hetzner', { cache: 'no-store', credentials: 'same-origin', priority, spaWait: !quiet }))
-    .then(r => { if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error('offers ' + r.status); return r.json(); })
+    .then(r => { if (window.reachFrom) reachFrom(r); if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error('offers ' + r.status); return r.json(); },
+      e => { if (window.reach) reach('offline'); throw e; })
     .then(d => {
       const offers = (d.offers || []).filter(okOffer);
       const states = timeline(d, offers);

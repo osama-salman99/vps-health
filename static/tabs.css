@@ -111,3 +111,27 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 @media (display-mode: standalone) and (max-width:560px) {
   header.console .nav { position:absolute; bottom:calc(var(--tabbar-gap) + 100% - 100vh); }
 }
+
+/* Why the figures stopped (reach() in dom.js): a glass pill above the tab bar, so nothing on the page moves. */
+.reach { position:fixed; z-index:45; left:50%; translate:-50% 0; bottom:calc(var(--tabbar-room, 0px) + 12px);
+  display:flex; align-items:center; gap:10px; max-width:calc(100% - 32px); min-height:44px; padding:6px 6px 6px 14px;
+  border-radius:999px; background:var(--tabbar-bg); border:1px solid var(--tabbar-edge); box-shadow:var(--tabbar-shadow);
+  -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%);
+  color:var(--ink); font-size:14px; line-height:1.25; animation:reach-in .22s ease-out both; }
+.reach[hidden] { display:none; }
+.reach-lamp { flex:none; width:9px; height:9px; border-radius:50%; background:var(--amber-solid, #ff9f0a); }
+.reach[data-kind="signedout"] .reach-lamp, .reach[data-kind="noaccess"] .reach-lamp { background:var(--red-solid, #ff3b30); }
+.reach-t { display:flex; flex-direction:column; min-width:0; padding-right:8px; }
+.reach-t small { color:var(--ink-soft); font-size:12px; }
+.reach button { flex:none; min-height:36px; padding:0 16px; border:0; border-radius:999px; font:inherit; font-weight:700; font-size:16px;
+  background:var(--green-solid, #34c759); color:var(--brand-deep, #0B4A1C); cursor:pointer; position:relative; }
+.reach button::after { content:''; position:absolute; inset:-6px -4px; } /* 44pt to a finger */
+.reach button[hidden] { display:none; }
+.reach button:active { filter:brightness(.92); }
+@keyframes reach-in { from { opacity:0; transform:translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .reach { animation:none; } }
+/* The home-screen app cuts off what is fixed from the bottom (see the tab bar above), so there the pill is
+   placed from the top: its foot at the real foot of the screen (100vh) less the bar's room. */
+@media (display-mode: standalone) and (max-width:560px) {
+  .reach { bottom:auto; top:calc(100vh - var(--tabbar-room, 0px) - 12px); translate:-50% -100%; }
+}

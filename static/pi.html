@@ -714,12 +714,12 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 
   async function load() {
     try {
-      const r = await fetch('/api/pi', { cache: 'no-store' });
+      const r = reachFrom(await fetch('/api/pi', { cache: 'no-store' }));
       if (!r.ok) return;
       d = await r.json();
       skew = Date.now() / 1000 - d.now;
       render();
-    } catch (_) {}
+    } catch (_) { reach('offline'); }
   }
   // The live stream runs only while the tab is in view, so a phone in a pocket doesn't keep the Pi busy.
   function stream() {
@@ -904,9 +904,9 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
   async function loadSpeed(post) {
     clearTimeout(spTimer);
     try {
-      const r = await fetch('/api/pi/speed', post === true ? { method: 'POST' } : { cache: 'no-store' });
+      const r = reachFrom(await fetch('/api/pi/speed', post === true ? { method: 'POST' } : { cache: 'no-store' }));
       if (r.ok) { sp = await r.json(); renderSpeed(); home(); }
-    } catch (_) {}
+    } catch (_) { reach('offline'); }
     spTimer = setTimeout(loadSpeed, sp && sp.running ? 2000 : 60000);
   }
   $('sp-run').addEventListener('click', () => loadSpeed(true));

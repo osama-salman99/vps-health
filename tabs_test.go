@@ -1,8 +1,11 @@
 package main
 
 import (
+	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/osama-salman99/vps-health/authz"
 )
 
 // Every tab page loads the one shared tab bar, and each deploy's pages point at
@@ -26,5 +29,27 @@ func TestPagesShareTabsCSS(t *testing.T) {
 	out := string(withBadge([]byte(`<link rel="stylesheet" href="/tabs.css"></body>`)))
 	if !strings.Contains(out, `href="/tabs.css?v=v9"`) {
 		t.Errorf("tabs.css link not cache-busted: %s", out)
+	}
+}
+
+// Signed out or offline, every tab says so (the notice above the tab bar, reach() in dom.js) instead of showing
+// old figures as if they were live. The page tells the two apart by the API's 401, so that must stay a 401.
+func TestEveryTabSaysWhenHealthCannotBeReached(t *testing.T) {
+	for _, f := range []string{"index.html", "claude.html", "pi.html", "islands.js"} {
+		data, err := staticFS.ReadFile("static/" + f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), "reachFrom(") || !strings.Contains(string(data), "reach('offline')") {
+			t.Errorf("%s does not report a lost connection or sign-in to reach()", f)
+		}
+	}
+	me, _ := fakeMe(t)
+	defer authz.SetForTest(signingKey, "owner", me)()
+	mux := newMux(noTelemetry{})
+	for _, p := range []string{"/api/limits", "/api/claude", "/api/pi", "/api/hetzner"} {
+		if w := request(mux, "GET", p, nil, "*/*"); w.Code != http.StatusUnauthorized {
+			t.Errorf("%s signed out: %d, want 401", p, w.Code)
+		}
 	}
 }

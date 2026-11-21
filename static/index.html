@@ -1420,7 +1420,18 @@ function setConn(live, text) {
   connLost = !live && everLive; slideHome(heroShow);
 }
 // What the pill says while there is no stream: start-up only ever "connects".
-const waitText = () => everLive ? 'reconnecting…' : 'connecting…';
+const waitText = () => reachNow === 'signedout' ? 'signed out' : reachNow === 'noaccess' ? 'no access'
+  : reachNow === 'offline' || navigator.onLine === false ? 'no connection' : everLive ? 'reconnecting…' : 'connecting…';
+// The stream only says it failed, not why: one quick question to the API tells a lost connection from a sign-in
+// that ran out, and the pill and the notice above the tab bar say which (reach() in dom.js). Signed out, the page
+// stays as it was with a Sign in button rather than reloading into the sign-in page after 20 s of "reconnecting…".
+let reachAsked = 0;
+function checkReach() {
+  if (Date.now() - reachAsked < 2500) return;
+  reachAsked = Date.now();
+  fetch('/api/limits', { cache:'no-store', ...NO_WAIT }).then(reachFrom, () => reach('offline'))
+    .then(() => { if (!src || src.readyState !== EventSource.OPEN) setConn(false, waitText()); });
+}
 // The verdict card shows only when it has something to say: a problem, or the
 // live stream lost. Before the first reading it stays hidden too, so a good
 // start doesn't show a card and then take it away; but a problem shown in the
@@ -1476,7 +1487,7 @@ function slideHome(render) {
 (() => {
   const load = async () => {
     try {
-      const r = await fetch('/api/limits', { cache:'no-store', ...NO_WAIT });
+      const r = reachFrom(await fetch('/api/limits', { cache:'no-store', ...NO_WAIT }));
       if (!r.ok) return;
       L = await r.json();
       try { localStorage.setItem(LIMITS_KEY, JSON.stringify({ at: Date.now(), L })); } catch (_) {}
@@ -1652,6 +1663,7 @@ function connect() {
   src.onopen = () => setConn(true, 'live');
   src.onerror = () => {
     setConn(false, waitText());
+    checkReach();
     src.close();
     // The watchdog opens it again in 3 s; at start-up, while the phone's network
     // wakes, already after 1 s.
@@ -1661,6 +1673,7 @@ function connect() {
     lastFrame = lastData = Date.now();
     stuckMs = 0;
     everLive = true;
+    if (reachNow) reach(null);
     setConn(true, 'live');
     try { const d = JSON.parse(e.data); apply(d); rememberFrame(d); } catch (_) { /* skip a malformed frame */ }
   };
@@ -1674,7 +1687,7 @@ function connect() {
 const RELOAD_MS = 20000, RELOAD_GAP_MS = 120000;
 const revive = () => {
   if (!document.hidden && Date.now() - lastData > QUIET_MS) stuckMs += 1000;
-  if (stuckMs > RELOAD_MS && navigator.onLine !== false) {
+  if (stuckMs > RELOAD_MS && navigator.onLine !== false && !reachNow) {
     let last = 0;
     try { last = +sessionStorage.getItem('health-reload') || 0; } catch (_) {}
     if (Date.now() - last > RELOAD_GAP_MS) {

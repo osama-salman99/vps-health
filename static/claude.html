@@ -1104,9 +1104,9 @@ function render(d) {
 document.addEventListener('touchstart', () => {}, { passive: true });
 async function tick() {
   try {
-    const r = await fetch('/api/claude', { cache: 'no-store' });
+    const r = reachFrom(await fetch('/api/claude', { cache: 'no-store' }));
     if (r.ok) render(await r.json());
-  } catch (_) {}
+  } catch (_) { reach('offline'); }
 }
 tick();
 setInterval(tick, 5000);

@@ -238,3 +238,48 @@ function glideDetails(root) {
       { undo: () => { d.open = true; } });
   });
 }
+
+// ---- When Health cannot be reached ----
+// A pill floating above the tab bar says why the figures stopped coming: no connection, or the sign-in ran out
+// (with Sign in, which reloads the tab through the sign-in page and back), or a sign-in without access. It
+// floats, so the cards never move; what they show stays as last seen. Every tab's own fetches report here:
+// reachFrom(answer) for an answer, reach('offline') for a fetch that failed. Any answer that got through clears
+// it; other refusals (an app's own error) say nothing about reaching Health and leave it as it is.
+const REACH = {
+  offline: ['No connection', 'Showing the last figures', null],
+  signedout: ['Signed out', null, 'Sign in'],
+  noaccess: ['No access to Health', null, 'Sign out'],
+};
+let reachNow = null;
+function reach(kind) {
+  reachNow = REACH[kind] ? kind : null;
+  let el = document.getElementById('reach');
+  if (!reachNow) { if (el) setHidden(el, true); return; }
+  if (!el) {
+    el = h('div', 'reach');
+    el.id = 'reach';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.innerHTML = '<span class="reach-lamp"></span><span class="reach-t"><b></b><small></small></span><button type="button"></button>';
+    el.querySelector('button').addEventListener('click', () => {
+      if (reachNow === 'noaccess') location.href = '/logout'; else location.reload();
+    });
+    document.body.append(el);
+  }
+  const [title, sub, act] = REACH[reachNow];
+  el.dataset.kind = reachNow;
+  setText(el.querySelector('b'), title);
+  const small = el.querySelector('small');
+  setText(small, sub || ''); setHidden(small, !sub);
+  const btn = el.querySelector('button');
+  setText(btn, act || ''); setHidden(btn, !act);
+  setHidden(el, false);
+}
+// What an answer says about reaching Health: 401 (or a sign-in redirect) is signed out, 403 with Health's own
+// "no access" is a sign-in Health refuses, and anything else that came back means the way here works.
+function reachFrom(r) {
+  if (r.status === 401 || r.type === 'opaqueredirect' || (r.redirected && new URL(r.url).origin !== location.origin)) reach('signedout');
+  else if (r.status === 403 && reachNow !== 'signedout') r.clone().json().then((b) => { if (b && b.error === 'no access') reach('noaccess'); }, () => {});
+  else if (r.ok) reach(null);
+  return r;
+}
