@@ -197,7 +197,7 @@ func TestOwnerSeesEverythingWithoutOsmosisAuth(t *testing.T) {
 			t.Errorf("owner %s: %d", p, w.Code)
 		}
 	}
-	if w := request(mux, "GET", "/no-such-page", owner, "text/html"); w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), "Nothing monitoring here") {
+	if w := request(mux, "GET", "/no-such-page", owner, "text/html"); w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), "Page not found") || strings.Contains(w.Body.String(), "running fine") {
 		t.Errorf("owner, unknown page: %d, want the 404 page", w.Code)
 	}
 }
