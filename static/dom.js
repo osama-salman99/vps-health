@@ -255,6 +255,9 @@ function reach(kind) {
   reachNow = REACH[kind] ? kind : null;
   let el = document.getElementById('reach');
   if (!reachNow) { if (el) setHidden(el, true); return; }
+  if (el && el.dataset.kind === reachNow && !el.hidden) return;
+  // A fresh pill for each change: iOS repaints changed text on a floating layer only where the old text was.
+  if (el) { el.remove(); el = null; }
   if (!el) {
     el = h('div', 'reach');
     el.id = 'reach';

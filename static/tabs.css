@@ -113,8 +113,8 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 }
 
 /* Why the figures stopped (reach() in dom.js): a glass pill above the tab bar, so nothing on the page moves. */
-.reach { position:fixed; z-index:45; left:50%; translate:-50% 0; bottom:calc(var(--tabbar-room, 0px) + 12px);
-  display:flex; align-items:center; gap:10px; max-width:calc(100% - 32px); min-height:44px; padding:6px 6px 6px 14px;
+.reach { position:fixed; z-index:45; left:16px; right:16px; margin-inline:auto; width:fit-content; bottom:calc(var(--tabbar-room, 0px) + 12px);
+  display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 6px 6px 14px;
   border-radius:999px; background:var(--tabbar-bg); border:1px solid var(--tabbar-edge); box-shadow:var(--tabbar-shadow);
   -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%);
   color:var(--ink); font-size:14px; line-height:1.25; animation:reach-in .22s ease-out both; }
@@ -133,5 +133,5 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 /* The home-screen app cuts off what is fixed from the bottom (see the tab bar above), so there the pill is
    placed from the top: its foot at the real foot of the screen (100vh) less the bar's room. */
 @media (display-mode: standalone) and (max-width:560px) {
-  .reach { bottom:auto; top:calc(100vh - var(--tabbar-room, 0px) - 12px); translate:-50% -100%; }
+  .reach { bottom:auto; top:calc(100vh - var(--tabbar-room, 0px) - 12px); translate:0 -100%; }
 }
