@@ -45,3 +45,15 @@ func TestAlertsBannerShowsAtOnceAndRemembersNotNow(t *testing.T) {
 		}
 	}
 }
+
+// The 5h / 7d switch on the Claude tab needs its full finger-sized touch area: the first session row
+// started 4px under it and took the bottom of every tap, opening a session instead of switching.
+func TestSessionsWindowSwitchKeepsItsTouchArea(t *testing.T) {
+	data, err := staticFS.ReadFile("static/claude.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), ".srows { margin-top:11px;") {
+		t.Error("the session rows sit inside the 5h / 7d switch's touch area")
+	}
+}
