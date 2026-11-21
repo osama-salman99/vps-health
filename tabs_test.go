@@ -72,3 +72,15 @@ func TestNotificationTapDoesNotReloadTheOpenApp(t *testing.T) {
 		t.Error("dom.js does not switch tabs when the worker asks")
 	}
 }
+
+// Opened with no connection, the app shows its own "No connection" page, not the browser's error page.
+func TestOpeningOfflineShowsHealthsOwnPage(t *testing.T) {
+	sw, err := staticFS.ReadFile("static/sw.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(sw)
+	if !strings.Contains(s, "addEventListener('fetch'") || !strings.Contains(s, "<h1>No connection</h1>") || !strings.Contains(s, "req.mode !== 'navigate'") {
+		t.Error("sw.js has no page of its own for opening Health with no connection")
+	}
+}
