@@ -238,6 +238,7 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
   background:var(--panel); transition:background-color .15s; }
 .tbtn svg.i { width:12px; height:12px; fill:currentColor; stroke-width:1.2; }
 .tbtn::after { content:''; position:absolute; inset:-7px -4px; }
+.tbtn.bad { color:var(--red); background:var(--red-bg); }
 .tbtn:active:not(:disabled) { background:var(--panel-2); transition-duration:60ms; }
 @media (hover: hover) and (pointer: fine) { .tbtn:hover:not(:disabled) { background:var(--panel-2); } }
 .tbtn:disabled { color:var(--ink-faint); cursor:default; }
@@ -770,8 +771,10 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
     setText($('f-up-v'), mbps(lt && lt.up_mbps));
     setText($('f-ping-v'), ms(lt && lt.ping_ms));
     const btn = $('sp-run');
-    setProp(btn, 'disabled', !!sp.running);
-    setText($('sp-run-t'), sp.running ? 'Testing…' : 'Test now');
+    const say = spSay && spSay.until > Date.now() ? spSay.text : '';
+    setProp(btn, 'disabled', !!sp.running || spAsking);
+    setClass(btn, 'tbtn' + (say ? ' bad' : ''));
+    setText($('sp-run-t'), sp.running ? 'Testing…' : spAsking ? 'Starting…' : say || 'Test now');
     const nextIn = sp.next ? dur(Math.max(0, sp.next - now())) : '';
     setHidden($('sp-tl'), !lt && !sp.next && !sp.running);
     setText($('sp-ago-t'), lt ? ago(lt.time) : 'no test yet');
@@ -901,12 +904,21 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
     fig.addEventListener('touchstart', () => {}, { passive: true }); // lets iOS show :active
   }
 
+  // Test now: the button says "Starting…" until the server answers (a second tap does nothing), and when the
+  // test could not be started it says why in its own label for 4 s, then turns back to Test now.
+  let spAsking = false, spSay = null;
+  const spFail = (text) => { spSay = { text, until: Date.now() + 4000 }; setTimeout(() => sp && renderSpeed(), 4100); };
   async function loadSpeed(post) {
     clearTimeout(spTimer);
+    const asking = post === true;
+    if (asking) { if (spAsking) return; spAsking = true; spSay = null; if (sp) renderSpeed(); }
     try {
-      const r = reachFrom(await fetch('/api/pi/speed', post === true ? { method: 'POST' } : { cache: 'no-store' }));
-      if (r.ok) { sp = await r.json(); renderSpeed(); home(); }
-    } catch (_) { reach('offline'); }
+      const r = reachFrom(await fetch('/api/pi/speed', asking ? { method: 'POST' } : { cache: 'no-store' }));
+      if (r.ok) sp = await r.json();
+      else if (asking) spFail(r.status === 401 || r.type === 'opaqueredirect' ? 'Signed out' : r.status === 403 ? 'View only' : 'Not started');
+    } catch (_) { reach('offline'); if (asking) spFail('No connection'); }
+    if (asking) spAsking = false;
+    if (sp) { renderSpeed(); home(); }
     spTimer = setTimeout(loadSpeed, sp && sp.running ? 2000 : 60000);
   }
   $('sp-run').addEventListener('click', () => loadSpeed(true));
