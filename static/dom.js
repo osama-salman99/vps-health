@@ -240,13 +240,16 @@ function glideDetails(root) {
 }
 
 // ---- When Health cannot be reached ----
-// A pill floating above the tab bar says why the figures stopped coming: no connection, or the sign-in ran out
-// (with Sign in, which reloads the tab through the sign-in page and back), or a sign-in without access. It
+// A pill floating above the tab bar says why the figures stopped coming: no connection, Health's server not
+// answering (the phone is online, but Cloudflare or the proxy answers with an error: the phone's wifi is not the
+// problem), or the sign-in ran out (with Sign in, which reloads the tab through the sign-in page and back), or a
+// sign-in without access. It
 // floats, so the cards never move; what they show stays as last seen. Every tab's own fetches report here:
 // reachFrom(answer) for an answer, reach('offline') for a fetch that failed. Any answer that got through clears
 // it; other refusals (an app's own error) say nothing about reaching Health and leave it as it is.
 const REACH = {
   offline: ['No connection', 'Showing the last figures', null],
+  down: ["Health isn't answering", 'Showing the last figures', null],
   signedout: ['Signed out', null, 'Sign in'],
   noaccess: ['No access to Health', null, 'Sign out'],
 };
@@ -279,10 +282,12 @@ function reach(kind) {
   setHidden(el, false);
 }
 // What an answer says about reaching Health: 401 (or a sign-in redirect) is signed out, 403 with Health's own
-// "no access" is a sign-in Health refuses, and anything else that came back means the way here works.
+// "no access" is a sign-in Health refuses, a server error (502 and the like, from the proxy or Cloudflare while
+// Health is down) is Health not answering, and anything else that came back means the way here works.
 function reachFrom(r) {
   if (r.status === 401 || r.type === 'opaqueredirect' || (r.redirected && new URL(r.url).origin !== location.origin)) reach('signedout');
   else if (r.status === 403 && reachNow !== 'signedout') r.clone().json().then((b) => { if (b && b.error === 'no access') reach('noaccess'); }, () => {});
+  else if (r.status >= 500) reach('down');
   else if (r.ok) reach(null);
   return r;
 }

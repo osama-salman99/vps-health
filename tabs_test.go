@@ -45,6 +45,14 @@ func TestEveryTabSaysWhenHealthCannotBeReached(t *testing.T) {
 			t.Errorf("%s does not report a lost connection or sign-in to reach()", f)
 		}
 	}
+	// Online but Health's server not answering (a 502 from the proxy) is its own message, not "No connection".
+	dom, err := staticFS.ReadFile("static/dom.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(dom), "r.status >= 500) reach('down')") || !strings.Contains(string(dom), "down: [\"Health isn't answering\"") {
+		t.Error("dom.js does not tell Health's server not answering apart from no connection")
+	}
 	me, _ := fakeMe(t)
 	defer authz.SetForTest(signingKey, "owner", me)()
 	mux := newMux(noTelemetry{})
