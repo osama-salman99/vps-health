@@ -71,6 +71,10 @@ func (m *Mux) serve(info RouteInfo, h http.HandlerFunc, w http.ResponseWriter, r
 		h(w, r)
 		return
 	}
+	// Private data is never kept by a browser or a cache, unless the handler chooses otherwise.
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	need := info.Write
 	if r.Method == http.MethodGet || r.Method == http.MethodHead {
 		need = info.Read

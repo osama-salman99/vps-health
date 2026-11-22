@@ -203,3 +203,26 @@ func TestRoutesListsWhatEachNeeds(t *testing.T) {
 		t.Fatalf("routes:\n%s\nwant\n%s", got, want)
 	}
 }
+
+// A private data reply is never kept by a browser or a cache unless its handler says otherwise:
+// /api/status, /api/claude and /api/limits sent no Cache-Control at all.
+func TestPrivateAPIRepliesAreNotStored(t *testing.T) {
+	defer SetForTest(tKey, "owner", "http://127.0.0.1:1/api/me")()
+	m := testMux()
+	m.Route("/api/kept", View, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Write([]byte("x"))
+	})
+	if cc := do(m, "GET", "/api/status", cookieFor("owner"), "").Header().Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("signed-in /api/status: Cache-Control %q, want no-store", cc)
+	}
+	if cc := do(m, "GET", "/api/status", nil, "").Header().Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("signed-out /api/status: Cache-Control %q, want no-store", cc)
+	}
+	if cc := do(m, "GET", "/api/kept", cookieFor("owner"), "").Header().Get("Cache-Control"); cc != "no-cache" {
+		t.Errorf("a handler's own choice was overridden: %q", cc)
+	}
+	if cc := do(m, "GET", "/api/fleet", nil, "").Header().Get("Cache-Control"); cc != "" {
+		t.Errorf("a public route got %q; it decides for itself", cc)
+	}
+}
