@@ -203,3 +203,22 @@ func TestBareAddressesShowAtOnceAndCheckBehind(t *testing.T) {
 		}
 	}
 }
+
+// A signed-in page is checked on every open and kept only by the phone, never by Cloudflare or another shared
+// cache: the fleet's rule for HTML (it said only "no-cache").
+func TestPagesArePrivateAndAlwaysChecked(t *testing.T) {
+	me, grant := fakeMe(t)
+	defer authz.SetForTest(signingKey, "owner", me)()
+	viewer := cookie("vera")
+	grant(viewer, "vera", "health:view")
+	mux := newMux(noTelemetry{})
+	for _, p := range []string{"/", "/claude", "/pi", "/hetzner"} {
+		rec := request(mux, "GET", p, viewer, "text/html")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d", p, rec.Code)
+		}
+		if cc := rec.Header().Get("Cache-Control"); cc != "private, no-cache" {
+			t.Errorf("%s: Cache-Control %q, want private, no-cache", p, cc)
+		}
+	}
+}

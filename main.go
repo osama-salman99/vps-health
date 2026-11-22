@@ -374,8 +374,8 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// Always revalidate: the SPA fetches these pages on navigation, and a stale
-	// cached copy would swap in an old layout after a deploy.
-	w.Header().Set("Cache-Control", "no-cache")
+	// cached copy would swap in an old layout after a deploy. Private: a signed-in page is only ever the phone's.
+	w.Header().Set("Cache-Control", pageCache)
 	writePage(w, r, withBadge(data))
 }
 
@@ -474,6 +474,10 @@ func serveFavicon(w http.ResponseWriter, r *http.Request) {
 // Private, so only the phone keeps it: Cloudflare rewrites any shorter or shared header to four hours.
 const keepForAYear = "private, max-age=31536000, immutable"
 
+// pageCache is for the pages themselves: checked on every open, and kept only by the phone, never by Cloudflare
+// or any shared cache (the fleet's rule for HTML).
+const pageCache = "private, no-cache"
+
 // shownThenChecked is for a file asked for under an address that does not change with each release: the
 // launcher shows every app's icon, logo and colours from their bare addresses on each open. The phone shows
 // the copy it holds at once and asks in the background whether it is still current (an empty "not modified"
@@ -534,7 +538,7 @@ func serveStaticFile(path, contentType string) http.HandlerFunc {
 		w.Header().Set("Content-Type", contentType)
 		if strings.HasPrefix(contentType, "text/html") {
 			// Revalidate HTML on every load so the SPA never swaps in a stale page.
-			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Cache-Control", pageCache)
 			writePage(w, r, withBadge(data))
 			return
 		}
