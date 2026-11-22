@@ -1046,7 +1046,14 @@ function renderRings() {
     setAttr(el, 'title', v.tip);
     setAttr(el, 'aria-label', `${RINGS[i].lbl} ${pct}%, ${v.tip}`);
     setStyle(el.querySelector('.bar i'), 'width', pct + '%');
-    setText(el.querySelector('.val').firstChild, String(pct));
+    // A figure that gains or loses a digit (9 to 10, 95 to 100) moves the "%" after it by a digit's width in
+    // one frame. The "%" fades in at its new place instead, so nothing is seen to jump; the digits change in place.
+    const num = el.querySelector('.val').firstChild, unit = num.nextElementSibling, was = num.textContent;
+    setText(num, String(pct));
+    if (was && was.length !== num.textContent.length && unit.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (unit._fade) unit._fade.cancel();
+      unit._fade = unit.animate([{ opacity:0 }, { opacity:1 }], { duration:220, easing:'ease-out' });
+    }
     setText(el.querySelector('.sub'), v.sub);
   });
 }
