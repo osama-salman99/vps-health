@@ -9,6 +9,10 @@
 <style>html{background:#0e1411}@media (prefers-color-scheme: light){html{background:#f3f7f4}}</style>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
 <script src="https://example.test/osmosis-start.js?2"></script>
+<!-- The live reading is asked for here, before the styles and scripts below arrive, so it is on its way while they
+     load; connect() at the end of the page takes this stream over, with the reading it may already hold. -->
+<script>try { (function () { var es = new EventSource('/events'), b = window.__boot = { es: es, frame: null };
+  es.onmessage = function (e) { b.frame = e.data; }; })(); } catch (_) {}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.json">
@@ -1692,10 +1696,16 @@ let openingHeld = null;
 const QUIET_MS = 4000;
 function connect() {
   if (src) src.close();
-  src = new EventSource('/events', NO_WAIT);
+  // The first time, the stream the page's <head> already opened, unless it has given up.
+  const boot = window.__boot; window.__boot = null;
+  src = boot && boot.es.readyState !== EventSource.CLOSED ? boot.es : new EventSource('/events', NO_WAIT);
+  if (boot && src !== boot.es) boot.es.close();
   lastFrame = Date.now();   // the clock starts at opening: one that never answers counts too
   src.onopen = () => setConn(true, 'live');
   src.onerror = () => {
+    // A stream that fails at start-up opens the page as it is ("connecting…", or the notice saying why):
+    // the opening never waits past it.
+    if (openingHeld) { openingHeld(); openingHeld = null; }
     setConn(false, waitText());
     checkReach();
     src.close();
@@ -1711,6 +1721,14 @@ function connect() {
     setConn(true, 'live');
     try { const d = JSON.parse(e.data); apply(d); rememberFrame(d); } catch (_) { /* skip a malformed frame */ }
   };
+  if (boot && src === boot.es) {
+    // spa.js closes the streams a page opens when the tab changes; this one opened before spa.js could see it.
+    document.addEventListener('spa:leave', () => { if (src === boot.es) src.close(); });
+    if (src.readyState === EventSource.OPEN) src.onopen();
+    // A reading that came in while the page was still loading is drawn straight after (drawing it here held up
+    // the rest of the page's start by as long as the drawing took).
+    if (boot.frame) setTimeout(() => { if (!everLive) src.onmessage({ data: boot.frame }); }, 0);
+  }
 }
 // Reopening the home-screen app after a long while could leave it on
 // "reconnecting…" for good, with hour-old figures (2026-11-05). Two ways out:
@@ -1782,9 +1800,13 @@ ringsScaffold();
 heroFromMemory();
 renderClaude();
 frameFromMemory();
-// With no remembered reading the page is still empty here: the shared opening (osmosis-start.js) waits
-// for the first live one, so the figures don't land while the page is settling in (it waits 1.8 s at most).
-if (!F) window.osmosisStartHold = new Promise((done) => { openingHeld = done; });
+// The shared opening (osmosis-start.js) shows the page as soon as it is drawn. With a reading from the last
+// 30 minutes it is drawn already (frameFromMemory), so the opening goes now; the live reading then updates it in
+// place. Without one the page is still empty here, and the opening waits for the first live reading (or the
+// stream failing), so the figures don't land while the page is settling in (it waits 1.8 s at most). Without a
+// hold the opening waited for 120 ms with nothing changing, which a live page never gives it: it opened only
+// after its one-second limit.
+window.osmosisStartHold = F ? Promise.resolve() : new Promise((done) => { openingHeld = done; });
 loadDeployInfo();
 setInterval(loadDeployInfo, 60000);
 connect();
