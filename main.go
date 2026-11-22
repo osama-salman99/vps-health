@@ -14,6 +14,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/osama-salman99/vps-health/authz"
@@ -356,21 +357,57 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 	writePage(w, r, withBadge(data))
 }
 
-// writePage sends a page with a fingerprint of its bytes (ETag). The page is revalidated on every open
-// (no-cache); when the phone already holds this exact page the answer is an empty "not modified" instead
-// of the whole 40 KB again.
+// writePage sends a page with a fingerprint of its bytes (ETag) and the time those bytes were first sent
+// (Last-Modified). The page is revalidated on every open (no-cache); when the phone already holds this exact
+// page the answer is an empty "not modified" instead of the whole 40 KB again. Cloudflare drops the ETag from
+// pages, so through it the time is what the phone asks with (If-Modified-Since).
 func writePage(w http.ResponseWriter, r *http.Request, data []byte) {
 	sum := sha256.Sum256(data)
 	tag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	at := pageChanged(r.URL.Path, tag)
 	w.Header().Set("ETag", tag)
-	for _, t := range strings.Split(r.Header.Get("If-None-Match"), ",") {
-		// Cloudflare weakens the fingerprint when it compresses the page (W/"…"); it still names these bytes.
-		if strings.TrimPrefix(strings.TrimSpace(t), "W/") == tag {
-			w.WriteHeader(http.StatusNotModified)
-			return
+	w.Header().Set("Last-Modified", at.UTC().Format(http.TimeFormat))
+	if inm := r.Header.Get("If-None-Match"); inm != "" {
+		for _, t := range strings.Split(inm, ",") {
+			// Cloudflare weakens a fingerprint it passes on (W/"…"); it still names these bytes.
+			if strings.TrimPrefix(strings.TrimSpace(t), "W/") == tag {
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
 		}
+	} else if since, err := http.ParseTime(r.Header.Get("If-Modified-Since")); err == nil && !at.After(since) {
+		w.WriteHeader(http.StatusNotModified)
+		return
 	}
 	w.Write(data)
+}
+
+// pageChanged is when the bytes now sent for path were first sent: a page changes with each release and when
+// an app's icon changes. Any change moves the time forward, even back to bytes sent before, so a phone holding
+// newer bytes than these is never told it is up to date.
+var pageTimes = struct {
+	sync.Mutex
+	m map[string]pageTime
+}{m: map[string]pageTime{}}
+
+type pageTime struct {
+	tag string
+	at  time.Time
+}
+
+func pageChanged(path, tag string) time.Time {
+	pageTimes.Lock()
+	defer pageTimes.Unlock()
+	p, ok := pageTimes.m[path]
+	if !ok || p.tag != tag {
+		at := time.Now().Truncate(time.Second)
+		if ok && !at.After(p.at) {
+			at = p.at.Add(time.Second)
+		}
+		p = pageTime{tag, at}
+		pageTimes.m[path] = p
+	}
+	return p.at
 }
 
 func serve404(w http.ResponseWriter) {

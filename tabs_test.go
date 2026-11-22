@@ -148,4 +148,20 @@ func TestPageRevalidatesWithoutResending(t *testing.T) {
 	if w := send(tag, "<p>b</p>"); w.Code != 200 || w.Body.String() != "<p>b</p>" {
 		t.Errorf("a changed page came back %d %q", w.Code, w.Body.String())
 	}
+	// Through Cloudflare, which drops the ETag: the time the phone's copy was sent.
+	byTime := func(since, page string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("If-Modified-Since", since)
+		w := httptest.NewRecorder()
+		writePage(w, r, []byte(page))
+		return w
+	}
+	held := send("", "<p>b</p>").Header().Get("Last-Modified")
+	if w := byTime(held, "<p>b</p>"); w.Code != http.StatusNotModified {
+		t.Errorf("If-Modified-Since the copy's own time: %d, want 304", w.Code)
+	}
+	// Back to bytes sent before: still newer than the copy the phone holds.
+	if w := byTime(held, "<p>a</p>"); w.Code != 200 || w.Body.String() != "<p>a</p>" {
+		t.Errorf("a page that changed back came back %d %q", w.Code, w.Body.String())
+	}
 }
