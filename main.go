@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -45,7 +47,7 @@ var sharedScripts = []string{"spa.js", "dom.js", "nav.js", "usage.js", "sw.js", 
 var viewScripts = []string{"pi-rules.js"}
 
 // tabs.css is the tab bar every page shares. Like the shared scripts it holds no
-// data, so it is public, served no-cache and cache-busted per deploy.
+// data, so it is public, and kept by the phone under each deploy's address (releaseCache).
 const tabsCSS = "tabs.css"
 
 // Build version, set at link time via -ldflags "-X main.version=v<run>".
@@ -65,15 +67,23 @@ func versionBadge() []byte {
 // withBadge inserts the version badge just before the last </body> in an HTML
 // document. If there is no </body> it returns the document unchanged.
 func withBadge(data []byte) []byte {
-	// Cache-bust the shared scripts per deploy: they are edge-cached for hours (a
-	// proxy rule overrides their no-cache), so without a version query a fix to one
-	// would not reach browsers. The HTML itself is no-cache, so a fresh page always
-	// points at the current version.
+	// Every file the page needs before its first frame carries the release in its address, so the phone keeps
+	// it for a year and opens without asking for it again (releaseCache), and a deploy's new address gets a fix
+	// through at once. The HTML itself is no-cache, so a fresh page always points at the current release.
 	if version != "dev" {
 		for _, name := range append(append([]string{}, sharedScripts...), viewScripts...) {
 			data = bytes.Replace(data, []byte(`src="/`+name+`"`), []byte(`src="/`+name+`?v=`+version+`"`), 1)
 		}
 		data = bytes.Replace(data, []byte(`href="/`+tabsCSS+`"`), []byte(`href="/`+tabsCSS+`?v=`+version+`"`), 1)
+		data = bytes.Replace(data, []byte(`href="/brand.css"`), []byte(`href="/brand.css?v=`+version+`"`), 1)
+		// Health's own logo: the tab icon and the wordmark's mask are one address, so it is fetched once.
+		for _, pair := range [][2]string{
+			{`/favicon.svg?v=2"`, `/favicon.svg?v=` + version + `"`},
+			{`url(/favicon.svg)`, `url(/favicon.svg?v=` + version + `)`},
+			{`/favicon.png?v=2"`, `/favicon.png?v=` + version + `"`},
+		} {
+			data = bytes.ReplaceAll(data, []byte(pair[0]), []byte(pair[1]))
+		}
 	}
 	data = withIconVersion(data)
 	i := bytes.LastIndex(data, []byte("</body>"))
@@ -194,11 +204,11 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 		fmt.Fprintf(w, "{\"version\":%q}", version)
 	})
 	mux.Public("/favicon.svg", serveFavicon)
-	mux.Public("/favicon.png", serveStaticFile("static/favicon.png", "image/png"))
+	mux.Public("/favicon.png", serveReleased("static/favicon.png", "image/png"))
 	mux.Public("/apple-touch-icon.png", serveStaticFile("static/apple-touch-icon.png", "image/png"))
 	mux.Public("/startup-dark.png", serveStaticFile("static/startup-dark.png", "image/png"))
 	// The app's colour, written with its icons by the icon generator; the launcher reads it like the favicon.
-	mux.Public("/brand.css", serveStaticFile("static/brand.css", "text/css; charset=utf-8"))
+	mux.Public("/brand.css", serveReleased("static/brand.css", "text/css; charset=utf-8"))
 	// The home-screen app: its manifest and icons are fetched without the login cookie when the
 	// page is added to a phone's home screen, so they are public like the favicons.
 	mux.Public("/manifest.json", serveStaticFile("static/manifest.json", "application/manifest+json"))
@@ -207,8 +217,8 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	}
 	mux.Public("/icons/", serveIcon)
 	// Client-side navigation, the DOM helpers every page patches itself with, and
-	// the draggable tab pill. All are shared by every page, hold no data (so no auth) and are served
-	// no-cache so a deploy's version is picked up on the next load.
+	// the draggable tab pill. All are shared by every page and hold no data (so no auth). Asked for under
+	// the running release's address they are kept for a year (releaseCache); a deploy changes the address.
 	serveShared := func(path, contentType string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			data, err := staticFS.ReadFile(path)
@@ -217,7 +227,7 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 				return
 			}
 			w.Header().Set("Content-Type", contentType)
-			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Cache-Control", releaseCache(r))
 			w.Write(data)
 		}
 	}
@@ -343,7 +353,24 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 	// Always revalidate: the SPA fetches these pages on navigation, and a stale
 	// cached copy would swap in an old layout after a deploy.
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Write(withBadge(data))
+	writePage(w, r, withBadge(data))
+}
+
+// writePage sends a page with a fingerprint of its bytes (ETag). The page is revalidated on every open
+// (no-cache); when the phone already holds this exact page the answer is an empty "not modified" instead
+// of the whole 40 KB again.
+func writePage(w http.ResponseWriter, r *http.Request, data []byte) {
+	sum := sha256.Sum256(data)
+	tag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	w.Header().Set("ETag", tag)
+	for _, t := range strings.Split(r.Header.Get("If-None-Match"), ",") {
+		// Cloudflare weakens the fingerprint when it compresses the page (W/"…"); it still names these bytes.
+		if strings.TrimPrefix(strings.TrimSpace(t), "W/") == tag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+	}
+	w.Write(data)
 }
 
 func serve404(w http.ResponseWriter) {
@@ -379,7 +406,37 @@ func serveFavicon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", releaseCache(r))
 	w.Write(data)
+}
+
+// keepForAYear is what a file asked for under the running release's address gets: the phone keeps it and
+// opens the app without asking for it again. A new release changes the address, so it can never go stale.
+// Private, so only the phone keeps it: Cloudflare rewrites any shorter or shared header to four hours.
+const keepForAYear = "private, max-age=31536000, immutable"
+
+// releaseCache is the Cache-Control for a file the pages ask for as /<file>?v=<release> (withBadge adds it).
+// Only the running release's address is kept; any other address (an older page, a bare one) is revalidated.
+// Only answers that carry the file get it: the handlers return before this on an error.
+func releaseCache(r *http.Request) string {
+	if version != "dev" && r.URL.Query().Get("v") == version {
+		return keepForAYear
+	}
+	return "no-cache"
+}
+
+// serveReleased serves a file the pages ask for under the release's address (see releaseCache).
+func serveReleased(path, contentType string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		data, err := staticFS.ReadFile(path)
+		if err != nil {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("Cache-Control", releaseCache(r))
+		w.Write(data)
+	}
 }
 
 var iconName = regexp.MustCompile(`^[a-z0-9-]+\.svg$`)
@@ -393,9 +450,10 @@ func serveStaticFile(path, contentType string) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", contentType)
 		if strings.HasPrefix(contentType, "text/html") {
-			data = withBadge(data)
 			// Revalidate HTML on every load so the SPA never swaps in a stale page.
 			w.Header().Set("Cache-Control", "no-cache")
+			writePage(w, r, withBadge(data))
+			return
 		}
 		w.Write(data)
 	}

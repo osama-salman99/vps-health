@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -82,5 +83,69 @@ func TestOpeningOfflineShowsHealthsOwnPage(t *testing.T) {
 	s := string(sw)
 	if !strings.Contains(s, "addEventListener('fetch'") || !strings.Contains(s, "<h1>No connection</h1>") || !strings.Contains(s, "req.mode !== 'navigate'") {
 		t.Error("sw.js has no page of its own for opening Health with no connection")
+	}
+}
+
+// Opening the app asks for none of its own files again: every file the first frame needs carries the release
+// in its address and that address is kept for a year. Another address (an older page) is revalidated, and the
+// logo is one address for the tab icon and the wordmark, so it is fetched once.
+func TestFirstFrameFilesAreKeptUnderTheReleaseAddress(t *testing.T) {
+	old := version
+	version = "v9"
+	defer func() { version = old }()
+	data, err := staticFS.ReadFile("static/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(withBadge(data))
+	for _, want := range []string{`src="/spa.js?v=v9"`, `src="/nav.js?v=v9"`, `src="/pi-rules.js?v=v9"`, `href="/tabs.css?v=v9"`,
+		`href="/brand.css?v=v9"`, `href="/favicon.svg?v=v9"`, `href="/favicon.png?v=v9"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not ask for %s", want)
+		}
+	}
+	for _, page := range []string{"index", "claude", "pi", "hetzner", "404"} {
+		data, _ := staticFS.ReadFile("static/" + page + ".html")
+		if out := string(withBadge(data)); strings.Contains(out, "url(/favicon.svg)") || strings.Contains(out, "favicon.svg?v=2") {
+			t.Errorf("%s.html asks for the logo under a second address", page)
+		}
+	}
+	me, _ := fakeMe(t)
+	defer authz.SetForTest(signingKey, "owner", me)()
+	mux := newMux(noTelemetry{})
+	for _, p := range []string{"/spa.js", "/dom.js", "/tabs.css", "/brand.css", "/favicon.svg", "/favicon.png", "/islands.js"} {
+		if cc := request(mux, "GET", p+"?v=v9", nil, "*/*").Header().Get("Cache-Control"); cc != "private, max-age=31536000, immutable" {
+			t.Errorf("%s under the release's address: Cache-Control %q, want it kept for a year", p, cc)
+		}
+		if cc := request(mux, "GET", p+"?v=v8", nil, "*/*").Header().Get("Cache-Control"); cc != "no-cache" {
+			t.Errorf("%s under an older release's address: Cache-Control %q, want no-cache", p, cc)
+		}
+	}
+}
+
+// Reopening the app with the page it already holds costs an empty "not modified", also through Cloudflare's
+// weakened fingerprint, and a changed page is sent in full.
+func TestPageRevalidatesWithoutResending(t *testing.T) {
+	send := func(inm string, page string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/", nil)
+		if inm != "" {
+			r.Header.Set("If-None-Match", inm)
+		}
+		w := httptest.NewRecorder()
+		writePage(w, r, []byte(page))
+		return w
+	}
+	first := send("", "<p>a</p>")
+	tag := first.Header().Get("ETag")
+	if first.Code != 200 || tag == "" {
+		t.Fatalf("first answer %d with ETag %q", first.Code, tag)
+	}
+	for _, inm := range []string{tag, "W/" + tag, `"x", W/` + tag} {
+		if w := send(inm, "<p>a</p>"); w.Code != http.StatusNotModified || w.Body.Len() != 0 {
+			t.Errorf("If-None-Match %s: %d with %d bytes, want an empty 304", inm, w.Code, w.Body.Len())
+		}
+	}
+	if w := send(tag, "<p>b</p>"); w.Code != 200 || w.Body.String() != "<p>b</p>" {
+		t.Errorf("a changed page came back %d %q", w.Code, w.Body.String())
 	}
 }
