@@ -255,7 +255,11 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
   box-shadow:var(--shadow); border-radius:10px; padding:5px 9px; font-size:.74rem; white-space:nowrap; color:var(--ink);
   font-variant-numeric:tabular-nums; }
 .tip b { font-weight:700; }
-.ftip { top:calc(100% + 2px); }
+.ftip { top:calc(100% + 2px); transition:left .22s cubic-bezier(.2,.8,.2,1); }
+/* A figure's 7-day line fades in under it and slides to the next figure tapped, instead of popping. */
+.ftip:not([hidden]) { animation:ftip-in .16s ease-out; }
+@keyframes ftip-in { from { opacity:0; transform:translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .ftip { transition:none; } @keyframes ftip-in { from { opacity:0; } } }
 .stripw { position:relative; margin-top:14px; touch-action:pan-y; cursor:default; }
 .strip { display:flex; align-items:flex-end; gap:2px; height:44px; border-bottom:1px solid var(--line-soft); }
 .strip i { flex:1 1 0; min-width:0; border-radius:2px 2px 0 0; min-height:4px; }
@@ -890,10 +894,13 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
       const av = a(k + '_mbps');
       text = av != null ? `7-day average ${mbps(av)} Mbps` : 'Not enough tests for an average yet';
     }
+    const moving = !tip.hidden;   // already showing: it slides to the new figure; just shown: it starts there
     setText(tip, text);
     setHidden(tip, false);
     const fig = document.querySelector(`.fig[data-k="${k}"]`), W = $('figs').clientWidth;
+    if (!moving) tip.style.transition = 'none';
     setStyle(tip, 'left', Math.max(0, Math.min(W - tip.offsetWidth, fig.offsetLeft)) + 'px');
+    if (!moving) { void tip.offsetWidth; tip.style.transition = ''; }
   }
   for (const fig of document.querySelectorAll('.fig')) {
     // A mouse already showed the line on hover, so its click keeps it; a tap toggles it.
