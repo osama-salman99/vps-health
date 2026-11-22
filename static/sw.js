@@ -2,7 +2,12 @@
 // worker, which draws it. iOS cancels the subscription of an app that receives a push without showing one,
 // so every push shows a notification. Silent: no sound or vibration, only the notification.
 self.addEventListener('install', function () { self.skipWaiting(); });
-self.addEventListener('activate', function (event) { event.waitUntil(self.clients.claim()); });
+// Navigation preload: opening the app asks for the page at once, while the phone is still starting this worker,
+// instead of only once the worker runs (the worker only steps in when that request fails, below).
+self.addEventListener('activate', function (event) {
+  var preload = self.registration.navigationPreload;
+  event.waitUntil(Promise.all([self.clients.claim(), preload ? preload.enable().catch(function () {}) : null]));
+});
 
 self.addEventListener('push', function (event) {
   var m = {};
@@ -42,7 +47,8 @@ self.addEventListener('notificationclick', function (event) {
 
 // Opened with no connection (from the home screen, a link, or a reload): instead of the browser's own error
 // page, a small page of Health's own that says so and tries again by itself once the phone is back online.
-// Only the page loads go through here, and only when the network fails; nothing is ever stored.
+// Only the page loads go through here (the request the phone already started, see navigation preload above),
+// and only when the network fails; nothing is ever stored.
 var OFFLINE = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
   '<meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="color-scheme" content="light dark">' +
   '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">' +
@@ -61,7 +67,7 @@ var OFFLINE = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
 self.addEventListener('fetch', function (event) {
   var req = event.request;
   if (req.mode !== 'navigate' || new URL(req.url).origin !== self.location.origin) return;
-  event.respondWith(fetch(req).catch(function () {
+  event.respondWith(Promise.resolve(event.preloadResponse).then(function (early) { return early || fetch(req); }).catch(function () {
     return new Response(OFFLINE, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
   }));
 });
