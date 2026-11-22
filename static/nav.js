@@ -82,7 +82,10 @@ function warmIslands() {
     if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 8000 });
     else setTimeout(go, 3000);   // iPhone: no idle callback, so a pause after the page has settled
   };
-  if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true });
+  const loaded = () => { if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true }); };
+  // After the opening too (osmosis-start.js): the browser counted its frames as idle time, so the library
+  // was compiled and the scene built during the move, 140-320 ms at a time, and the opening stalled.
+  if (window.osmosisStartDone) window.osmosisStartDone.then(loaded, loaded); else loaded();
 }
 
 // A tab switch slides the pill from the moment of the tap, not once the next page
