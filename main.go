@@ -87,6 +87,7 @@ func withBadge(data []byte) []byte {
 		}
 	}
 	data = withIconVersion(data)
+	data = bytes.Replace(data, []byte(`<span class="mk" aria-hidden="true"></span>`), logoMark(), 1)
 	i := bytes.LastIndex(data, []byte("</body>"))
 	if i < 0 {
 		return data
@@ -97,6 +98,27 @@ func withBadge(data []byte) []byte {
 	out = append(out, data[i:]...)
 	return out
 }
+
+// logoMark is the wordmark's logo drawn into the page itself, from the one favicon.svg. Drawn as a mask of
+// that file it arrived 110-160 ms after the name beside it on every open (a separate image to fetch and
+// decode), so the name showed alone first. Inline, it is painted with the name. The page's mask rule stays as
+// the fallback for a page that has no logo of its own here; the inline style switches it off.
+var logoMark = sync.OnceValue(func() []byte {
+	svg, err := staticFS.ReadFile("static/favicon.svg")
+	empty := []byte(`<span class="mk" aria-hidden="true"></span>`)
+	if err != nil {
+		return empty
+	}
+	i, j := bytes.Index(svg, []byte("<g ")), bytes.LastIndex(svg, []byte("</svg>"))
+	if i < 0 || j < i {
+		return empty
+	}
+	// The favicon's own colour rule would leak into the page (its class "i" is the page's icon class too):
+	// the drawing takes the wordmark's colour instead.
+	body := bytes.ReplaceAll(svg[i:j], []byte(` class="i"`), nil)
+	return []byte(`<span class="mk" aria-hidden="true" style="background:none;-webkit-mask:none;mask:none;color:var(--brand-ink,#187C32)">` +
+		`<svg viewBox="0 0 64 64" width="100%" height="100%" style="display:block">` + strings.TrimSpace(string(body)) + `</svg></span>`)
+})
 
 func main() {
 	// Load first: the collector reads Deploy's app list, so an empty list here would
