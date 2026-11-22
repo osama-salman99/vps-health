@@ -819,6 +819,27 @@ let L = (() => {
     return age < 7 * 86400000 ? Object.assign(c.L, { stale: age > 600000 }) : null; } catch (_) { return null; }
 })();
 let PI = null, PISP = null; // the home Pi (/api/pi) and its speed tests (/api/pi/speed)
+// The Pi's answers and the failed pushes are kept as long as the verdict (heroFromMemory), and a start-up
+// begins from them. Before, the first reading was judged without them: it said "all good" and hid the card
+// drawn from memory, and the Pi's answer brought it back a moment later, so the rings slid up and back down
+// by the card's height (134 px) while the app opened. Their own answers then update them in place.
+const SOURCES_KEY = 'health-sources';
+let sourcesKept = '';
+function rememberSources() {
+  const s = JSON.stringify({ pi: PI, pisp: PISP, pipes: window.__pipes || null });
+  if (s === sourcesKept) return;
+  sourcesKept = s;
+  try { localStorage.setItem(SOURCES_KEY, JSON.stringify({ at: Date.now(), s })); } catch (_) {}
+}
+function sourcesFromMemory() {
+  try {
+    const c = JSON.parse(localStorage.getItem(SOURCES_KEY));
+    if (!c || !(Date.now() - c.at < HERO_KEEP)) return;
+    const k = JSON.parse(c.s);
+    PI = PI || k.pi; PISP = PISP || k.pisp;
+    if (!window.__pipes && k.pipes) window.__pipes = k.pipes;
+  } catch (_) {}
+}
 // A tab switch keeps the old tab up until this one's first data is in (spa.js), so it
 // appears whole. With a reading from the last 30 minutes in memory the page is whole
 // at once (frameFromMemory), and the fresh answers only update it in place, so the
@@ -830,7 +851,7 @@ const H = { cpu:[], mem:[], rx:[], tx:[] };   // the last minute, one sample a s
 const N = 60;
 const push = (a, v) => { a.push(v); if (a.length > N) a.shift(); };
 let cpuHighSince = null;
-const downSince = {};   // only for a stop seen while the page was open
+const downSince = {};   // only for a stop seen while the page was open (or before a short gap, see apply)
 let OUT = null;         // each app's outages in the last 7 days (GET /api/outages), and when they were read
 const nowS = () => F ? F.ts : Date.now() / 1000;
 
@@ -1443,6 +1464,12 @@ function apply(d) {
   push(H.mem, d.mem.used_mb / (d.mem.total_mb || 1) * 100);
   const eth = (d.nets || []).find(n => n.iface === 'eth0');
   if (eth) { push(H.rx, eth.rx_mbs); push(H.tx, eth.tx_mbs); }
+  // The times kept from the last visit hold only across a short gap: after a longer one, the CPU may have
+  // come down (or the app up) in between, so the count starts again rather than claim the whole gap.
+  if (keptTs) {
+    if (d.ts - keptTs > 120) { cpuHighSince = null; for (const k in downSince) delete downSince[k]; }
+    keptTs = 0;
+  }
   if (d.cpu.overall >= 90) { if (!cpuHighSince) cpuHighSince = d.ts; } else cpuHighSince = null;
   for (const s of d.services) {
     if (isDown(s)) { if (!downSince[s.name]) downSince[s.name] = d.ts; } else delete downSince[s.name];
@@ -1540,8 +1567,8 @@ function slideHome(render) {
 // so asking every 30 s and every 5 minutes keeps up without asking twice for the same.
 (() => {
   const get = async (url) => { try { const r = await fetch(url, { cache:'no-store', ...NO_WAIT }); return r.ok ? await r.json() : null; } catch (_) { return null; } };
-  const pi = async () => { const d = await get('/api/pi'); if (d) { PI = d; renderAll(); } };
-  const speed = async () => { const d = await get('/api/pi/speed'); if (d) { PISP = d; renderAll(); } };
+  const pi = async () => { const d = await get('/api/pi'); if (d) { PI = d; rememberSources(); renderAll(); } };
+  const speed = async () => { const d = await get('/api/pi/speed'); if (d) { PISP = d; rememberSources(); renderAll(); } };
   pi(); speed();
   setInterval(pi, 30000);
   setInterval(speed, 300000);
@@ -1675,7 +1702,7 @@ function slideHome(render) {
       const keep = new Set(list.map(p => p.name + '|' + p.sha));
       for (const k of opened) if (!keep.has(k)) opened.delete(k);
       paint();
-      window.__pipes = list; renderAll();
+      window.__pipes = list; rememberSources(); renderAll();
     } catch (_) {}
   };
   load();
@@ -1771,11 +1798,13 @@ window.addEventListener('focus', comeBack);
 // the first live reading then replaces them in place, about a second later.
 // Kept for 30 minutes: older figures say more about then than about now.
 const FRAME_KEY = 'health-frame', FRAME_KEEP = 30 * 60 * 1000;
-let frameKeptAt = 0;
+// With it go how long the CPU has been high and an app down, so the verdict drawn from it is the one last seen.
+let frameKeptAt = 0, keptTs = 0;
 function rememberFrame(d, now = Date.now()) {
   if (now - frameKeptAt < 15000) return;   // ~10 KB: written every 15 s, not every second
   frameKeptAt = now;
-  try { localStorage.setItem(FRAME_KEY, JSON.stringify({ at: now, d })); } catch (_) {}
+  const kept = { at: now, d, high: cpuHighSince, down: downSince };
+  try { localStorage.setItem(FRAME_KEY, JSON.stringify(kept)); } catch (_) {}
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && F && everLive) { frameKeptAt = 0; rememberFrame(F); } });
 // Leaving for another tab keeps the latest reading too, so coming back draws it at once.
@@ -1784,7 +1813,12 @@ function frameFromMemory() {
   let c = null;
   try { c = JSON.parse(localStorage.getItem(FRAME_KEY)); } catch (_) {}
   if (!c || !c.d || !(Date.now() - c.at < FRAME_KEEP) || F) return;
-  try { F = c.d; renderAll(); } catch (_) { F = null; }
+  try {
+    cpuHighSince = c.high || null;
+    Object.assign(downSince, c.down || {});
+    keptTs = c.d.ts;
+    F = c.d; renderAll();
+  } catch (_) { F = null; }
 }
 
 // Release versions are only for whoever can act on them; anonymous visitors get
@@ -1800,6 +1834,7 @@ async function loadDeployInfo() {
 }
 
 ringsScaffold();
+sourcesFromMemory();
 heroFromMemory();
 renderClaude();
 frameFromMemory();
