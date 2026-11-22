@@ -252,13 +252,14 @@ func serveIcon(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("v"); v != "" && v == iconSetVersion() {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
-		w.Header().Set("Cache-Control", "no-cache")
+		// The launcher's tiles ask for the bare address on every open: shown at once, checked behind.
+		w.Header().Set("Cache-Control", shownThenChecked)
 	}
 	w.Header().Set("ETag", etag)
 	// Another app's file served from this origin: never let it run script here if opened directly.
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if r.Header.Get("If-None-Match") == etag {
+	if inm := strings.TrimPrefix(strings.TrimSpace(r.Header.Get("If-None-Match")), "W/"); inm == etag {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}

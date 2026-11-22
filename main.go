@@ -251,7 +251,7 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 			}
 			w.Header().Set("Content-Type", contentType)
 			w.Header().Set("Cache-Control", releaseCache(r))
-			w.Write(data)
+			writeFile(w, r, data)
 		}
 	}
 	serveScript := func(path string) http.HandlerFunc { return serveShared(path, "application/javascript; charset=utf-8") }
@@ -466,7 +466,7 @@ func serveFavicon(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/svg+xml")
 	w.Header().Set("Cache-Control", releaseCache(r))
-	w.Write(data)
+	writeFile(w, r, data)
 }
 
 // keepForAYear is what a file asked for under the running release's address gets: the phone keeps it and
@@ -474,14 +474,38 @@ func serveFavicon(w http.ResponseWriter, r *http.Request) {
 // Private, so only the phone keeps it: Cloudflare rewrites any shorter or shared header to four hours.
 const keepForAYear = "private, max-age=31536000, immutable"
 
+// shownThenChecked is for a file asked for under an address that does not change with each release: the
+// launcher shows every app's icon, logo and colours from their bare addresses on each open. The phone shows
+// the copy it holds at once and asks in the background whether it is still current (an empty "not modified"
+// when it is), so a change shows on the next open. Before, Cloudflare turned "no-cache" into four hours: after
+// those, a launcher open waited for 14 icons to be checked before drawing them. Private, so Cloudflare passes
+// it on unchanged and keeps nothing.
+const shownThenChecked = "private, max-age=0, stale-while-revalidate=2592000"
+
 // releaseCache is the Cache-Control for a file the pages ask for as /<file>?v=<release> (withBadge adds it).
-// Only the running release's address is kept; any other address (an older page, a bare one) is revalidated.
+// Only the running release's address is kept; any other address (an older page, a bare one) is shown and
+// checked in the background (shownThenChecked).
 // Only answers that carry the file get it: the handlers return before this on an error.
 func releaseCache(r *http.Request) string {
 	if version != "dev" && r.URL.Query().Get("v") == version {
 		return keepForAYear
 	}
-	return "no-cache"
+	return shownThenChecked
+}
+
+// writeFile sends a file with a fingerprint of its bytes, so the background check above costs an empty
+// "not modified" when nothing changed (Cloudflare may weaken the fingerprint it passes on to W/"…").
+func writeFile(w http.ResponseWriter, r *http.Request, data []byte) {
+	sum := sha256.Sum256(data)
+	tag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	w.Header().Set("ETag", tag)
+	for _, t := range strings.Split(r.Header.Get("If-None-Match"), ",") {
+		if strings.TrimPrefix(strings.TrimSpace(t), "W/") == tag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+	}
+	w.Write(data)
 }
 
 // serveReleased serves a file the pages ask for under the release's address (see releaseCache).
@@ -494,7 +518,7 @@ func serveReleased(path, contentType string) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", contentType)
 		w.Header().Set("Cache-Control", releaseCache(r))
-		w.Write(data)
+		writeFile(w, r, data)
 	}
 }
 
@@ -514,7 +538,9 @@ func serveStaticFile(path, contentType string) http.HandlerFunc {
 			writePage(w, r, withBadge(data))
 			return
 		}
-		w.Write(data)
+		// The home-screen icon, the launch pictures and the manifest: the same address in every release.
+		w.Header().Set("Cache-Control", shownThenChecked)
+		writeFile(w, r, data)
 	}
 }
 

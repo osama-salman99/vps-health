@@ -125,8 +125,8 @@ func TestFirstFrameFilesAreKeptUnderTheReleaseAddress(t *testing.T) {
 		if cc := request(mux, "GET", p+"?v=v9", nil, "*/*").Header().Get("Cache-Control"); cc != "private, max-age=31536000, immutable" {
 			t.Errorf("%s under the release's address: Cache-Control %q, want it kept for a year", p, cc)
 		}
-		if cc := request(mux, "GET", p+"?v=v8", nil, "*/*").Header().Get("Cache-Control"); cc != "no-cache" {
-			t.Errorf("%s under an older release's address: Cache-Control %q, want no-cache", p, cc)
+		if cc := request(mux, "GET", p+"?v=v8", nil, "*/*").Header().Get("Cache-Control"); cc != shownThenChecked {
+			t.Errorf("%s under an older release's address: Cache-Control %q, want it shown and checked in the background", p, cc)
 		}
 	}
 }
@@ -171,5 +171,35 @@ func TestPageRevalidatesWithoutResending(t *testing.T) {
 	// Back to bytes sent before: still newer than the copy the phone holds.
 	if w := byTime(held, "<p>a</p>"); w.Code != 200 || w.Body.String() != "<p>a</p>" {
 		t.Errorf("a page that changed back came back %d %q", w.Code, w.Body.String())
+	}
+}
+
+// The launcher draws every tile from Health's bare addresses (an app's icon, its colours, its logo) on each open.
+// Each is shown at once from the phone's copy and checked behind it, never held for four hours and then waited
+// on; the check costs an empty "not modified", also through Cloudflare's weakened fingerprint.
+func TestBareAddressesShowAtOnceAndCheckBehind(t *testing.T) {
+	mux := newMux(noTelemetry{})
+	for _, p := range []string{"/icons/caddy.svg", "/brand.css", "/favicon.svg", "/favicon.png", "/apple-touch-icon.png", "/startup-dark.png", "/manifest.json"} {
+		w := request(mux, "GET", p, nil, "*/*")
+		if w.Code != 200 {
+			t.Errorf("%s: status %d", p, w.Code)
+			continue
+		}
+		if cc := w.Header().Get("Cache-Control"); cc != "private, max-age=0, stale-while-revalidate=2592000" {
+			t.Errorf("%s at its bare address: Cache-Control %q, want it shown at once and checked in the background", p, cc)
+		}
+		tag := w.Header().Get("ETag")
+		if tag == "" {
+			t.Errorf("%s has no fingerprint, so each check sends it again", p)
+			continue
+		}
+		r := httptest.NewRequest("GET", "https://health.example.test"+p, nil)
+		r.Header.Set("X-Forwarded-Proto", "https")
+		r.Header.Set("If-None-Match", "W/"+tag)
+		again := httptest.NewRecorder()
+		mux.ServeHTTP(again, r)
+		if again.Code != http.StatusNotModified || again.Body.Len() != 0 {
+			t.Errorf("%s checked with the fingerprint it had: status %d, %d bytes, want an empty 304", p, again.Code, again.Body.Len())
+		}
 	}
 }

@@ -124,7 +124,7 @@ func TestIconsKeptUnderTheSetVersion(t *testing.T) {
 	if cc := keep(v1); !strings.Contains(cc, "immutable") || !strings.Contains(cc, "max-age=31536000") {
 		t.Fatalf("an icon under the current set version is not kept by the browser: Cache-Control %q", cc)
 	}
-	if cc := keep("v999"); cc != "no-cache" {
+	if cc := keep("v999"); cc != shownThenChecked {
 		t.Fatalf("an icon under another version must be revalidated: Cache-Control %q", cc)
 	}
 
@@ -134,7 +134,7 @@ func TestIconsKeptUnderTheSetVersion(t *testing.T) {
 	if v2 == v1 {
 		t.Fatalf("a redrawn favicon did not change the icon set's version (%s)", v1)
 	}
-	if cc := keep(v1); cc != "no-cache" {
+	if cc := keep(v1); cc != shownThenChecked {
 		t.Fatalf("the old version's address is still kept after a redraw: Cache-Control %q", cc)
 	}
 }
