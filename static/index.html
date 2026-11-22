@@ -11,8 +11,8 @@
 <script src="https://example.test/osmosis-start.js?2"></script>
 <!-- The live reading is asked for here, before the styles and scripts below arrive, so it is on its way while they
      load; connect() at the end of the page takes this stream over, with the reading it may already hold. -->
-<script>try { (function () { var es = new EventSource('/events'), b = window.__boot = { es: es, frame: null };
-  es.onmessage = function (e) { b.frame = e.data; }; })(); } catch (_) {}</script>
+<script>try { (function () { var es = new EventSource('/events'), b = window.__boot = { es: es, frame: null, failed: false };
+  es.onmessage = function (e) { b.frame = e.data; }; es.onerror = function () { b.failed = true; }; })(); } catch (_) {}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.json">
@@ -1725,6 +1725,9 @@ function connect() {
     // spa.js closes the streams a page opens when the tab changes; this one opened before spa.js could see it.
     document.addEventListener('spa:leave', () => { if (src === boot.es) src.close(); });
     if (src.readyState === EventSource.OPEN) src.onopen();
+    // It already failed once and is only waiting to try again (no connection): say so now, as a stream
+    // opened here would, rather than once the browser's own retry fails seconds later.
+    else if (boot.failed) src.onerror();
     // A reading that came in while the page was still loading is drawn straight after (drawing it here held up
     // the rest of the page's start by as long as the drawing took).
     if (boot.frame) setTimeout(() => { if (!everLive) src.onmessage({ data: boot.frame }); }, 0);
