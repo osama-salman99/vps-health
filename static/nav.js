@@ -49,15 +49,13 @@ function navIcons(nav) {
 }
 
 // The Hetzner tab's islands are the heaviest thing on the site: a 3D library, the offers and a
-// terrain built from them. So every other tab gets them ready in the background, at the lowest
-// priority: the browser fetches and compiles the two modules while it has nothing better to do,
-// and once the page is idle the module builds the scene off-screen (warm() in islands.js, which
-// keeps it in memory). Swiping to Hetzner then shows the islands in its first frame. The links go
-// in once per document; the build is retried on each tab until it has run, since a tab switch
-// clears a pending timer (spa.js). Nothing here touches the page.
-// The module's URL carries the same ?v= as this script (the server adds it per deploy): the edge
-// caches scripts for hours whatever the server says, and the version query gets a new build through.
-// Both the Hetzner page and the warm-up import this one URL, so there is one copy of the module.
+// terrain built from them. So every other tab gets them ready in the background: once the page has
+// loaded and been shown, at a moment when it has nothing better to do, the browser fetches and compiles
+// the two modules and the module builds the scene off-screen (warm() in islands.js, which keeps it in
+// memory). Swiping to Hetzner then shows the islands in its first frame. Not sooner: fetching and
+// compiling the 135 KB library while the app opens competed with drawing the first screen. The build
+// is retried on each tab until it has run, since a tab switch clears a pending timer (spa.js).
+// Nothing here touches the page.
 const ISLANDS_MODULE = '/islands.js' + ((document.currentScript && new URL(document.currentScript.src, location.href).search) || '');
 const THREE_MODULE = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';   // the URL islands.js imports
 function loadIslands() { return import(ISLANDS_MODULE); }
@@ -79,15 +77,12 @@ function takeEarlyOffers() { const p = earlyOffers; earlyOffers = null; return p
 let islandsWarmed = false;
 function warmIslands() {
   if (islandsWarmed) return;
-  for (const href of [THREE_MODULE, ISLANDS_MODULE]) {
-    if (document.head.querySelector('link[rel="modulepreload"][href="' + href + '"]')) continue;
-    const l = document.createElement('link');
-    l.rel = 'modulepreload'; l.href = href; l.setAttribute('fetchpriority', 'low');
-    document.head.appendChild(l);
-  }
   const go = () => { islandsWarmed = true; loadIslands().then(m => m.warm()).catch(() => {}); };
-  if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 8000 });
-  else setTimeout(go, 3000);   // iPhone: no idle callback, so a pause after the page has settled
+  const idle = () => {
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 8000 });
+    else setTimeout(go, 3000);   // iPhone: no idle callback, so a pause after the page has settled
+  };
+  if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true });
 }
 
 // A tab switch slides the pill from the moment of the tap, not once the next page
