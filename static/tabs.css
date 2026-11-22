@@ -1,5 +1,5 @@
 /* The tab bar, shared by all four pages (main, Claude, Pi, Hetzner). Each page used to carry its own copy; this is the one place to
-   change it. Served by main.go with no-cache and a ?v=<version> on the link. */
+   change it. Served by main.go under a ?v=<version> address, kept by the phone for that release. */
 header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; flex:1 1 auto; }
 .navlink { text-decoration:none; color:var(--ink-soft); font-size:.85rem; font-weight:600;
   padding:7px 14px; border-radius:999px; border:none; box-shadow:none; white-space:nowrap;
@@ -9,6 +9,9 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
     .navlink:hover { color:var(--ink); background:var(--panel-2); }
 }
 .navlink:active { color:var(--ink); background:var(--panel-2); transition-duration: 60ms; }
+/* The logo goes back to the VPS tab: it answers the finger like every other link. */
+.wordmark { transition:opacity .15s; }
+.wordmark:active { opacity:.55; transition-duration: 60ms; }
 .navlink.current { color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); }
 .navlink:focus-visible { outline:2px solid var(--green-solid); outline-offset:2px; }
 .navlink::after { content:''; position:absolute; inset:-5px 0; } /* 44pt tall to a finger, same look */

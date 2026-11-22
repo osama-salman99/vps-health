@@ -203,6 +203,8 @@ function pillTo(path, held) {
 function navPill() {
   const nav = document.querySelector('header.console .nav');
   if (nav) navIcons(nav);
+  // iOS shows a pressed look (:active) only on a page that listens for touches; every tab gets one here.
+  document.addEventListener('touchstart', () => {}, { passive: true });
   const pill = nav && nav.querySelector('.navpill');
   const cur = nav && nav.querySelector('.navlink.current');
   if (!pill || !cur) return;

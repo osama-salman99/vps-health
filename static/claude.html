@@ -245,6 +245,8 @@ summary::-webkit-details-marker { display:none; }
 .strip > summary { display:flex; align-items:center; gap:6px; min-height:44px; }
 .strip > summary .chips { display:flex; column-gap:16px; row-gap:4px; flex-wrap:wrap; margin-right:auto; min-width:0; }
 .strip > summary .chip { font-size:.84rem; color:var(--ink); }
+.strip > summary, .speed > summary { transition:opacity .15s; }
+.strip > summary:active, .speed > summary:active { opacity:.6; transition-duration:60ms; }
 /* opened: each window's figures in a row of four, the number big and its name under it */
 .sw { padding:8px 0 10px; }
 .sw + .sw { border-top:1px dashed var(--line-soft); }

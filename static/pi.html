@@ -243,7 +243,8 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 @media (hover: hover) and (pointer: fine) { .tbtn:hover:not(:disabled) { background:var(--panel-2); } }
 .tbtn:disabled { color:var(--ink-faint); cursor:default; }
 .figs { position:relative; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
-.fig { display:block; min-width:0; min-height:44px; border-radius:10px; }
+.fig { display:block; min-width:0; min-height:44px; border-radius:10px; transition:opacity .15s; }
+.fig:active { opacity:.6; transition-duration:60ms; }
 .fig .l { display:flex; align-items:center; gap:4px; font-size:.72rem; font-weight:650; color:var(--ink-faint); }
 .fig .l svg.i { width:12px; height:12px; stroke-width:2; }
 .fig .v { font-family:var(--display); font-size:1.45rem; font-weight:750; letter-spacing:-.02em; line-height:1.15;
