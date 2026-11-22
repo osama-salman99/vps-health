@@ -711,7 +711,10 @@ body.scrolling .c-ring circle { transition:none; }
       };
     }
     var ready = navigator.serviceWorker.register('/sw.js');
-    if (Notification.permission === 'granted') ready.then(subscribe).catch(function () {});
+    // Checking this phone is still signed up is not part of the first screen: it waits for the opening, so its
+    // reads never queue in front of the figures.
+    var after = window.osmosisStartDone || Promise.resolve();
+    if (Notification.permission === 'granted') after.then(function () { return ready; }).then(subscribe).catch(function () {});
     else if (!later()) ask(ready, Notification.permission === 'denied');
     ready.catch(function () {});
   })();
@@ -1714,7 +1717,8 @@ function slideHome(render) {
   };
   load();
   setInterval(load, 5000);
-  loadOutages(); setInterval(loadOutages, 60000);
+  // Outages show only in an app's sheet, so the first read waits for the opening.
+  (window.osmosisStartDone || Promise.resolve()).then(() => { loadOutages(); setInterval(loadOutages, 60000); });
   document.addEventListener('visibilitychange', loadOutages);
   document.addEventListener('visibilitychange', load);
 })();
@@ -1852,9 +1856,9 @@ frameFromMemory();
 // hold the opening waited for 120 ms with nothing changing, which a live page never gives it: it opened only
 // after its one-second limit.
 window.osmosisStartHold = F ? Promise.resolve() : new Promise((done) => { openingHeld = done; });
-loadDeployInfo();
-setInterval(loadDeployInfo, 60000);
 connect();
+// Release versions show only in a sheet, so they are read after the opening, not in front of the first reading.
+(window.osmosisStartDone || Promise.resolve()).then(() => { loadDeployInfo(); setInterval(loadDeployInfo, 60000); });
 
 </script>
 </body>
