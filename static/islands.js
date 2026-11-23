@@ -433,7 +433,9 @@ export function mount(stage) {
 
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || !renderer) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(w, h, false);
+    // A TV or 4K screen zooms the whole page (tabs.css); the canvas then needs that many more pixels per CSS pixel,
+    // or the islands come out blurred.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * (stage.currentCSSZoom || 1)); renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix(); m.needs = true;
     if (view && view.measured && !view.orbit.touched) view.orbit.fit(view.box, w, h, camera, view.labels);
     drawSlider();
