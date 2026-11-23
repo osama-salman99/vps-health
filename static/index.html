@@ -184,7 +184,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 #page > * + * { margin-top:10px; }
 #page > .pushask[hidden] + * { margin-top:0; }
 #page > .col > * { margin-top:10px; }
-.col { display:contents; }
+#page > .col { display:block; margin-top:0; }
 svg.i { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6;
   stroke-linecap:round; stroke-linejoin:round; display:block; }
 button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:inherit;
@@ -775,7 +775,7 @@ body.scrolling .c-ring circle { transition:none; }
 
   </script>
 
-  <!-- The two columns of a tall tablet or computer screen. Elsewhere these boxes draw nothing (display:contents). -->
+  <!-- The two columns of a tall tablet or computer screen. Elsewhere they are plain boxes the cards flow through. -->
   <div class="col" id="glance">
   <!-- 1. The verdict: all good, or one tappable row per thing that needs the owner. -->
   <!-- Hidden while all is well and the stream is live: it shows only to say something. -->
