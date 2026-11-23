@@ -269,7 +269,7 @@ h2::before{ display:none !important; }
 .duo{ display:grid; grid-template-columns:1fr 1fr; gap:0 22px; align-items:start; }
 .duo > div > h2{ margin-top:26px; }
 @media (max-width:719px){ .duo{ grid-template-columns:1fr; gap:0; } }
-@media (min-width:1120px){ body{ max-width:1476px; } }   /* 1440px of content, under a header just as wide (tabs.css) */
+@media (min-width:1120px){ body{ max-width:none; } }   /* the page fills the width, up to the 18px sides the header keeps */
 
 /* A row count sits with the heading rather than in a sentence beneath it. */
 h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:var(--faint);
