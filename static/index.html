@@ -183,6 +183,8 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 #page { padding-top:16px; padding-bottom:calc(52px + env(safe-area-inset-bottom)); }
 #page > * + * { margin-top:10px; }
 #page > .pushask[hidden] + * { margin-top:0; }
+#page > .col > * { margin-top:10px; }
+.col { display:contents; }
 svg.i { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6;
   stroke-linecap:round; stroke-linejoin:round; display:block; }
 button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:inherit;
@@ -292,10 +294,10 @@ body.scrolling .ring .bar i { transition:none; }
 
 /* ---- home screen ---- */
 .sh { display:flex; align-items:center; gap:8px; margin:20px 2px 10px; }
-#page > .sh { margin-top:20px; }
+#page > .sh, #page > .col > .sh { margin-top:20px; }
 .sh h3 { font-family:var(--display); font-size:1rem; font-weight:700; letter-spacing:-.01em; color:var(--ink); margin-right:auto; }
 .home { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:14px 0; }
-#page > .home { margin-top:18px; }
+#page > .home, #page > .col > .home { margin-top:18px; }
 /* infrastructure sits in a dock under the apps, like the bar at the foot of a home screen */
 .dock { padding:10px 0 8px; border-radius:24px; background:color-mix(in srgb, var(--ink) 5%, transparent); border:1px solid var(--line-soft); margin-top:20px !important; }
 @media (prefers-color-scheme: dark) { .dock { background:var(--panel-2); } }
@@ -526,7 +528,7 @@ body.scrolling .ring .bar i { transition:none; }
 
 
 /* ---- releases strip on the new page: a card in the column, no overlap with what is above ---- */
-#page > .pipes { margin-top:10px; margin-bottom:0; border-radius:20px; padding:4px 14px; }
+#page > .pipes, #page > .col > .pipes { margin-top:10px; margin-bottom:0; border-radius:20px; padding:4px 14px; }
 .pipe svg { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
 .pipe .chip svg { width:13px; height:13px; }
 .pipe .lamp { width:9px; height:9px; }
@@ -578,15 +580,53 @@ body.scrolling .c-ring circle { transition:none; }
 @media (min-width: 720px) {
   .wrap { padding-left:18px; padding-right:18px; }   /* the cards line up with the header's name and tabs */
   #page { columns:2; column-gap:24px; }
-  #page > * { break-inside:avoid; }
+  #page > *, #page > .col > * { break-inside:avoid; }
   #page > .pushask { column-span:all; }
   /* Padding, not margin: a margin at the top of a column can be dropped, and the apps line up with the first card. */
-  #page > #apps { break-before:column; margin-top:0; padding-top:10px; }
+  #page > .col > #apps { break-before:column; margin-top:0; padding-top:10px; }
 }
 @media (min-width: 1120px) {
   .wrap { max-width:none; }   /* the page fills the width, up to the 18px sides the header keeps */
   #page { column-gap:32px; }
 }
+/* A tablet or computer screen that is also tall (760px or more): the page is held to the screen instead of
+   ending halfway down. The glance stays on the left, with the last minute of CPU and memory growing into the
+   room below it; the apps stay on the right, with every app's last 7 days below them, scrolling inside when
+   the list is longer than the room. Shorter screens keep the columns above, phones the single column. */
+.live, .recent { display:none; }
+.live h4, .recent h4 { font-size:.72rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--ink-faint); }
+@media (min-width: 720px) and (min-height: 760px) {
+  #page { columns:auto; display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); grid-template-rows:auto 1fr; column-gap:24px; }
+  #page > .pushask { grid-column:1 / -1; }
+  #page > .col { display:flex; flex-direction:column; grid-row:2; min-width:0; margin-top:0; }
+  #page > #side { grid-column:2; }
+  #page > .col > * { flex:none; }
+  #page > .col > .live, #page > .col > .recent { display:flex; flex-direction:column; flex:1 1 0; min-height:220px; padding:12px 14px 10px; }
+  #page > .col > .recent { margin-top:20px; }
+  #page > .col > .recent[hidden] { display:none; }
+  .live .lh { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:8px; }
+  .live .lg { display:flex; gap:16px; font-size:.86rem; color:var(--ink-faint); }
+  .live .lg span { display:inline-flex; align-items:center; gap:6px; }
+  .live .lg i { width:8px; height:8px; border-radius:50%; }
+  .live .lg b { color:var(--ink); font-weight:650; font-variant-numeric:tabular-nums; }
+  .live .cbox { flex:1; min-height:0; position:relative; overflow:hidden; }
+  .live .cbox svg { position:absolute; left:0; top:0; width:100%; }
+  .recent h4.hr { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:4px; }
+  .recent h4.hr span { text-transform:none; letter-spacing:0; font-size:.86rem; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; }
+  /* contain:size: the list takes the room the column leaves, never the other way round. */
+  .recent .rl { flex:1; min-height:0; contain:size; overflow-y:auto; overscroll-behavior:contain; margin:0 -8px; padding:0 2px;
+    display:flex; flex-direction:column; }
+  .rr { display:grid; grid-template-columns:22px minmax(0,1fr) minmax(0,1.6fr) 4.4em; align-items:center; column-gap:10px; width:100%;
+    flex:1 0 44px; max-height:60px; padding:0 6px; border-radius:12px; color:var(--ink); }
+  .rr img { width:22px; height:22px; }
+  .rr .nm { font-size:.94rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rr .w7 small { display:none; }
+  .rr .w7 .d { height:16px; }
+  .rr b { justify-self:end; font-size:.86rem; font-weight:650; font-variant-numeric:tabular-nums; }
+  .rr:active { background:var(--panel-2); }
+}
+@media (min-width: 720px) and (min-height: 760px) and (hover: hover) and (pointer: fine) { .rr:hover { background:var(--panel-2); } }
+@media (min-width: 1120px) and (min-height: 760px) { #page { column-gap:32px; } }
 /* Six infrastructure tiles fit one dock row on a phone. */
 .dock { grid-template-columns:repeat(6, minmax(0,1fr)); }
 .dock .tile { width:46px; height:46px; border-radius:13px; }
@@ -735,6 +775,8 @@ body.scrolling .c-ring circle { transition:none; }
 
   </script>
 
+  <!-- The two columns of a tall tablet or computer screen. Elsewhere these boxes draw nothing (display:contents). -->
+  <div class="col" id="glance">
   <!-- 1. The verdict: all good, or one tappable row per thing that needs the owner. -->
   <!-- Hidden while all is well and the stream is live: it shows only to say something. -->
   <section class="card hero wait" id="hero" role="status" aria-live="polite" hidden>
@@ -755,9 +797,24 @@ body.scrolling .c-ring circle { transition:none; }
   <!-- 4. Pushes that failed, only while there are any. -->
   <div class="pipes" id="pipes" hidden aria-label="Releases"></div>
 
+  <!-- 6. Tall screens only: the last minute of CPU and memory, filling the room under the glance. -->
+  <section class="card live" id="live" aria-label="Last minute">
+    <div class="lh"><h4>Last minute</h4><div class="lg" id="live-lg"></div></div>
+    <div class="cbox" id="live-ch"></div>
+  </section>
+  </div>
+
+  <div class="col" id="side">
   <!-- 5. The apps as a home screen, the infrastructure as its dock. -->
   <div class="home" id="apps" aria-label="Apps"></div>
   <div class="home dock" id="infra" aria-label="Infrastructure"></div>
+
+  <!-- 7. Tall screens only: every app's last 7 days, scrolling inside when the list runs long. -->
+  <section class="card recent" id="recent" aria-label="Last 7 days" hidden>
+    <h4 class="hr">Last 7 days<span id="recent-pc"></span></h4>
+    <div class="rl" id="recent-list"></div>
+  </section>
+  </div>
   </main>
 
   <div class="layer" id="layer">
@@ -1252,12 +1309,12 @@ function sheetApp(s) {
 // The last 7 calendar days, today on the right: each day green while the app was up, red where it was stopped,
 // amber where it ran without answering, grey before recording began or still to come. Above it the share of
 // the time it was up; below, the latest outages. Nothing is said until an hour has been watched.
-function weekSec(s) {
-  if (!OUT) return '';
-  const now = OUT.now + (Date.now() / 1000 - OUT.at), list = (OUT.apps || {})[s.name] || [];
+function weekOf(name) {
+  if (!OUT) return null;
+  const now = OUT.now + (Date.now() / 1000 - OUT.at), list = (OUT.apps || {})[name] || [];
   const day = i => { const d = new Date(now * 1000); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6 + i); return d / 1000; };
   const t0 = day(0), from = Math.max(OUT.since, t0);
-  if (now - from < 3600) return '';
+  if (now - from < 3600) return null;
   const spans = list.map(o => [Math.max(o.start, from), o.end || now, o.kind, !o.end]).filter(([a, b]) => b > a);
   const lost = spans.reduce((a, [x, y]) => a + y - x, 0), share = 100 * (1 - lost / (now - from));
   const pc = share >= 99.995 ? '100%' : (share >= 99 ? share.toFixed(2) : share.toFixed(1)) + '%';
@@ -1272,17 +1329,47 @@ function weekSec(s) {
     cells += `<div class="${i === 6 ? 'now' : ''}" title="${tip}"><span class="d">${ub > ua ? `<i class="up" style="${pos(ua, ub, a, b)}"></i>` : ''}${mine.map(([x, y, k]) =>
       `<i class="${k === 'sick' ? 'sick' : 'down'}" style="${pos(x, y, a, b)}"></i>`).join('')}</span><small>${i === 6 ? 'Today' : name.slice(0, 2)}</small></div>`;
   }
+  return { cells, pc, spans, lost, watched: now - from, from, t0, at };
+}
+function weekSec(s) {
+  const w = weekOf(s.name);
+  if (!w) return '';
+  const { cells, pc, spans, from, t0, at } = w;
   const latest = spans.slice(-3).reverse().map(([x, y, k, open]) => `<span class="k ${k === 'sick' ? 'sick' : ''}"><i></i>${k === 'sick' ? 'Not answering' : 'Down'}</span>
     <b>${dur(y - x)}</b><span class="t">${open ? 'since ' : ''}${at(x)}</span>`).join('');
   return `<div class="s-sec"><h4 class="hr">Last 7 days<span title="Share of the time it was up${from > t0 ? ', since recording began ' + at(from) : ''}">${pc} up</span></h4>
     <div class="up7">${cells}</div>${latest ? `<div class="o7">${latest}</div>` : ''}</div>`;
 }
+// The tall layout's two extra cards (see the CSS): drawn only while that layout shows.
+const tall = matchMedia('(min-width: 720px) and (min-height: 760px)');
+function renderLive() {
+  if (!F || !tall.matches) return;
+  const box = $('live-ch'), hgt = Math.max(60, Math.round(box.clientHeight));
+  setHTML($('live-lg'), `<span><i style="background:var(--blue-solid)"></i>CPU <b>${Math.round(F.cpu.overall)}%</b></span>`
+    + `<span><i style="background:var(--svc-2)"></i>Memory <b>${Math.round(memPct())}%</b></span>`);
+  setHTML(box, lineChart([{ data:H.cpu, colour:'var(--blue-solid)', fill:true }, { data:H.mem, colour:'var(--svc-2)' }], 100, hgt));
+}
+// Every app with a service, in the same order as the tiles; a tap opens its sheet with the week in full.
+function renderWeekCard() {
+  if (!F || !tall.matches) return;
+  const weeks = F.services.filter(s => s.group !== 'infra' && s.name !== 'coder-workspace' && s.unit)
+    .sort((a, b) => label(a.name).localeCompare(label(b.name)))
+    .map(s => [s, weekOf(s.name)]).filter(([, w]) => w);
+  setHidden($('recent'), !weeks.length);
+  if (!weeks.length) return;
+  const lost = weeks.reduce((a, [, w]) => a + w.lost, 0), watched = weeks.reduce((a, [, w]) => a + w.watched, 0);
+  const share = 100 * (1 - lost / watched);
+  setText($('recent-pc'), (share >= 99.995 ? '100%' : (share >= 99 ? share.toFixed(2) : share.toFixed(1)) + '%') + ' up');
+  setHTML($('recent-list'), weeks.map(([s, w]) => `<button class="rr" type="button" data-open="${esc(s.name)}" aria-label="${esc(longLabel(s.name))}, ${w.pc} up">`
+    + `${iconImg(s.name)}<span class="nm">${esc(label(s.name))}</span><span class="up7 w7">${w.cells}</span><b>${w.pc}</b></button>`).join(''));
+}
+tall.addEventListener('change', () => { renderLive(); renderWeekCard(); });
 // Read at start, every minute, and when a sheet opens, so the section is there as the sheet rises.
 async function loadOutages() {
   if (document.hidden) return;
   try {
     const r = await fetch('/api/outages', { cache:'no-store', ...NO_WAIT });
-    if (r.ok) { OUT = await r.json(); OUT.at = Date.now() / 1000; refreshSheet(); }
+    if (r.ok) { OUT = await r.json(); OUT.at = Date.now() / 1000; refreshSheet(); renderWeekCard(); }
   } catch (_) {}
 }
 // Deploy's page for one app, where a failed push is retried.
@@ -1477,7 +1564,8 @@ document.addEventListener('touchstart', () => {}, { passive:true });   // lets i
 
 function renderAll() {
   if (!F) return;
-  slideHome(() => { renderHero(); renderRings(); renderClaude(); renderHome(); });
+  slideHome(() => { renderHero(); renderRings(); renderClaude(); renderHome(); renderWeekCard(); });
+  renderLive();
   refreshSheet();
 }
 
@@ -1533,7 +1621,7 @@ function heroShow() { $('hero').hidden = heroOk && !connLost; }
 // page slides from where it was to its new place, and one that just appeared
 // fades in. With reduced motion there is only the fade.
 function slideHome(render) {
-  const kids = [...$('page').children].filter(el => el.tagName !== 'SCRIPT');
+  const kids = [...$('page').querySelectorAll(':scope > :not(script):not(.col), :scope > .col > *')];
   const was = new Map();
   for (const el of kids) if (!el.hidden && el.offsetHeight) was.set(el, el.getBoundingClientRect().top);
   render();
