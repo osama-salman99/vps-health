@@ -68,7 +68,7 @@ body {
     radial-gradient(900px 380px at 88% -120px,#e3f3ea,transparent 70%),
     radial-gradient(760px 320px at 6% -80px,#eaf2fb,transparent 70%),
     var(--bg);
-  height:100vh; height:100dvh; overflow:hidden; display:flex; flex-direction:column;
+  height:calc(100vh / var(--z, 1)); height:calc(100dvh / var(--z, 1)); overflow:hidden; display:flex; flex-direction:column;
 }
 @media (prefers-color-scheme: dark) {
   body { background:
@@ -83,7 +83,7 @@ button { font:inherit; color:inherit; background:none; border:0; padding:0; curs
 /* ---- the shared header ---- */
 header.console {
   flex:none; position:relative; z-index:30;
-  margin:0 calc(50% - 50vw); padding:12px max(18px, calc(50vw - 560px));
+  margin:0 calc(50% - 50vw / var(--z, 1)); padding:12px max(18px, calc(50vw / var(--z, 1) - 560px));
   display:flex; align-items:center; gap:14px; flex-wrap:wrap;
   background:#ffffff; border-bottom:1px solid var(--line);
 }
@@ -102,8 +102,8 @@ header.console {
    same difference. */
 @media (display-mode: standalone) {
   html, body { overflow:hidden; }
-  body { position:absolute; top:0; left:0; right:0; height:100vh; }
-  html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh); }
+  body { position:absolute; top:0; left:0; right:0; height:calc(100vh / var(--z, 1)); }
+  html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh / var(--z, 1)); }
 }
 /* As an iPhone home-screen app, iOS 27 blurs the top ~98pt of the screen on its own; start the
    header lower so the name and tabs sit below that band, as Transport does. */
@@ -116,7 +116,7 @@ header.console {
    screen; its scroll bar is hidden, and swiping or the wheel still scrolls it. */
 #page {
   flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;
-  margin:0 calc(50% - 50vw); padding:22px calc(50vw - 50%) calc(72px + env(safe-area-inset-bottom));
+  margin:0 calc(50% - 50vw / var(--z, 1)); padding:22px calc(50vw / var(--z, 1) - 50%) calc(72px + env(safe-area-inset-bottom));
   /* Rows fade out under the header instead of being cut off at a hard line. */
   -webkit-mask-image:linear-gradient(to bottom, transparent, #000 14px);
   mask-image:linear-gradient(to bottom, transparent, #000 14px);
@@ -312,12 +312,13 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 .ctr .im { grid-area:im; font-family:var(--mono); font-size:.74rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
 .none { color:var(--ink-faint); font-size:.85rem; padding:6px 0; }
 
-/* A wide screen puts the Pi and the internet side by side under the picture. */
-@media (min-width:900px) {
+/* A tablet or computer puts the Pi and the internet side by side under the picture. */
+@media (min-width:720px) {
   #page { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-content:start; }
   #page > * + * { margin-top:0; }
   #home, #about { grid-column:1 / -1; }
 }
+@media (min-width:1120px) { body { max-width:1476px; } }   /* 1440px of content, under a header just as wide (tabs.css) */
 </style>
 </head>
 <body>

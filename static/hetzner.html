@@ -165,7 +165,7 @@ body {
 /* ---- shared console header ---- */
 header.console {
   position:sticky; top:0; z-index:30;
-  margin:0 calc(50% - 50vw) 22px; padding:12px max(18px, calc(50vw - 560px));
+  margin:0 calc(50% - 50vw / var(--z, 1)) 22px; padding:12px max(18px, calc(50vw / var(--z, 1) - 560px));
   display:flex; align-items:center; gap:14px; flex-wrap:wrap;
   background:#ffffff;
   -webkit-backdrop-filter:none; backdrop-filter:none;
@@ -268,7 +268,8 @@ h2::before{ display:none !important; }
    stacking them wasted the right half of the page and pushed everything down. */
 .duo{ display:grid; grid-template-columns:1fr 1fr; gap:0 22px; align-items:start; }
 .duo > div > h2{ margin-top:26px; }
-@media (max-width:760px){ .duo{ grid-template-columns:1fr; gap:0; } }
+@media (max-width:719px){ .duo{ grid-template-columns:1fr; gap:0; } }
+@media (min-width:1120px){ body{ max-width:1476px; } }   /* 1440px of content, under a header just as wide (tabs.css) */
 
 /* A row count sits with the heading rather than in a sentence beneath it. */
 h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:var(--faint);
@@ -303,7 +304,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
 }
   /* ---------- Hetzner's servers as islands (drawn by /islands.js) ---------- */
   .isl { margin-top:18px; border:1px solid var(--line); border-radius:16px; background:var(--panel); overflow:hidden; }
-  .h3d { position:relative; width:100%; aspect-ratio:4/3; max-height:72vh; touch-action:none; cursor:grab; overflow:hidden;
+  .h3d { position:relative; width:100%; aspect-ratio:4/3; max-height:calc(72vh / var(--z, 1)); touch-action:none; cursor:grab; overflow:hidden;
     background:radial-gradient(120% 90% at 50% 25%, var(--panel) 0%, var(--panel2) 100%); }
   .h3d.grabbing { cursor:grabbing; }
   @media (max-width:560px){ .h3d { aspect-ratio:1/1.1; } }
@@ -355,7 +356,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
 /* The tabs are icons (nav.js draws them). Builds and configs live at deploy.example.test. */
 .wordmark { position:relative; }
 .wordmark::before { content:''; position:absolute; inset:-9px 0; } /* 44pt tall to a finger */
-body { height:100vh; height:100dvh; overflow:hidden; margin-block:0; padding-bottom:0;
+body { height:calc(100vh / var(--z, 1)); height:calc(100dvh / var(--z, 1)); overflow:hidden; margin-block:0; padding-bottom:0;
   display:flex; flex-direction:column; }
 /* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
    anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the
@@ -363,8 +364,8 @@ body { height:100vh; height:100dvh; overflow:hidden; margin-block:0; padding-bot
    same difference. */
 @media (display-mode: standalone) {
   html, body { overflow:hidden; }
-  body { position:absolute; top:0; left:0; right:0; height:100vh; }
-  html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh); }
+  body { position:absolute; top:0; left:0; right:0; height:calc(100vh / var(--z, 1)); }
+  html #osmosis-ver { position:absolute; bottom:calc(24px + 100% - 100vh / var(--z, 1)); }
 }
 
 /* ---- fixed header, scrolling page ----
@@ -380,7 +381,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 }
 #page {
   flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;
-  margin:0 calc(50% - 50vw); padding:22px calc(50vw - 50%) calc(72px + env(safe-area-inset-bottom));
+  margin:0 calc(50% - 50vw / var(--z, 1)); padding:22px calc(50vw / var(--z, 1) - 50%) calc(72px + env(safe-area-inset-bottom));
   /* Rows fade out under the header instead of being cut off at a hard line. */
   -webkit-mask-image:linear-gradient(to bottom, transparent, #000 14px);
   mask-image:linear-gradient(to bottom, transparent, #000 14px);
