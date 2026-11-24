@@ -226,3 +226,16 @@ func TestPrivateAPIRepliesAreNotStored(t *testing.T) {
 		t.Errorf("a public route got %q; it decides for itself", cc)
 	}
 }
+
+// The way to the sign-in page is never kept either: a stored 303 on / would send a signed-in
+// visitor back to the login. Health's was the only private host without a cache header.
+func TestSignInRedirectIsNotStored(t *testing.T) {
+	defer SetForTest(tKey, "owner", "http://127.0.0.1:1/api/me")()
+	rec := do(testMux(), "GET", "/", nil, "text/html")
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("signed-out /: status %d, want 303", rec.Code)
+	}
+	if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("signed-out / redirect: Cache-Control %q, want no-store", cc)
+	}
+}

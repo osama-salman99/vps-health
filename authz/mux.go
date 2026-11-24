@@ -90,6 +90,7 @@ func (m *Mux) serve(info RouteInfo, h http.HandlerFunc, w http.ResponseWriter, r
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+		w.Header().Set("Cache-Control", "no-store")
 		http.Redirect(w, r, AuthURL(r), http.StatusSeeOther)
 		return
 	}
