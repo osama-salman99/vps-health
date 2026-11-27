@@ -106,8 +106,12 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   .navlink svg, .navink svg { width:22px; height:22px; }
   .navlab, .navink .navlab { display:block; font-size:11px; font-weight:600; line-height:13px;
     white-space:nowrap; text-align:center; }
-  /* Room under each page's last row. */
-  html #page { padding-bottom:calc(var(--tabbar-room) + 12px); }
+  /* Room under each page's last row. Rows also fade out as they slide under the bar (iOS's soft scroll
+     edge), so the bar reads as floating above the page rather than as one more row on it. The fade runs
+     from 24px above the bar's top to 12px inside it; a page scrolled to its end stays fully clear. */
+  html #page { padding-bottom:calc(var(--tabbar-room) + 12px);
+    -webkit-mask-image:linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - var(--tabbar-room) - 12px), transparent calc(100% - var(--tabbar-room) + 24px));
+    mask-image:linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - var(--tabbar-room) - 12px), transparent calc(100% - var(--tabbar-room) + 24px)); }
 }
 /* A home-screen app on iOS cuts off anything fixed below 812 of its 874pt, so there the bar is
    placed from the header (top 0) down to the real foot of the screen (100vh), as the badge is. */
