@@ -43,22 +43,25 @@
     return left < reset - now ? left : null;
   };
 
-  // The pace state, by the same rules as the rings on Health's Claude tab:
-  // 'bad' over the limit or on pace for more than 120% after the settling stretch;
-  // 'warn' on pace for 100-120%, a fast start (over 120% with at least the
-  // settling stretch's even share already used), or the account's own warning.
-  const pace = (w, span) => {
+  // The pace rule, the one definition every page judges a Claude window by (Health's
+  // home strip and Claude tab, these bars, Sessions). kind says why:
+  // 'over' the limit; 'bad' on pace for more than 120% after the settling stretch;
+  // 'warn' on pace for 100-120%; 'fast' a fast start (over 120% with at least the
+  // settling stretch's even share already used); 'near' the account's own warning.
+  // state is the colour: 'bad' for over and bad, 'warn' for the other three, else ''.
+  // now (seconds) defaults to this device's clock; a page with the server's passes it.
+  const pace = (w, span, now = Date.now() / 1000) => {
     const used = Math.max(0, (w && w.utilization) || 0);
-    const now = Date.now() / 1000;
     const elapsed = span && w && w.reset ? Math.min(1, Math.max(0, 1 - (w.reset - now) / span)) : null;
     const proj = elapsed ? used / elapsed : 0;
-    let state = '';
-    if ((w && w.status === 'rejected') || used >= 1) state = 'bad';
-    else if (elapsed >= SETTLE && proj > 1.2) state = 'bad';
-    else if (elapsed >= SETTLE && proj >= 1) state = 'warn';
-    else if (elapsed !== null && elapsed < SETTLE && used >= SETTLE && proj > 1.2) state = 'warn';
-    else if (w && w.status === 'allowed_warning') state = 'warn';
-    return {used, elapsed, proj, state};
+    let kind = '';
+    if ((w && w.status === 'rejected') || used >= 1) kind = 'over';
+    else if (elapsed >= SETTLE && proj > 1.2) kind = 'bad';
+    else if (elapsed >= SETTLE && proj >= 1) kind = 'warn';
+    else if (elapsed !== null && elapsed < SETTLE && used >= SETTLE && proj > 1.2) kind = 'fast';
+    else if (w && w.status === 'allowed_warning') kind = 'near';
+    const state = kind === 'over' || kind === 'bad' ? 'bad' : kind ? 'warn' : '';
+    return {used, elapsed, proj, state, kind};
   };
 
   // A side-on turtle, facing the end of the bar: shell, head, two feet.

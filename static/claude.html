@@ -590,25 +590,14 @@ const keyed = (list, keyOf) => { const seen = new Set(); return list.map(x => { 
 
 /* ---- the limits: how far through each window we are, and where today's rate ends up ---- */
 const FIVE = 18000, WEEK = 604800;
-// Too early in a window, one burst reads as a runaway pace; judge it after the first 5%, as the main page does.
-const SETTLE = 0.05;
+// The pace rule is usage.js's, the one every page shares (the main page's strip, the usage bars, Sessions);
+// this adds what only this tab shows: percentages, the time left, and how early the limit runs out.
 function pace(lim, len, t) {
-  const used = 100 * (lim.utilization || 0);
+  const p = customElements.get('usage-bar').pace(lim, len, t);
+  const used = 100 * p.used, proj = 100 * p.proj, elapsed = p.elapsed || 0;
   const left = Math.max(0, (lim.reset || 0) - t);
-  const elapsed = Math.min(1, Math.max(0, 1 - left / len));
-  const proj = elapsed > 0 ? used / elapsed : 0;
-  let state = '', early = 0;
-  if (lim.status === 'rejected' || used >= 100) state = 'over';
-  else if (elapsed >= SETTLE && proj > 120) {
-    const rate = used / (elapsed * len);
-    early = left - (100 - used) / rate;
-    state = 'bad';
-  } else if (elapsed >= SETTLE && proj >= 100) state = 'warn';
-  // Before then, a window that has already used what even use allows for its whole settling stretch is off to a
-  // fast start: amber, not red, as one burst (a security check's helpers) can still level out over the week.
-  else if (elapsed < SETTLE && used >= 100 * SETTLE && proj > 120) state = 'fast';
-  else if (lim.status === 'allowed_warning') state = 'near';
-  return { used, left, elapsed, proj, state, early };
+  const early = p.kind === 'bad' ? left - (100 - used) / (used / (elapsed * len)) : 0;
+  return { used, left, elapsed, proj, state: p.kind, early };
 }
 const level = st => st === 'over' || st === 'bad' ? 'bad' : st === 'warn' || st === 'fast' || st === 'near' ? 'warn' : '';
 
