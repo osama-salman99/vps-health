@@ -53,13 +53,13 @@ var OFFLINE = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
   '<meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="color-scheme" content="light dark">' +
   '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">' +
   '<meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)"><title>No connection – Health</title><style>' +
-  ':root{--bg:#f3f7f4;--panel:#fff;--line:#e6ede8;--ink:#12241a;--brand:#34C759;--brand-ink:#187C32}' +
+  ':root{--bg:#f3f7f4;--panel:#fff;--line:#e6ede8;--ink:#12241a;--brand:#34C759;--brand-ink:#187C32;--brand-deep:#0B4A1C}' +
   '@media (prefers-color-scheme: dark){:root{--bg:#0e1411;--panel:#161e1a;--line:#26312b;--ink:#e4ede7;--brand-ink:#34C759}}' +
   '*{box-sizing:border-box;margin:0}html{background:var(--bg)}body{min-height:100vh;display:flex;flex-direction:column;' +
   'align-items:center;justify-content:center;gap:18px;padding:40px 16px;color:var(--ink);text-align:center;' +
   'font-family:system-ui,-apple-system,sans-serif}.mk{font:750 1.2rem ui-rounded,"SF Pro Rounded",system-ui,sans-serif;color:var(--brand-ink)}' +
   'h1{font:800 1.6rem ui-rounded,"SF Pro Rounded",system-ui,sans-serif;letter-spacing:-.02em}' +
-  'button{min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--brand);color:#fff;font:700 16px system-ui,sans-serif;cursor:pointer}' +
+  'button{min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--brand);color:var(--brand-deep);font:700 16px system-ui,sans-serif;cursor:pointer}' +
   'button:active{opacity:.8}</style></head><body><div class="mk">Health</div><h1>No connection</h1>' +
   '<button type="button" onclick="location.reload()">Try again</button>' +
   '<script>addEventListener("online",function(){location.reload()})</script></body></html>';
