@@ -3,15 +3,18 @@
 // The one definition of the bar every page on the VPS shows for the 5-hour and
 // weekly limits: Health's home strip, its Claude tab, and the Sessions page
 // (which loads this file through its own server). A page sets the colours with
-// --ub-ok, --ub-warn, --ub-bad and --ub-track, and hands the bar one window of
+// --ub-ok, --ub-warn, --ub-bad, --ub-track and --ub-mark, and hands the bar one window of
 // the quota reading:
 //
 //   bar.update({utilization: 0.42, reset: 1793000000})
 //
 // span is the window's length in seconds. With it the bar also works out the
 // pace: usage so far divided by the time the window has been open, carried to
-// the end of the window. If that runs past the limit before the reset, a turtle
-// sits at the far end of the bar, as a sign to slow down.
+// the end of the window. The bar's colour follows that pace, as the limit rings
+// on Health's Claude tab do: green on pace, amber tight, red when the limit would
+// run out before the reset (then a turtle also sits at the far end, as a sign to
+// slow down). A dark mark shows where the fill would be at even use, so the gap
+// between fill and mark is how far ahead or behind the pace is.
 (() => {
   if (customElements.get('usage-bar')) return;
 
@@ -40,6 +43,24 @@
     return left < reset - now ? left : null;
   };
 
+  // The pace state, by the same rules as the rings on Health's Claude tab:
+  // 'bad' over the limit or on pace for more than 120% after the settling stretch;
+  // 'warn' on pace for 100-120%, a fast start (over 120% with at least the
+  // settling stretch's even share already used), or the account's own warning.
+  const pace = (w, span) => {
+    const used = Math.max(0, (w && w.utilization) || 0);
+    const now = Date.now() / 1000;
+    const elapsed = span && w && w.reset ? Math.min(1, Math.max(0, 1 - (w.reset - now) / span)) : null;
+    const proj = elapsed ? used / elapsed : 0;
+    let state = '';
+    if ((w && w.status === 'rejected') || used >= 1) state = 'bad';
+    else if (elapsed >= SETTLE && proj > 1.2) state = 'bad';
+    else if (elapsed >= SETTLE && proj >= 1) state = 'warn';
+    else if (elapsed !== null && elapsed < SETTLE && used >= SETTLE && proj > 1.2) state = 'warn';
+    else if (w && w.status === 'allowed_warning') state = 'warn';
+    return {used, elapsed, proj, state};
+  };
+
   // A side-on turtle, facing the end of the bar: shell, head, two feet.
   const TURTLE = '<svg viewBox="0 0 16 10" aria-hidden="true">'
     + '<path d="M1.5 7.2C1.5 3.6 4 1.2 7 1.2s5.5 2.4 5.5 6z"/>'
@@ -56,6 +77,11 @@
     .f{position:absolute;inset:0 auto 0 0;width:0;border-radius:inherit;background:var(--_ok);
       transition:width .5s ease,background .3s ease}
     .f.y{background:var(--_warn)} .f.r{background:var(--_bad)}
+    /* The even-use mark, the same ink as the mark on the Claude tab's rings, so it
+       reads on the track and on any fill colour. A page may pass its own ink. */
+    .m{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ub-mark,#12241a)}
+    @media (prefers-color-scheme:dark){.m{background:var(--ub-mark,#f2f7f3)}}
+    .m[hidden]{display:none}
     /* Inset from the end by the same gap above and below it, so it sits in the
        rounded end rather than against it. */
     .k{position:absolute;top:1px;bottom:1px;right:4px;display:flex;align-items:center;
@@ -70,15 +96,17 @@
   class UsageBar extends HTMLElement {
     static until = until;
     static runsOutIn = runsOutIn;
+    static pace = pace;
 
     constructor() {
       super();
       const root = this.attachShadow({mode: 'open'});
-      root.innerHTML = `<style>${CSS}</style><div class="t"><div class="f"></div>`
+      root.innerHTML = `<style>${CSS}</style><div class="t"><div class="f"></div><i class="m" hidden></i>`
         + `<span class="k" hidden>${TURTLE}</span></div>`;
       [this._t] = root.querySelectorAll('.t');
       this._f = root.querySelector('.f');
       this._k = root.querySelector('.k');
+      this._m = root.querySelector('.m');
       this._w = null;
     }
 
@@ -94,9 +122,14 @@
       const used = Math.max(0, this._w.utilization || 0);
       const pct = Math.min(100, 100 * used);
       this._f.style.width = pct.toFixed(1) + '%';
-      this._f.className = 'f' + (pct >= 85 ? ' r' : pct >= 60 ? ' y' : '');
+      const span = Number(this.getAttribute('span'));
+      const p = pace(this._w, span);
+      this._f.className = 'f' + (p.state === 'bad' ? ' r' : p.state === 'warn' ? ' y' : '');
+      this._m.hidden = p.elapsed === null;
+      // Kept clear of the rounded ends, where it would read as a cap rather than a mark.
+      if (p.elapsed !== null) this._m.style.left = `clamp(5px, ${(100 * p.elapsed).toFixed(1)}%, calc(100% - 5px))`;
 
-      const left = runsOutIn(used, this._w.reset, Number(this.getAttribute('span')));
+      const left = runsOutIn(used, this._w.reset, span);
       this._k.hidden = left === null;
       if (left === null) { this.removeAttribute('title'); return; }
       const msg = `At this pace the limit runs out in ${until(Date.now() / 1000 + left)}`
