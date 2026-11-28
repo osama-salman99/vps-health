@@ -604,10 +604,13 @@ function pace(lim, len, t) {
     early = left - (100 - used) / rate;
     state = 'bad';
   } else if (elapsed >= SETTLE && proj >= 100) state = 'warn';
+  // Before then, a window that has already used what even use allows for its whole settling stretch is off to a
+  // fast start: amber, not red, as one burst (a security check's helpers) can still level out over the week.
+  else if (elapsed < SETTLE && used >= 100 * SETTLE && proj > 120) state = 'fast';
   else if (lim.status === 'allowed_warning') state = 'near';
   return { used, left, elapsed, proj, state, early };
 }
-const level = st => st === 'over' || st === 'bad' ? 'bad' : st === 'warn' || st === 'near' ? 'warn' : '';
+const level = st => st === 'over' || st === 'bad' ? 'bad' : st === 'warn' || st === 'fast' || st === 'near' ? 'warn' : '';
 
 /* The page's fixed shape, built once. */
 const SKELETON = `
@@ -741,7 +744,7 @@ function renderLimits(d) {
   wins.forEach(w => { w.ok = has && w.lim && w.lim.utilization !== undefined; if (w.ok) Object.assign(w, pace(w.lim, w.len, t)); });
 
   // The verdict names the worst window: over the limit, then running out early (soonest first), then tight.
-  const rank = { over: 4, bad: 3, warn: 2, near: 1 };
+  const rank = { over: 4, bad: 3, warn: 2, fast: 2, near: 1 };
   const worst = wins.filter(w => w.ok && rank[w.state]).sort((a, b) => rank[b.state] - rank[a.state] || a.left - a.early - (b.left - b.early))[0];
   const missing = wins.some(w => !w.ok);
   let st = 'ok', ic = 'check', say = 'Plenty left this week';
@@ -750,7 +753,8 @@ function renderLimits(d) {
     ic = st === 'bad' ? 'bang' : 'wait';
     say = worst.state === 'over' ? `${worst.name} limit reached`
       : worst.state === 'bad' ? `${worst.name} runs out ~${approx(worst.early)} early`
-      : worst.state === 'warn' ? `${worst.name} running tight` : `${worst.name} near its limit`;
+      : worst.state === 'warn' ? `${worst.name} running tight`
+      : worst.state === 'fast' ? `${worst.name} off to a fast start` : `${worst.name} near its limit`;
   } else if (!wins.some(w => w.ok)) { st = 'warn'; ic = 'bang'; say = 'Can’t read limits'; }
   setClass($('lim'), 'card hero ' + st);
   setHTML($('l-glyph').firstChild, P[ic]);
@@ -796,7 +800,7 @@ function renderLimits(d) {
     }
     setStyle(tko, 'display', w.ok ? '' : 'none'); setStyle(tk, 'display', w.ok ? '' : 'none');
     // The label turns into a warning chip only while its window is in trouble.
-    const word = { over: 'over limit', bad: 'runs out early', warn: 'tight', near: 'near limit' }[w.state];
+    const word = { over: 'over limit', bad: 'runs out early', warn: 'tight', fast: 'fast start', near: 'near limit' }[w.state];
     if (lv) fillChip(lab, lv === 'bad' ? 'bang' : 'wait', w.name, lv, word);
     else fillChip(lab, '', w.name, 'plain', '');
     let tip = '';
