@@ -1047,8 +1047,9 @@ function renderHero() {
   const busy = F.services.filter(isDeploying);
   const deploying = busy.length === 1 ? `Deploying ${label(busy[0].name)}${busy[0].deploy_tag ? ' ' + vnum(busy[0].deploy_tag) : ''}`
     : busy.length ? `Deploying ${busy.length} apps` : '';
-  const sub = worst === 'ok' ? (deploying || 'Nothing needs you') : 'Tap one for details';
-  setText($('v-sub'), sub);
+  // With problems the rows say it all: no line under the title then.
+  const sub = worst === 'ok' ? (deploying || 'Nothing needs you') : '';
+  setText($('v-sub'), sub); setHidden($('v-sub'), !sub);
   // The title counts; each row names one thing and opens it. Rows are kept by what they are about and only
   // their words and figures are written, so a refresh (or coming back to the app) never redraws them.
   const box = $('issues');
@@ -1094,7 +1095,7 @@ function heroFromMemory() {
   if (!h || h.worst === 'ok' || !(Date.now() - c.at < HERO_KEEP)) return;
   // "remembered": its rows wait for the first reading before they can be tapped.
   setClass($('hero'), 'card hero ' + h.worst + ' remembered');
-  setHTML($('v-glyph'), h.glyph); setText($('v-title'), h.head); setText($('v-sub'), h.sub);
+  setHTML($('v-glyph'), h.glyph); setText($('v-title'), h.head); setText($('v-sub'), h.sub || ''); setHidden($('v-sub'), !h.sub);
   setHTML($('issues'), h.rows);
   if (h.title) document.title = h.title;
   heroOk = false; heroShow();
