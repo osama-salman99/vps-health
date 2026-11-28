@@ -136,10 +136,12 @@ type ToolCall struct {
 const (
 	// The archive is the record for "analyse later"; the windows are what the
 	// page averages over. 2000 turns is a few days of normal use in memory.
-	archiveFile = "/opt/vps-health/claude-telemetry.jsonl"
 	turnWindow  = 2000
 	toolWindow  = 2000
 )
+
+// archiveFile holds the full text of every prompt, so only root may read it (0600).
+var archiveFile = "/opt/vps-health/claude-telemetry.jsonl"
 
 // Store holds the rolling windows plus the append handle to the archive.
 type Store struct {
@@ -372,7 +374,7 @@ func rollArchive(path string) {
 		data = data[i+1:] // drop the partial first line the seek landed in
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return
 	}
 	if err := os.Rename(tmp, path); err != nil { // atomic replace
@@ -383,11 +385,12 @@ func rollArchive(path string) {
 
 func (s *Store) open() {
 	rollArchive(archiveFile)
-	f, err := os.OpenFile(archiveFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(archiveFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		log.Printf("otel: cannot open %s (turns will not be archived): %v", archiveFile, err)
 		return
 	}
+	f.Chmod(0o600) // an archive made before this was world-readable
 	s.file = f
 }
 
