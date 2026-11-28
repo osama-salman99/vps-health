@@ -119,6 +119,7 @@ func TestParseWG(t *testing.T) {
 
 func TestTunnelStates(t *testing.T) {
 	defer func(w func() (Peer, bool), p func() (*Status, error)) { wgReader, piReader = w, p }(wgReader, piReader)
+	useSensorFile(t)
 	last = Reading{Tunnel: NotSetUp}
 	good, _ := Parse([]byte(contractReply))
 	fail := func() (*Status, error) { return nil, errTimeout }

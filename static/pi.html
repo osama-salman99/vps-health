@@ -350,7 +350,7 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
       <div class="node grey r3" id="n-dev" style="grid-column:1;grid-row:3"><span class="o"><i data-ico="bulb"></i></span><span class="t" id="n-dev-t">? devices</span></div>
       <div class="node grey r3" id="n-zig" style="grid-column:2;grid-row:3"><span class="o"><i data-ico="zigbee"></i></span><span class="t">Zigbee bridge</span></div>
       <div class="node grey r3" id="n-hub" style="grid-column:3;grid-row:3"><span class="o"><i data-ico="hub"></i></span><span class="t">Message hub</span></div>
-      <div class="node grey r3" id="n-sen" style="grid-column:4;grid-row:3"><span class="o"><i data-ico="radar"></i></span><span class="t">Sensor</span></div>
+      <div class="node grey r3" id="n-sen" style="grid-column:4;grid-row:3"><span class="o"><i data-ico="radar"></i></span><span class="t" id="n-sen-t">Sensor</span></div>
     </div>
     <div class="cfoot" id="h-foot" hidden>
       <span class="chip" id="h-seen" hidden><i data-ico="clock"></i><span class="cx" id="h-seen-t"></span></span>
@@ -531,6 +531,10 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
   const failed = () => R.failed(sp);
   const netRating = () => R.netRating(sp);
 
+  // A past moment as a day: the weekday within the last six days, else the date.
+  const offDay = (ts) => { const t = new Date(ts * 1000);
+    return now() - ts < 6 * 86400 ? t.toLocaleDateString([], { weekday: 'short' }) : t.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
+
   // ---- Home: the map ----
   // [from, to, how]: 'line' straight across or down, 'elbow' out of the side and round the corner down,
   // 'report' the sensor's arrow into the hub. Each wire takes the colour of the node it leads to, except the
@@ -544,11 +548,13 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
   function home() {
     const tun = d ? d.tunnel : '';
     const p = d && d.pi, up = tun === 'up';
-    const { idle, st, broken, issues, devText } = R.piState(d, sp, p && up ? curTemp(p) : undefined, now());
+    const { idle, st, broken, issues, devText, senOff } = R.piState(d, sp, p && up ? curTemp(p) : undefined, now());
     for (const k in st) { const el = $('n-' + k); setClass(el, el.dataset.base + (st[k] ? ' ' + st[k] : '')); }
     setText($('n-dev-t'), st.dev === 'grey' && !idle ? '? devices' : devText);
     const sn = p && p.sensor;
     setAttr($('n-sen'), 'title', sn && sn.status === 'online' && sn.uptime_s != null ? 'Online for ' + dur(sn.uptime_s) + (sn.firmware ? ', firmware ' + sn.firmware : '') : null);
+    // Unplugged on purpose: say since when, calmly (the day only when Health saw it go).
+    setText($('n-sen-t'), !senOff ? 'Sensor' : senOff.offline_unsure ? 'Sensor off' : 'Sensor off since ' + offDay(senOff.offline_since));
 
     // The header chip names the worst problem; nothing shows while all is well.
     const worst = issues.find(i => i[0] === 'bad') || issues.find(i => i[0] === 'warn');

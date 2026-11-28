@@ -86,10 +86,15 @@ type Zigbee struct {
 
 // Sensor is the presence sensor in the living room, as the message hub sees it:
 // "online" or "offline" (its last will), how long it has been up, its firmware.
+// OfflineSince is Health's own note of when it first saw the sensor offline, so the
+// pages can tell a sensor that just dropped out from one that was unplugged on purpose;
+// OfflineUnsure says it was already offline when Health first looked.
 type Sensor struct {
-	Status   string `json:"status,omitempty"`
-	UptimeS  *int64 `json:"uptime_s,omitempty"`
-	Firmware string `json:"firmware,omitempty"`
+	Status        string `json:"status,omitempty"`
+	UptimeS       *int64 `json:"uptime_s,omitempty"`
+	Firmware      string `json:"firmware,omitempty"`
+	OfflineSince  int64  `json:"offline_since,omitempty"`
+	OfflineUnsure bool   `json:"offline_unsure,omitempty"`
 }
 
 // Throttle is the Pi firmware's throttled flags (vcgencmd get_throttled) in
@@ -317,6 +322,7 @@ func poll() {
 	case !wgUp:
 		r.Tunnel = NotSetUp
 	case st != nil:
+		noteSensor(st.Sensor, now)
 		r.Tunnel, r.LastOK, r.Pi = Up, now, st
 	case r.LastOK == 0 && peer.Handshake == 0:
 		// Never heard from: nothing has gone wrong yet, it just isn't there.

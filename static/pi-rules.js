@@ -7,11 +7,12 @@
 //   sp   — /api/pi/speed, or null before it has loaded
 //   temp — the CPU temperature to judge (the Pi tab passes its live one), or undefined
 //   now  — the server's clock, in seconds
-// returns { idle, st, broken, issues, devText }:
+// returns { idle, st, broken, issues, devText, senOff }:
 //   idle    — null, or [icon, words] while there is nothing to judge yet
 //   st      — each link of the chain: '' fine, 'warn', 'bad', 'grey' unknown
 //   broken  — the links that are down, so everything after them is unknown
 //   issues  — [severity, words], one per problem, only while it applies
+//   senOff  — null, or the sensor's /api/pi entry while it has been offline long enough to be a choice
 (() => {
   const isHub = (c) => /mosquitto/i.test(c.image || '') || c.name === 'message-hub';
   const isZig = (c) => /zigbee2mqtt/i.test(c.image || '') || c.name === 'zigbee-bridge';
@@ -29,17 +30,21 @@
   // through the home internet, and the sensor is only known through the message hub it reports to.
   const PARENT = { tun: 'vps', net: 'tun', pi: 'net', hub: 'pi', zig: 'hub', dev: 'zig', sen: 'hub' };
 
+  // A sensor offline for half an hour has been unplugged or moved on purpose: an expected absence is not
+  // an alarm. It goes grey and off the problem list, as Home Control shows it; a fresh drop-out stays red.
+  const SENSOR_CALM = 1800;
+
   function piState(d, sp, temp, now) {
     const tun = d ? d.tunnel : '';
     const p = d && d.pi, up = tun === 'up';
     const st = { vps: '', tun: '', net: '', pi: '', sen: '', hub: '', zig: '', dev: '' };
     const broken = {}, issues = [];
-    let idle = null, devText = '? devices';
+    let idle = null, devText = '? devices', senOff = null;
     if (!d) idle = ['clock', 'Checking…'];
     else if (tun === 'not-set-up' || tun === 'waiting') idle = ['lock', 'Not connected yet'];
     if (idle) {
       for (const k in st) if (k !== 'vps') st[k] = 'grey';
-      return { idle, st, broken, issues, devText };
+      return { idle, st, broken, issues, devText, senOff };
     }
     if (tun === 'down') {
       // WireGuard renews its handshake every 2 minutes while traffic flows and drops the keys after
@@ -66,7 +71,10 @@
       // The presence sensor: its last will on the hub says offline the moment it drops off the Wi-Fi.
       const sn = p.sensor;
       if (!sn || !sn.status) st.sen = 'grey';
-      else if (sn.status !== 'online') { st.sen = 'bad'; issues.push(['bad', 'Sensor offline']); }
+      else if (sn.status !== 'online') {
+        if (sn.offline_since && now - sn.offline_since >= SENSOR_CALM) { st.sen = 'grey'; senOff = sn; }
+        else { st.sen = 'bad'; issues.push(['bad', 'Sensor offline']); }
+      }
       const r = netRating(sp);
       st.net = r === 'down' ? 'bad' : r === 'slow' ? 'warn' : r ? '' : 'grey';
       if (r === 'down') issues.push(['bad', 'Internet down']);
@@ -79,8 +87,8 @@
     // Everything after a broken link is unknown, so it goes grey.
     const dead = (k) => { for (let a = PARENT[k]; a; a = PARENT[a]) if (broken[a]) return true; return false; };
     for (const k in st) if (dead(k)) st[k] = 'grey';
-    return { idle, st, broken, issues, devText };
+    return { idle, st, broken, issues, devText, senOff };
   }
 
-  window.PI_RULES = { piState, isHub, isZig, stateWord, rating, lastTest, failed, netRating, PARENT };
+  window.PI_RULES = { piState, isHub, isZig, stateWord, rating, lastTest, failed, netRating, PARENT, SENSOR_CALM };
 })();
