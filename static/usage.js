@@ -12,9 +12,9 @@
 // pace: usage so far divided by the time the window has been open, carried to
 // the end of the window. The bar's colour follows that pace, as the limit rings
 // on Health's Claude tab do: green on pace, amber tight, red when the limit would
-// run out before the reset (then a turtle also sits at the far end, as a sign to
-// slow down). A dark mark shows where the fill would be at even use, so the gap
-// between fill and mark is how far ahead or behind the pace is.
+// run out before the reset. A dark mark shows where the fill would be at even
+// use, so the gap between fill and mark is how far ahead or behind the pace is.
+// When the limit would run out early, the bar's tooltip says when.
 (() => {
   if (customElements.get('usage-bar')) return;
 
@@ -61,36 +61,24 @@
     return {used, elapsed, proj, state};
   };
 
-  // A side-on turtle, facing the end of the bar: shell, head, two feet.
-  const TURTLE = '<svg viewBox="0 0 16 10" aria-hidden="true">'
-    + '<path d="M1.5 7.2C1.5 3.6 4 1.2 7 1.2s5.5 2.4 5.5 6z"/>'
-    + '<circle cx="13.9" cy="5.6" r="1.7"/>'
-    + '<rect x="3" y="7.2" width="2.2" height="2.3" rx=".9"/>'
-    + '<rect x="9" y="7.2" width="2.2" height="2.3" rx=".9"/></svg>';
-
   const CSS = `
     :host{display:block;min-width:36px;
       --_track:var(--ub-track,rgba(127,127,127,.16));
       --_ok:var(--ub-ok,#34c759);--_warn:var(--ub-warn,#f5a524);--_bad:var(--ub-bad,#f04438)}
+    .w{position:relative}
     .t{position:relative;height:var(--ub-height,10px);border-radius:999px;
       background:var(--_track);overflow:hidden}
     .f{position:absolute;inset:0 auto 0 0;width:0;border-radius:inherit;background:var(--_ok);
       transition:width .5s ease,background .3s ease}
     .f.y{background:var(--_warn)} .f.r{background:var(--_bad)}
     /* The even-use mark, the same ink as the mark on the Claude tab's rings, so it
-       reads on the track and on any fill colour. A page may pass its own ink. */
-    .m{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ub-mark,#12241a)}
+       reads on the track and on any fill colour. A page may pass its own ink. It
+       stands a little proud of the bar, so it still shows at its true place inside
+       the rounded ends (2% into a week is inside the curve). */
+    .m{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;border-radius:1px;
+      background:var(--ub-mark,#12241a)}
     @media (prefers-color-scheme:dark){.m{background:var(--ub-mark,#f2f7f3)}}
     .m[hidden]{display:none}
-    /* Inset from the end by the same gap above and below it, so it sits in the
-       rounded end rather than against it. */
-    .k{position:absolute;top:1px;bottom:1px;right:4px;display:flex;align-items:center;
-      color:var(--_warn)}
-    .k[hidden]{display:none}
-    .k svg{height:100%;max-height:8px;width:auto;fill:currentColor}
-    /* Once the fill reaches the turtle it would vanish into a bar of its own
-       colour, so it takes the track's colour instead and reads as a cut-out. */
-    .k.on{color:var(--ub-on-fill,rgba(0,0,0,.55))}
     @media (prefers-reduced-motion:reduce){.f{transition:none}}`;
 
   class UsageBar extends HTMLElement {
@@ -101,11 +89,9 @@
     constructor() {
       super();
       const root = this.attachShadow({mode: 'open'});
-      root.innerHTML = `<style>${CSS}</style><div class="t"><div class="f"></div><i class="m" hidden></i>`
-        + `<span class="k" hidden>${TURTLE}</span></div>`;
-      [this._t] = root.querySelectorAll('.t');
+      root.innerHTML = `<style>${CSS}</style><div class="w"><div class="t"><div class="f"></div></div>`
+        + `<i class="m" hidden></i></div>`;
       this._f = root.querySelector('.f');
-      this._k = root.querySelector('.k');
       this._m = root.querySelector('.m');
       this._w = null;
     }
@@ -126,19 +112,12 @@
       const p = pace(this._w, span);
       this._f.className = 'f' + (p.state === 'bad' ? ' r' : p.state === 'warn' ? ' y' : '');
       this._m.hidden = p.elapsed === null;
-      // Kept clear of the rounded ends, where it would read as a cap rather than a mark.
-      if (p.elapsed !== null) this._m.style.left = `clamp(5px, ${(100 * p.elapsed).toFixed(1)}%, calc(100% - 5px))`;
+      if (p.elapsed !== null) this._m.style.left = `clamp(1px, ${(100 * p.elapsed).toFixed(1)}%, calc(100% - 1px))`;
 
       const left = runsOutIn(used, this._w.reset, span);
-      this._k.hidden = left === null;
       if (left === null) { this.removeAttribute('title'); return; }
-      const msg = `At this pace the limit runs out in ${until(Date.now() / 1000 + left)}`
+      this.title = `At this pace the limit runs out in ${until(Date.now() / 1000 + left)}`
         + `, before it resets in ${until(this._w.reset)}`;
-      this.title = msg;
-      this._k.setAttribute('aria-label', msg);
-      // Covered once the fill passes the turtle's left edge.
-      const tw = this._t.clientWidth, kw = this._k.offsetWidth + 4;
-      this._k.classList.toggle('on', tw > 0 && pct / 100 * tw > tw - kw);
     }
   }
   customElements.define('usage-bar', UsageBar);
