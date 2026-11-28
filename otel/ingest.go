@@ -136,8 +136,8 @@ type ToolCall struct {
 const (
 	// The archive is the record for "analyse later"; the windows are what the
 	// page averages over. 2000 turns is a few days of normal use in memory.
-	turnWindow  = 2000
-	toolWindow  = 2000
+	turnWindow = 2000
+	toolWindow = 2000
 )
 
 // archiveFile holds the full text of every prompt, so only root may read it (0600).
