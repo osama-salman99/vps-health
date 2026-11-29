@@ -75,14 +75,36 @@ if (location.pathname === '/hetzner') {
 }
 function takeEarlyOffers() { const p = earlyOffers; earlyOffers = null; return p; }
 let islandsWarmed = false;
+// Nor while the owner is using the page: the build takes 50-250 ms at a time on a phone, and it landed
+// about 3 s after the opening, just as the first taps and scrolls came, which then stuttered (2026-11-29).
+// So it waits until the page has sat untouched for ISLANDS_QUIET (every touch, scroll or key restarts
+// the wait), and a touch on the Hetzner tab itself starts it at once, while the tab is still coming.
+// The listeners and the timer belong to this tab; a tab switch removes them (spa.js) and the next tab
+// starts again.
+const ISLANDS_QUIET = 2500, BUSY = ['pointerdown', 'touchstart', 'wheel', 'scroll', 'keydown'];
 function warmIslands() {
   if (islandsWarmed) return;
-  const go = () => { islandsWarmed = true; loadIslands().then(m => m.warm()).catch(() => {}); };
-  const idle = () => {
-    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 8000 });
-    else setTimeout(go, 3000);   // iPhone: no idle callback, so a pause after the page has settled
+  let timer = 0;
+  const go = () => {
+    if (islandsWarmed) return;
+    islandsWarmed = true; clearTimeout(timer);
+    BUSY.forEach(t => window.removeEventListener(t, busy, true));
+    loadIslands().then(m => m.warm()).catch(() => {});
   };
-  const loaded = () => { if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true }); };
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 2000 }) : go()), ISLANDS_QUIET);
+  };
+  const busy = e => {
+    const t = e.target;
+    if (t && t.closest && t.closest('a[href="/hetzner"]')) go(); else later();
+  };
+  const start = () => {
+    if (islandsWarmed) return;
+    BUSY.forEach(t => window.addEventListener(t, busy, { capture: true, passive: true }));
+    later();
+  };
+  const loaded = () => { if (document.readyState === 'complete') start(); else window.addEventListener('load', start, { once: true }); };
   // After the opening too (osmosis-start.js): the browser counted its frames as idle time, so the library
   // was compiled and the scene built during the move, 140-320 ms at a time, and the opening stalled.
   if (window.osmosisStartDone) window.osmosisStartDone.then(loaded, loaded); else loaded();
