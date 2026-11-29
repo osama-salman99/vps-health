@@ -82,15 +82,15 @@ func TestNotificationTapDoesNotReloadTheOpenApp(t *testing.T) {
 	}
 }
 
-// Opened with no connection, the app shows its own "No connection" page, not the browser's error page.
-func TestOpeningOfflineShowsHealthsOwnPage(t *testing.T) {
+// Opening the app never waits for the service worker: it has no fetch handler, so page loads go straight to the
+// network. With one, every open first started the worker (about 170 ms on a reopen).
+func TestServiceWorkerStaysOutOfPageLoads(t *testing.T) {
 	sw, err := staticFS.ReadFile("static/sw.js")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := string(sw)
-	if !strings.Contains(s, "addEventListener('fetch'") || !strings.Contains(s, "<h1>No connection</h1>") || !strings.Contains(s, "req.mode !== 'navigate'") {
-		t.Error("sw.js has no page of its own for opening Health with no connection")
+	if strings.Contains(string(sw), "addEventListener('fetch'") || strings.Contains(string(sw), "preload.enable()") {
+		t.Error("sw.js handles page loads, so every open waits for the worker to start")
 	}
 }
 
