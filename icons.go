@@ -182,6 +182,20 @@ func iconSetVersion() string {
 	if iconSetV != "" {
 		return iconSetV
 	}
+	sorted := iconNames()
+	h := sha256.New()
+	for _, n := range sorted {
+		data, _ := iconData(n)
+		sum := sha256.Sum256(data)
+		h.Write([]byte(n + "\x00"))
+		h.Write(sum[:])
+	}
+	iconSetV = hex.EncodeToString(h.Sum(nil)[:6])
+	return iconSetV
+}
+
+// iconNames lists every icon there is: the embedded ones and the fetched favicons, sorted.
+func iconNames() []string {
 	names := map[string]bool{}
 	if entries, err := fs.ReadDir(staticFS, "static/icons"); err == nil {
 		for _, e := range entries {
@@ -200,19 +214,12 @@ func iconSetVersion() string {
 		sorted = append(sorted, n)
 	}
 	sort.Strings(sorted)
-	h := sha256.New()
-	for _, n := range sorted {
-		data, _ := iconData(n)
-		sum := sha256.Sum256(data)
-		h.Write([]byte(n + "\x00"))
-		h.Write(sum[:])
-	}
-	iconSetV = hex.EncodeToString(h.Sum(nil)[:6])
-	return iconSetV
+	return sorted
 }
 
 // withIconVersion tags the page's dom.js address with the icon set's version
-// (src="/dom.js?icons=<set>&v=<build>"), for dom.js to read and put on the icons.
+// (src="/dom.js?icons=<set>&v=<build>"), for dom.js to read and put on the icons,
+// and names the icons the sheet could not hold (&solo=a,b), which dom.js asks for one by one.
 func withIconVersion(data []byte) []byte {
 	tag := []byte(`src="/dom.js`)
 	i := bytes.Index(data, tag)
@@ -220,7 +227,11 @@ func withIconVersion(data []byte) []byte {
 		return data
 	}
 	j := i + len(tag)
-	q := "?icons=" + iconSetVersion()
+	_, solo, v := iconSheet()
+	q := "?icons=" + v
+	if len(solo) > 0 {
+		q += "&solo=" + strings.Join(solo, ",")
+	}
 	if j < len(data) && data[j] == '?' {
 		q += "&"
 		j++
@@ -236,6 +247,10 @@ func withIconVersion(data []byte) []byte {
 // time (cheap, by ETag), as fetched icons change on the apps' schedule, not Health's.
 func serveIcon(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/icons/")
+	if name == iconSheetName {
+		serveIconSheet(w, r)
+		return
+	}
 	// The name comes off the wire, so it does not get to pick a path.
 	if name == "" || !iconName.MatchString(name) {
 		http.NotFound(w, r)

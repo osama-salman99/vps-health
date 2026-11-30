@@ -96,28 +96,37 @@ const SERVICE_LABELS = {
 };
 function serviceLabel(name) { return SERVICE_LABELS[name] || name; }
 
-// An app's logo, from /icons/<name>.svg. Hidden until it loads, and stays hidden
-// for a service that has no icon, so a missing file never shows a broken image.
-// The server keeps each icon as the latest copy of that app's own favicon, and
-// tags this script's own address with the version of the whole icon set
-// (?icons=…, a hash of every icon as served). The same tag on every icon address
+// An app's logo. The server keeps each icon as the latest copy of that app's own
+// favicon, and tags this script's own address with the version of the whole icon
+// set (?icons=…, a hash of every icon as served). The same tag on every icon address
 // lets the browser keep the icons for good: a redrawn favicon changes the tag, so
 // the next page load asks for the new one. Without the tag (an older page) the
 // build (?v=…) is used, and the server has the browser revalidate those.
-const ICON_V = (() => {
-  try { const q = new URL(document.currentScript.src).searchParams; return q.get('icons') || q.get('v') || ''; } catch (e) { return ''; }
+// Under the tag, every icon comes from one file, the icon sheet (/icons/_all.svg#care):
+// each SVG picture is a small document the phone reads on its own, so twenty icons
+// read one by one held the opening back by about 190 ms at phone speed. An icon the
+// sheet can't hold safely is named in ?solo= and keeps its own file. A service with
+// no icon gets a blank picture from the sheet, or (on its own file) none at all.
+const ICON_Q = (() => {
+  try { return new URL(document.currentScript.src).searchParams; } catch (e) { return new URLSearchParams(); }
 })();
+const ICON_SET = ICON_Q.get('icons') || '';
+const ICON_V = ICON_SET || ICON_Q.get('v') || '';
+const ICON_SOLO = new Set((ICON_Q.get('solo') || '').split(',').filter(Boolean));
 
-const iconSrc = (name) => `/icons/${name}.svg` + (ICON_V ? `?v=${ICON_V}` : '');
+const iconSrc = (name) => ICON_SET && !ICON_SOLO.has(name)
+  ? `/icons/_all.svg?v=${ICON_SET}#${name}`
+  : `/icons/${name}.svg` + (ICON_V ? `?v=${ICON_V}` : '');
 
 // The icons shown last time are fetched and decoded as this script loads, before
 // the first reading arrives, so the first tiles are drawn with their icons
 // instead of a frame or two before them.
 const ICONS_KEY = 'health-icons';
 const iconsSeen = new Set((() => { try { return JSON.parse(localStorage.getItem(ICONS_KEY)) || []; } catch (e) { return []; } })());
-const iconsWarm = [...iconsSeen].map((name) => {
+// Each file once: the sheet holds most icons, so this is usually a single fetch.
+const iconsWarm = [...new Set([...iconsSeen].map((name) => iconSrc(name).split('#')[0]))].map((src) => {
   const im = new Image();
-  im.src = iconSrc(name);
+  im.src = src;
   if (im.decode) im.decode().catch(() => {});
   return im;
 });

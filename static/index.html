@@ -877,7 +877,7 @@ const gb = mb => mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + 
 // Under a gigabyte reads in MB, so a small folder never shows as "0.0 GB".
 const GB = b => b < 1e9 ? Math.max(b > 0 ? 1 : 0, Math.round(b / 1e6)) + ' MB' : (b / 1e9).toFixed(b >= 1e10 ? 0 : 1) + ' GB';
 const level = (pct, warn = 75, bad = 90) => pct >= bad ? 'bad' : pct >= warn ? 'warn' : '';
-const iconImg = (name, cls = '') => `<img class="${cls}" src="/icons/${name}.svg${ICON_V ? '?v=' + ICON_V : ''}" alt="" onerror="this.hidden=true">`;
+const iconImg = (name, cls = '') => `<img class="${cls}" src="${iconSrc(name)}" alt="" onerror="this.hidden=true">`;
 const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
 // How full a bar is, as the --p the CSS slides it by (the releases strip uses it).
 function setPct(el, v) { if (el.style.getPropertyValue('--p') !== v) el.style.setProperty('--p', v); }
