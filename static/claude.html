@@ -226,31 +226,11 @@ summary::-webkit-details-marker { display:none; }
 }
 /* On a wide screen the rings stay a hand-span apart instead of spreading across the card. */
 .rings { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:start; gap:4px; margin:14px auto 0; max-width:520px; }
-.ring { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; }
-.dial { position:relative; width:78px; height:78px; display:grid; place-items:center; margin-bottom:4px; }
-.dial svg { position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg); overflow:visible; }
-.dial circle { fill:none; stroke-width:6; }
-.dial .tr { stroke:var(--ring-track); }
-.dial .fg { stroke:var(--green-solid); stroke-linecap:round; transition:stroke-dashoffset .8s cubic-bezier(.33,.9,.4,1); }
-.ring.warn .fg { stroke:var(--amber-solid); }
-.ring.bad .fg { stroke:var(--red-solid); }
-/* The even-pace mark: a notch exactly as deep as the ring, a dark bar in a panel-coloured gap,
-   so it reads on the track and on the arc alike without sticking out. */
-.dial line { stroke-linecap:butt; }
-.dial .tko { stroke:var(--panel); stroke-width:5; }
-.dial .tk { stroke:var(--tick); stroke-width:2; }
-.dial .v { position:relative; text-align:center; line-height:1; }
-.dial .v b { display:block; font-family:var(--display); font-size:1.04rem; font-weight:750; letter-spacing:-.02em;
-  color:var(--ink); font-variant-numeric:tabular-nums; }
-.dial .v small { display:block; margin-top:2px; font-size:.6875rem; font-weight:650; color:var(--ink-faint); }
-.ring.warn .v b { color:var(--amber); } .ring.bad .v b { color:var(--red); }
-.ring.none .v b { color:var(--ink-faint); }
-.ring .rl { font-size:.78rem; font-weight:650; }
-.ring .rl.plain { font-size:.8rem; }
-.ring .chip { max-width:100%; }
-/* The reset time has under 100px on a 360px phone: a tight gap keeps "Mon 04:44" whole. */
-.ring .chip:not(.rl) { gap:3px; letter-spacing:-.01em; }
-.ring .chip:not(.rl) svg.i { width:12px; height:12px; }
+/* The ring itself is the shared one (usage.js, also on the Sessions page); this gives it the tab's colours. */
+.rings usage-ring { --ur-track:var(--ring-track); --ur-tick:var(--tick); --ur-gap:var(--panel);
+  --ur-ok:var(--green-solid); --ur-warn:var(--amber-solid); --ur-bad:var(--red-solid);
+  --ur-ink:var(--ink); --ur-soft:var(--ink-soft); --ur-faint:var(--ink-faint); --ur-font:var(--display);
+  --ur-warn-ink:var(--amber); --ur-warn-bg:var(--amber-bg); --ur-bad-ink:var(--red); --ur-bad-bg:var(--red-bg); }
 
 /* the spend strip: two figures, and the window's replies and tokens when opened */
 .strip { margin-top:10px; border-top:1px solid var(--line-soft); }
@@ -760,51 +740,13 @@ function renderLimits(d) {
     `Limits checked ${age < 60 ? age + 's' : short(age)} ago, every minute: the figures /usage shows; ${upd}`);
 
   setStyle($('rings'), 'gridTemplateColumns', `repeat(${wins.length}, minmax(0,1fr))`);
-  const R = 29, C = 2 * Math.PI * R;
   syncList($('rings'), wins.map(w => ({ key: w.key, w })), ({ w }) => {
-    const el = h('div', 'ring');
-    el.innerHTML = `<div class="dial"><svg viewBox="0 0 68 68" aria-hidden="true">
-        <circle class="tr" cx="34" cy="34" r="${R}"/><circle class="fg" cx="34" cy="34" r="${R}" stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/>
-        <line class="tko"/><line class="tk"/></svg><div class="v"><b></b><small></small></div></div>`;
-    el.append(mkChip('rl'), mkChip());
+    const el = h('usage-ring');
+    setAttr(el, 'name', w.name); setAttr(el, 'span', String(w.len));
     return el;
   }, (el, { w }) => {
-    const [dial, lab, rs] = el.children;
-    const [fg, tko, tk] = [dial.querySelector('.fg'), dial.querySelector('.tko'), dial.querySelector('.tk')];
-    const [b, small] = dial.querySelector('.v').children;
-    const lv = w.ok ? level(w.state) : '';
-    setClass(el, 'ring' + (lv ? ' ' + lv : '') + (w.ok ? '' : ' none'));
-    const left = w.ok ? Math.max(0, 100 - w.used) : 0;
-    setText(b, w.ok ? Math.round(left) + '%' : '—');
-    setText(small, w.ok ? 'left' : 'no data');
-    setAttr(fg, 'stroke-dashoffset', (C * (1 - left / 100)).toFixed(2));
-    setStyle(fg, 'opacity', left > 0.5 ? '' : '0');
-    // Even use would leave (1 - elapsed) of the window: the tick sits there on the ring.
-    if (w.ok && w.lim.reset) {
-      const a = (1 - w.elapsed) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
-      for (const ln of [tko, tk]) {
-        setAttr(ln, 'x1', (34 + (R - 3) * c).toFixed(2)); setAttr(ln, 'y1', (34 + (R - 3) * s).toFixed(2));
-        setAttr(ln, 'x2', (34 + (R + 3) * c).toFixed(2)); setAttr(ln, 'y2', (34 + (R + 3) * s).toFixed(2));
-      }
-    }
-    setStyle(tko, 'display', w.ok ? '' : 'none'); setStyle(tk, 'display', w.ok ? '' : 'none');
-    // The label turns into a warning chip only while its window is in trouble.
-    const word = { over: 'over limit', bad: 'runs out early', warn: 'tight', fast: 'fast start', near: 'near limit' }[w.state];
-    if (lv) fillChip(lab, lv === 'bad' ? 'bang' : 'wait', w.name, lv, word);
-    else fillChip(lab, '', w.name, 'plain', '');
-    let tip = '';
-    if (w.ok) {
-      const stale = w.lim.checked && t - w.lim.checked > 300 ? `, checked ${ago(w.lim.checked)}` : '';
-      tip = `The mark: ${Math.round((1 - w.elapsed) * 100)}% left at even use; on pace for ${w.proj > 100 ? '100%+' : Math.round(w.proj) + '%'} used${stale}`;
-    } else tip = L.err || 'probe pending…';
-    setAttr(el, 'title', tip);
-    // When it resets, right under its name: a countdown for the 5-hour window, a day and time for the weekly ones.
-    if (w.ok && w.lim.reset) {
-      const soon = w.len === FIVE;
-      const txt = w.left <= 0 ? 'resetting' : soon ? 'in ' + dur(w.left) : dayTime(w.lim.reset);
-      setHidden(rs, false);
-      fillChip(rs, 'clock', txt, '', 'Resets ' + (soon ? 'in ' + dur(w.left) : dayTime(w.lim.reset)));
-    } else setHidden(rs, true);
+    el.update(w.ok ? w.lim : null, t);
+    if (!w.ok) setAttr(el, 'title', L.err || 'probe pending…');
   });
 
   // Spend: one figure per window; the window's replies and tokens open under it.

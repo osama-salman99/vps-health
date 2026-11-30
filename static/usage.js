@@ -1,4 +1,4 @@
-// The Claude plan-usage bar: <usage-bar span="18000">.
+// The Claude plan-usage bar <usage-bar span="18000"> and ring <usage-ring> (further down).
 //
 // The one definition of the bar every page on the VPS shows for the 5-hour and
 // weekly limits: Health's home strip, its Claude tab, and the Sessions page
@@ -16,7 +16,7 @@
 // slow down). The fill is what is left; a dark mark shows what would be left at
 // even use, so a fill short of the mark is usage running ahead of the pace.
 (() => {
-  if (customElements.get('usage-bar')) return;
+  if (customElements.get('usage-bar') && customElements.get('usage-ring')) return;
 
   // Too early in a window, a few minutes' usage says nothing about the rest of
   // it: 2% in the first minute would "project" to 600%. So the pace is only
@@ -146,5 +146,146 @@
       this._k.classList.toggle('on', tw > 0 && pct / 100 * tw > tw - kw);
     }
   }
-  customElements.define('usage-bar', UsageBar);
+
+  // The Claude plan-usage ring: <usage-ring name="Weekly" span="604800">.
+  //
+  // The one definition of the limit rings: Health's Claude tab and the Sessions
+  // page. What is left sits in the middle and the arc empties as the limit is
+  // used; its colour is the pace rule above (green, amber tight, red when the
+  // limit would run out before the reset). The tick is what would be left at even
+  // use. Under it the window's name, a warning chip only while it is in trouble,
+  // and when it resets: a countdown for windows under a day, a weekday and time
+  // (Amsterdam) for the rest. A page sets the colours with --ur-ok, --ur-warn,
+  // --ur-bad, --ur-track, --ur-tick, --ur-gap (the card behind, cut around the
+  // tick), --ur-ink, --ur-soft, --ur-faint, --ur-warn-ink, --ur-warn-bg,
+  // --ur-bad-ink, --ur-bad-bg and the number's face with --ur-font, and hands it
+  // one window of the quota reading (null: no reading, shown as a dash):
+  //
+  //   ring.update({utilization: 0.42, reset: 1793000000}, now)
+  function RING() {
+    if (customElements.get('usage-ring')) return;
+    const R = 29, C = 2 * Math.PI * R;
+    const ICON = {
+      clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>',
+      bang: '<path d="M8 3v6.5M8 12.6v.1"/>',
+      wait: '<path d="M4.5 2h7M4.5 14h7M5.5 2c0 3.5 5 3.5 5 6s-5 2.5-5 6M10.5 2c0 3.5-5 3.5-5 6"/>',
+    };
+    const WORD = {over: 'over limit', bad: 'runs out early', warn: 'tight', fast: 'fast start', near: 'near limit'};
+    const dur = sec => {
+      sec = Math.max(0, Math.round(sec));
+      const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+      return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m${m < 10 && s ? ' ' + s + 's' : ''}` : `${s}s`;
+    };
+    const short = s => s >= 86400 ? Math.floor(s / 86400) + 'd' : s >= 3600 ? Math.floor(s / 3600) + 'h' : Math.max(1, Math.floor(s / 60)) + 'm';
+    const dayTime = ts => new Date(ts * 1000).toLocaleString('en-GB',
+      {weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Amsterdam'}).replace(',', '');
+    const CSS = `
+      :host{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;
+        --_ok:var(--ur-ok,#34c759);--_warn:var(--ur-warn,#f5a524);--_bad:var(--ur-bad,#f04438);
+        --_ink:var(--ur-ink,currentColor);--_soft:var(--ur-soft,currentColor);--_faint:var(--ur-faint,currentColor)}
+      .dial{position:relative;width:78px;height:78px;display:grid;place-items:center;margin-bottom:4px}
+      svg.d{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+      .d circle{fill:none;stroke-width:6}
+      .tr{stroke:var(--ur-track,rgba(127,127,127,.2))}
+      .fg{stroke:var(--_ok);stroke-linecap:round;transition:stroke-dashoffset .8s cubic-bezier(.33,.9,.4,1)}
+      :host(.warn) .fg{stroke:var(--_warn)} :host(.bad) .fg{stroke:var(--_bad)}
+      /* The even-pace mark: a notch exactly as deep as the ring, a bar in a gap the
+         colour of the card, so it reads on the track and on the arc alike. */
+      .d line{stroke-linecap:butt}
+      .tko{stroke:var(--ur-gap,transparent);stroke-width:5}
+      .tk{stroke:var(--ur-tick,currentColor);stroke-width:2}
+      .v{position:relative;text-align:center;line-height:1}
+      .v b{display:block;font-family:var(--ur-font,inherit);font-size:1.04rem;font-weight:750;letter-spacing:-.02em;
+        color:var(--_ink);font-variant-numeric:tabular-nums}
+      .v small{display:block;margin-top:2px;font-size:.6875rem;font-weight:650;color:var(--_faint)}
+      :host(.warn) .v b{color:var(--ur-warn-ink,var(--_warn))} :host(.bad) .v b{color:var(--ur-bad-ink,var(--_bad))}
+      :host(.none) .v b{color:var(--_faint)}
+      .chip{display:inline-flex;align-items:center;gap:4px;padding:0;border-radius:999px;font-size:.76rem;
+        font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--_soft);max-width:100%;flex:none}
+      .chip[hidden]{display:none}
+      .chip svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;
+        stroke-linecap:round;stroke-linejoin:round;display:block;color:var(--_faint)}
+      .chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+      .rl{font-size:.8rem}
+      .rl svg{display:none}
+      .rl.warn,.rl.bad{font-size:.78rem;padding:3px 8px 3px 6px}
+      .rl.warn svg,.rl.bad svg{display:block;color:inherit}
+      .rl.warn{color:var(--ur-warn-ink,var(--_warn));background:var(--ur-warn-bg,rgba(245,165,36,.15))}
+      .rl.bad{color:var(--ur-bad-ink,var(--_bad));background:var(--ur-bad-bg,rgba(240,68,56,.15))}
+      /* The reset time has under 100px on a 360px phone: a tight gap keeps "Mon 04:44" whole. */
+      .rs{gap:3px;letter-spacing:-.01em}
+      .rs svg{width:12px;height:12px}
+      @media (prefers-reduced-motion:reduce){.fg{transition:none}}`;
+
+    class UsageRing extends HTMLElement {
+      constructor() {
+        super();
+        const root = this.attachShadow({mode: 'open'});
+        root.innerHTML = `<style>${CSS}</style><div class="dial"><svg class="d" viewBox="0 0 68 68" aria-hidden="true">`
+          + `<circle class="tr" cx="34" cy="34" r="${R}"/><circle class="fg" cx="34" cy="34" r="${R}" `
+          + `stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/>`
+          + `<line class="tko"/><line class="tk"/></svg><div class="v"><b></b><small></small></div></div>`
+          + `<span class="chip rl"><svg viewBox="0 0 16 16" aria-hidden="true"></svg><span></span></span>`
+          + `<span class="chip rs" hidden><svg viewBox="0 0 16 16" aria-hidden="true">${ICON.clock}</svg><span></span></span>`;
+        this._fg = root.querySelector('.fg');
+        this._ticks = root.querySelectorAll('line');
+        [this._b, this._small] = root.querySelector('.v').children;
+        [this._rl, this._rs] = root.querySelectorAll('.chip');
+        this._w = undefined;
+      }
+
+      connectedCallback() {
+        // The pace and the countdown move with the clock, so they are redrawn every
+        // minute between readings, like the bar's.
+        this._tick = setInterval(() => this._w !== undefined && this.update(this._w), 60000);
+      }
+      disconnectedCallback() { clearInterval(this._tick); }
+
+      update(w, now = Date.now() / 1000) {
+        this._w = w;
+        const name = this.getAttribute('name') || '', span = Number(this.getAttribute('span'));
+        const ok = !!w && w.utilization !== undefined;
+        const p = ok ? pace(w, span, now) : null;
+        const lv = p ? p.state : '';
+        for (const k of ['warn', 'bad']) this.classList.toggle(k, lv === k);
+        this.classList.toggle('none', !ok);
+        const left = ok ? Math.max(0, 100 - 100 * p.used) : 0;
+        this._b.textContent = ok ? Math.round(left) + '%' : '—';
+        this._small.textContent = ok ? 'left' : 'no data';
+        this._fg.setAttribute('stroke-dashoffset', (C * (1 - left / 100)).toFixed(2));
+        this._fg.style.opacity = left > 0.5 ? '' : '0';
+        const mark = ok && w.reset && p.elapsed !== null;
+        if (mark) {
+          // Even use would leave (1 - elapsed) of the window: the tick sits there on the ring.
+          const a = (1 - p.elapsed) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
+          for (const ln of this._ticks) {
+            ln.setAttribute('x1', (34 + (R - 3) * c).toFixed(2)); ln.setAttribute('y1', (34 + (R - 3) * s).toFixed(2));
+            ln.setAttribute('x2', (34 + (R + 3) * c).toFixed(2)); ln.setAttribute('y2', (34 + (R + 3) * s).toFixed(2));
+          }
+        }
+        for (const ln of this._ticks) ln.style.display = mark ? '' : 'none';
+        // The name turns into a warning chip only while its window is in trouble.
+        this._rl.className = 'chip rl' + (lv ? ' ' + lv : '');
+        this._rl.firstChild.innerHTML = lv ? ICON[lv === 'bad' ? 'bang' : 'wait'] : '';
+        this._rl.lastChild.textContent = name;
+        if (lv) this._rl.title = WORD[p.kind]; else this._rl.removeAttribute('title');
+        if (ok) {
+          const stale = w.checked && now - w.checked > 300 ? `, checked ${short(now - w.checked)} ago` : '';
+          this.title = `The mark: ${Math.round((1 - (p.elapsed || 0)) * 100)}% left at even use; on pace for `
+            + `${p.proj > 1 ? '100%+' : Math.round(100 * p.proj) + '%'} used${stale}`;
+        } else this.removeAttribute('title');
+        // When it resets, right under its name.
+        this._rs.hidden = !(ok && w.reset);
+        if (ok && w.reset) {
+          const until = w.reset - now, soon = span < 86400;
+          this._rs.lastChild.textContent = until <= 0 ? 'resetting' : soon ? 'in ' + dur(until) : dayTime(w.reset);
+          this._rs.title = 'Resets ' + (soon ? 'in ' + dur(until) : dayTime(w.reset));
+        }
+      }
+    }
+    customElements.define('usage-ring', UsageRing);
+  }
+
+  if (!customElements.get('usage-bar')) customElements.define('usage-bar', UsageBar);
+  RING();
 })();

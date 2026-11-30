@@ -33,6 +33,25 @@ func TestPagesShareTabsCSS(t *testing.T) {
 	}
 }
 
+// The limit rings are defined once, in usage.js, for the Claude tab and the Sessions page alike:
+// the tab only places them and gives them its colours (2026-11-30, the rings came to Sessions).
+func TestLimitRingsDefinedOnce(t *testing.T) {
+	usage, err := staticFS.ReadFile("static/usage.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(usage), "customElements.define('usage-ring'") {
+		t.Error("usage.js does not define the shared usage-ring")
+	}
+	claude, err := staticFS.ReadFile("static/claude.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(claude), `class="dial"`) || !strings.Contains(string(claude), "h('usage-ring')") {
+		t.Error("claude.html draws its own rings instead of using the shared usage-ring")
+	}
+}
+
 // Signed out or offline, every tab says so (the notice above the tab bar, reach() in dom.js) instead of showing
 // old figures as if they were live. The page tells the two apart by the API's 401, so that must stay a 401.
 func TestEveryTabSaysWhenHealthCannotBeReached(t *testing.T) {
