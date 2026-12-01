@@ -35,9 +35,10 @@ var Fields = []string{
 	"read", "load", // page read (DOMContentLoaded) and page loaded
 	"frame", "fit", // the first frame, and when iOS had fitted the window around the status bar
 	"steady", "at", // when the window was steady, and when the opening started
-	"ms",    // how long the opening took to measure its parts
-	"gone",  // when the cover was gone: the app is fully there
-	"light", // 1 in light mode
+	"ms",     // how long the opening took to measure its parts
+	"gone",   // when the cover was gone: the app is fully there
+	"light",  // 1 in light mode
+	"script", // how long the opening script itself took to arrive (a round trip when the phone checks its kept copy first)
 }
 
 const (
