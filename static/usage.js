@@ -206,7 +206,9 @@
       .chip svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;
         stroke-linecap:round;stroke-linejoin:round;display:block;color:var(--_faint)}
       .chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-      .rl{font-size:.8rem}
+      /* The same height with or without its warning pill, so every ring's name and
+         reset time sit on one line. */
+      .rl{font-size:.8rem;line-height:19px;padding-block:3px}
       .rl svg{display:none}
       .rl.warn,.rl.bad{font-size:.78rem;padding:3px 8px 3px 6px}
       .rl.warn svg,.rl.bad svg{display:block;color:inherit}
