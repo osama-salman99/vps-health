@@ -55,11 +55,11 @@ type Open struct {
 	N   map[string]int `json:"n"`
 }
 
+// Health runs as two copies (a and b) that take turns, so nothing is kept in memory between calls: every call
+// reads the file, which holds a week at most (5000 openings, about a megabyte).
 var (
 	mu      sync.Mutex
 	Path    = "/opt/vps-health/opens.jsonl"
-	rows    []Open
-	loaded  bool
 	hourAt  time.Time
 	hourN   int
 	nowFunc = time.Now
@@ -142,16 +142,13 @@ func take(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func loadLocked() {
-	if loaded {
-		return
-	}
-	loaded = true
+func readLocked() []Open {
 	f, err := os.Open(Path)
 	if err != nil {
-		return
+		return nil
 	}
 	defer f.Close()
+	var rows []Open
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		var o Open
@@ -159,6 +156,7 @@ func loadLocked() {
 			rows = append(rows, o)
 		}
 	}
+	return rows
 }
 
 // add keeps one opening and reports whether it was taken (false past the hourly limit).
@@ -173,16 +171,14 @@ func add(o Open) bool {
 		return false
 	}
 	hourN++
-	loadLocked()
-	rows = append(rows, o)
+	rows := append(readLocked(), o)
 	cut := now.Add(-keepFor).Unix()
 	drop := 0
 	for drop < len(rows) && (rows[drop].T < cut || len(rows)-drop > maxRows) {
 		drop++
 	}
 	if drop > 0 {
-		rows = append([]Open(nil), rows[drop:]...)
-		rewriteLocked()
+		rewriteLocked(rows[drop:])
 		return true
 	}
 	line, _ := json.Marshal(o)
@@ -198,7 +194,7 @@ func add(o Open) bool {
 	return true
 }
 
-func rewriteLocked() {
+func rewriteLocked(rows []Open) {
 	tmp := Path + ".tmp"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -232,8 +228,8 @@ type AppSummary struct {
 // Summary returns each app's medians over the last week, the most opened app first.
 func Summary() []AppSummary {
 	mu.Lock()
-	defer mu.Unlock()
-	loadLocked()
+	rows := readLocked()
+	mu.Unlock()
 	cut := nowFunc().Add(-keepFor).Unix()
 	by := map[string][]Open{}
 	for _, o := range rows {

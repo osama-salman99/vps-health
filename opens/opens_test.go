@@ -14,7 +14,7 @@ import (
 func fresh(t *testing.T) {
 	t.Helper()
 	Path = filepath.Join(t.TempDir(), "opens.jsonl")
-	rows, loaded, hourAt, hourN = nil, false, time.Time{}, 0
+	hourAt, hourN = time.Time{}, 0
 	nowFunc = time.Now
 	t.Cleanup(func() { nowFunc = time.Now })
 }
@@ -121,10 +121,10 @@ func TestWeekOldOpeningsGoAndSummary(t *testing.T) {
 	if len(s) != 2 || s[0].App != "orders.example.test" || s[0].Count != 3 || s[0].Median["gone"] != 400 || s[0].Median["kept"] != 1 {
 		t.Fatalf("summary %+v", s)
 	}
-	// The file holds the same week after a restart.
-	rows, loaded = nil, false
-	if s2 := Summary(); len(s2) != 2 || s2[0].Count != 3 {
-		t.Fatalf("after reload %+v", s2)
+	// The other copy of Health sees what this one took: nothing is kept in memory.
+	post("https://cart.example.test", "same-site", `{"gone":250}`)
+	if s2 := Summary(); len(s2) != 2 || s2[1].Count != 2 {
+		t.Fatalf("after a second write %+v", s2)
 	}
 	b, _ := os.ReadFile(Path)
 	if strings.Contains(string(b), "9000") {
