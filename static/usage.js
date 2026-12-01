@@ -153,12 +153,13 @@
   // page. What is left sits in the middle and the arc empties as the limit is
   // used; its colour is the pace rule above (green, amber tight, red when the
   // limit would run out before the reset). The tick is what would be left at even
-  // use. Under it the window's name, a warning chip only while it is in trouble,
+  // use. Under it the window's name as a pill in the ring's colour (green on pace,
+  // amber tight, red running out),
   // and when it resets: a countdown for windows under a day, a weekday and time
   // (Amsterdam) for the rest. A page sets the colours with --ur-ok, --ur-warn,
   // --ur-bad, --ur-track, --ur-tick, --ur-gap (the card behind, cut around the
-  // tick), --ur-ink, --ur-soft, --ur-faint, --ur-warn-ink, --ur-warn-bg,
-  // --ur-bad-ink, --ur-bad-bg and the number's face with --ur-font, and hands it
+  // tick), --ur-ink, --ur-soft, --ur-faint, --ur-ok-ink, --ur-ok-bg, --ur-warn-ink,
+  // --ur-warn-bg, --ur-bad-ink, --ur-bad-bg and the number's face with --ur-font, and hands it
   // one window of the quota reading (null: no reading, shown as a dash):
   //
   //   ring.update({utilization: 0.42, reset: 1793000000}, now)
@@ -168,6 +169,7 @@
     const ICON = {
       clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>',
       bang: '<path d="M8 3v6.5M8 12.6v.1"/>',
+      check: '<path d="M3.5 8.5l3 3 6-7"/>',
       wait: '<path d="M4.5 2h7M4.5 14h7M5.5 2c0 3.5 5 3.5 5 6s-5 2.5-5 6M10.5 2c0 3.5-5 3.5-5 6"/>',
     };
     const WORD = {over: 'over limit', bad: 'runs out early', warn: 'tight', fast: 'fast start', near: 'near limit'};
@@ -210,8 +212,9 @@
          reset time sit on one line. */
       .rl{font-size:.8rem;line-height:19px;padding-block:3px}
       .rl svg{display:none}
-      .rl.warn,.rl.bad{font-size:.78rem;padding:3px 8px 3px 6px}
-      .rl.warn svg,.rl.bad svg{display:block;color:inherit}
+      .rl.good,.rl.warn,.rl.bad{font-size:.78rem;padding:3px 8px 3px 6px}
+      .rl.good svg,.rl.warn svg,.rl.bad svg{display:block;color:inherit}
+      .rl.good{color:var(--ur-ok-ink,var(--_ok));background:var(--ur-ok-bg,rgba(52,199,89,.15))}
       .rl.warn{color:var(--ur-warn-ink,var(--_warn));background:var(--ur-warn-bg,rgba(245,165,36,.15))}
       .rl.bad{color:var(--ur-bad-ink,var(--_bad));background:var(--ur-bad-bg,rgba(240,68,56,.15))}
       /* The reset time has under 100px on a 360px phone: a tight gap keeps "Mon 04:44" whole. */
@@ -266,11 +269,13 @@
           }
         }
         for (const ln of this._ticks) ln.style.display = mark ? '' : 'none';
-        // The name turns into a warning chip only while its window is in trouble.
-        this._rl.className = 'chip rl' + (lv ? ' ' + lv : '');
-        this._rl.firstChild.innerHTML = lv ? ICON[lv === 'bad' ? 'bang' : 'wait'] : '';
+        // The name is a pill in the ring's colour: green on pace, amber tight, red
+        // running out. With no reading it stays plain.
+        const pill = !ok ? '' : lv || 'good';
+        this._rl.className = 'chip rl' + (pill ? ' ' + pill : '');
+        this._rl.firstChild.innerHTML = pill ? ICON[pill === 'bad' ? 'bang' : pill === 'warn' ? 'wait' : 'check'] : '';
         this._rl.lastChild.textContent = name;
-        if (lv) this._rl.title = WORD[p.kind]; else this._rl.removeAttribute('title');
+        if (pill) this._rl.title = lv ? WORD[p.kind] : 'on pace'; else this._rl.removeAttribute('title');
         if (ok) {
           const stale = w.checked && now - w.checked > 300 ? `, checked ${short(now - w.checked)} ago` : '';
           this.title = `The mark: ${Math.round((1 - (p.elapsed || 0)) * 100)}% left at even use; on pace for `
