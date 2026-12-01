@@ -22,6 +22,7 @@ import (
 	"github.com/osama-salman99/vps-health/collector"
 	"github.com/osama-salman99/vps-health/deploys"
 	"github.com/osama-salman99/vps-health/ntfy"
+	"github.com/osama-salman99/vps-health/opens"
 	"github.com/osama-salman99/vps-health/otel"
 	"github.com/osama-salman99/vps-health/pi"
 	"github.com/osama-salman99/vps-health/push"
@@ -303,6 +304,8 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	view("/api/status", deploys.HandleStatus)
 	view("/api/pipelines", deploys.HandlePipelines)
 	edit("/api/warnings-seen/", collector.HandleWarningsSeen)
+	// Real openings measured on the phone by the shared opening script, sent by every app (see package opens).
+	view("/api/opens", opens.Handle)
 	// Each app's outages in the last 7 days, for the strip in its sheet (see collector/outages.go).
 	view("/api/outages", collector.HandleOutages)
 

@@ -28,7 +28,7 @@ var wantRoutes = map[string]string{
 	"/": "view", "/events": "view", "/claude": "view", "/api/claude": "view", "/api/limits": "view",
 	"/hetzner": "view", "/api/hetzner": "view", "/pi": "view", "/api/pi": "view", "/api/pi/live": "view",
 	"/api/pi/speed": "view", "/pi-rules.js": "view", "/api/status": "view",
-	"/api/pipelines": "view", "/api/push/key": "view", "/api/outages": "view",
+	"/api/pipelines": "view", "/api/push/key": "view", "/api/outages": "view", "/api/opens": "view",
 	// Changes. Deploys, retries and the deploy config are Deploy's, not Health's.
 	"/api/warnings-seen/": "edit", "/api/push/subscription": "edit",
 	// Public before privileges existed, public now.
