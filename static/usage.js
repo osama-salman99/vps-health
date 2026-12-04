@@ -165,7 +165,7 @@
   //   ring.update({utilization: 0.42, reset: 1793000000}, now)
   function RING() {
     if (customElements.get('usage-ring')) return;
-    const R = 29, C = 2 * Math.PI * R;
+    const R = 29, C = 2 * Math.PI * R, HR0 = R - 6.4, HR1 = R - 4.6;
     const ICON = {
       clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>',
       bang: '<path d="M8 3v6.5M8 12.6v.1"/>',
@@ -196,6 +196,9 @@
       .d line{stroke-linecap:butt}
       .tko{stroke:var(--ur-gap,transparent);stroke-width:5}
       .tk{stroke:var(--ur-tick,currentColor);stroke-width:2}
+      /* Where each hour (a 5-hour window) or day (a week) of the window begins: small
+         marks just inside the ring, like a clock face's. */
+      .hr{stroke:var(--ur-hour,var(--_faint));stroke-width:1.4;stroke-linecap:round;opacity:.75}
       .v{position:relative;text-align:center;line-height:1}
       .v b{display:block;font-family:var(--ur-font,inherit);font-size:1.04rem;font-weight:750;letter-spacing:-.02em;
         color:var(--_ink);font-variant-numeric:tabular-nums}
@@ -229,11 +232,12 @@
         root.innerHTML = `<style>${CSS}</style><div class="dial"><svg class="d" viewBox="0 0 68 68" aria-hidden="true">`
           + `<circle class="tr" cx="34" cy="34" r="${R}"/><circle class="fg" cx="34" cy="34" r="${R}" `
           + `stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/>`
-          + `<line class="tko"/><line class="tk"/></svg><div class="v"><b></b><small></small></div></div>`
+          + `<g class="hr"></g><line class="tko"/><line class="tk"/></svg><div class="v"><b></b><small></small></div></div>`
           + `<span class="chip rl"><svg viewBox="0 0 16 16" aria-hidden="true"></svg><span></span></span>`
           + `<span class="chip rs" hidden><svg viewBox="0 0 16 16" aria-hidden="true">${ICON.clock}</svg><span></span></span>`;
         this._fg = root.querySelector('.fg');
         this._ticks = root.querySelectorAll('line');
+        this._hr = root.querySelector('.hr');
         [this._b, this._small] = root.querySelector('.v').children;
         [this._rl, this._rs] = root.querySelectorAll('.chip');
         this._w = undefined;
@@ -250,6 +254,15 @@
         this._w = w;
         const name = this.getAttribute('name') || '', span = Number(this.getAttribute('span'));
         const ok = !!w && w.utilization !== undefined;
+        // One mark per hour of a window under a day, one per day of a longer one.
+        const n = !span ? 0 : Math.round(span / (span < 86400 ? 3600 : 86400));
+        if (this._hr.dataset.n !== String(n)) {
+          this._hr.dataset.n = n;
+          this._hr.innerHTML = n > 1 && n <= 24 ? Array.from({length: n}, (_, k) => {
+            const a = k / n * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), f = v => v.toFixed(2);
+            return `<line x1="${f(34 + HR0 * c)}" y1="${f(34 + HR0 * s)}" x2="${f(34 + HR1 * c)}" y2="${f(34 + HR1 * s)}"/>`;
+          }).join('') : '';
+        }
         const p = ok ? pace(w, span, now) : null;
         const lv = p ? p.state : '';
         for (const k of ['warn', 'bad']) this.classList.toggle(k, lv === k);
