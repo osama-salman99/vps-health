@@ -150,15 +150,18 @@
   // The Claude plan-usage ring: <usage-ring name="Weekly" span="604800">.
   //
   // The one definition of the limit rings: Health's Claude tab and the Sessions
-  // page. What is left sits in the middle and the arc empties as the limit is
-  // used; its colour is the pace rule above (green, amber tight, red when the
-  // limit would run out before the reset). The tick is what would be left at even
-  // use. Under it the window's name as a pill in the ring's colour (green on pace,
-  // amber tight, red running out),
+  // page. The ring reads like a clock: marks for each hour (5-hour) or day (a week)
+  // of the window, and a hand that turns clockwise from the top as the window goes
+  // by. The arc is what is left of the limit, running from where use has got to on
+  // round to the top, so it shrinks clockwise too: the hand on the arc is use behind
+  // the clock, the hand short of it is use running ahead. The arc's colour is the
+  // pace rule above (green, amber tight, red when the limit would run out before the
+  // reset). Under the ring what is left, then the window's name as a pill in the
+  // ring's colour (green on pace, amber tight, red running out),
   // and when it resets: a countdown for windows under a day, a weekday and time
   // (Amsterdam) for the rest. A page sets the colours with --ur-ok, --ur-warn,
-  // --ur-bad, --ur-track, --ur-tick, --ur-gap (the card behind, cut around the
-  // tick), --ur-ink, --ur-soft, --ur-faint, --ur-ok-ink, --ur-ok-bg, --ur-warn-ink,
+  // --ur-bad, --ur-track, --ur-tick (the hand), --ur-gap (the card behind, the
+  // hand's centre), --ur-ink, --ur-soft, --ur-faint, --ur-ok-ink, --ur-ok-bg, --ur-warn-ink,
   // --ur-warn-bg, --ur-bad-ink, --ur-bad-bg and the number's face with --ur-font, and hands it
   // one window of the quota reading (null: no reading, shown as a dash):
   //
@@ -185,24 +188,26 @@
       :host{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;
         --_ok:var(--ur-ok,#34c759);--_warn:var(--ur-warn,#f5a524);--_bad:var(--ur-bad,#f04438);
         --_ink:var(--ur-ink,currentColor);--_soft:var(--ur-soft,currentColor);--_faint:var(--ur-faint,currentColor)}
-      .dial{position:relative;width:78px;height:78px;display:grid;place-items:center;margin-bottom:4px}
+      .dial{position:relative;width:78px;height:78px;margin-bottom:2px}
       svg.d{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
       .d circle{fill:none;stroke-width:6}
       .tr{stroke:var(--ur-track,rgba(127,127,127,.2))}
-      .fg{stroke:var(--_ok);stroke-linecap:round;transition:stroke-dashoffset .8s cubic-bezier(.33,.9,.4,1)}
+      /* Mirrored, so the arc runs back from the top: it ends at 12 and its start moves clockwise. */
+      .fg{stroke:var(--_ok);stroke-linecap:round;transform:scaleY(-1);transform-origin:34px 34px;
+        transition:stroke-dashoffset .8s cubic-bezier(.33,.9,.4,1)}
       :host(.warn) .fg{stroke:var(--_warn)} :host(.bad) .fg{stroke:var(--_bad)}
-      /* The even-pace mark: a notch exactly as deep as the ring, a bar in a gap the
-         colour of the card, so it reads on the track and on the arc alike. */
-      .d line{stroke-linecap:butt}
-      .tko{stroke:var(--ur-gap,transparent);stroke-width:5}
-      .tk{stroke:var(--ur-tick,currentColor);stroke-width:2}
+      /* The hand: how far through the window the clock is, which is where use would
+         have got to at an even pace. */
+      .hd{transform-origin:34px 34px;transition:transform .8s cubic-bezier(.33,.9,.4,1)}
+      .hd line{stroke:var(--ur-tick,currentColor);stroke-width:2.2;stroke-linecap:round}
+      .hd circle{fill:var(--ur-tick,currentColor)} .hd .hc{fill:var(--ur-gap,transparent)}
       /* Where each hour (a 5-hour window) or day (a week) of the window begins: small
          marks just inside the ring, like a clock face's. */
-      .hr{stroke:var(--ur-hour,var(--_faint));stroke-width:1.4;stroke-linecap:round;opacity:.75}
-      .v{position:relative;text-align:center;line-height:1}
-      .v b{display:block;font-family:var(--ur-font,inherit);font-size:1.04rem;font-weight:750;letter-spacing:-.02em;
+      .hr line{stroke:var(--ur-hour,var(--_faint));stroke-width:1.4;stroke-linecap:round;opacity:.75}
+      .v{display:flex;align-items:baseline;justify-content:center;gap:4px;line-height:1.2}
+      .v b{font-family:var(--ur-font,inherit);font-size:1.04rem;font-weight:750;letter-spacing:-.02em;
         color:var(--_ink);font-variant-numeric:tabular-nums}
-      .v small{display:block;margin-top:2px;font-size:.6875rem;font-weight:650;color:var(--_faint)}
+      .v small{font-size:.6875rem;font-weight:650;color:var(--_faint)}
       :host(.warn) .v b{color:var(--ur-warn-ink,var(--_warn))} :host(.bad) .v b{color:var(--ur-bad-ink,var(--_bad))}
       :host(.none) .v b{color:var(--_faint)}
       .chip{display:inline-flex;align-items:center;gap:4px;padding:0;border-radius:999px;font-size:.76rem;
@@ -223,7 +228,7 @@
       /* The reset time has under 100px on a 360px phone: a tight gap keeps "Mon 04:44" whole. */
       .rs{gap:3px;letter-spacing:-.01em}
       .rs svg{width:12px;height:12px}
-      @media (prefers-reduced-motion:reduce){.fg{transition:none}}`;
+      @media (prefers-reduced-motion:reduce){.fg,.hd{transition:none}}`;
 
     class UsageRing extends HTMLElement {
       constructor() {
@@ -232,11 +237,13 @@
         root.innerHTML = `<style>${CSS}</style><div class="dial"><svg class="d" viewBox="0 0 68 68" aria-hidden="true">`
           + `<circle class="tr" cx="34" cy="34" r="${R}"/><circle class="fg" cx="34" cy="34" r="${R}" `
           + `stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/>`
-          + `<g class="hr"></g><line class="tko"/><line class="tk"/></svg><div class="v"><b></b><small></small></div></div>`
+          + `<g class="hr"></g><g class="hd"><line x1="34" y1="34" x2="${34 + R - 5}" y2="34"/>`
+          + `<circle cx="34" cy="34" r="3"/><circle class="hc" cx="34" cy="34" r="1.2"/></g></svg></div>`
+          + `<div class="v"><b></b><small></small></div>`
           + `<span class="chip rl"><svg viewBox="0 0 16 16" aria-hidden="true"></svg><span></span></span>`
           + `<span class="chip rs" hidden><svg viewBox="0 0 16 16" aria-hidden="true">${ICON.clock}</svg><span></span></span>`;
         this._fg = root.querySelector('.fg');
-        this._ticks = root.querySelectorAll('line');
+        this._hd = root.querySelector('.hd');
         this._hr = root.querySelector('.hr');
         [this._b, this._small] = root.querySelector('.v').children;
         [this._rl, this._rs] = root.querySelectorAll('.chip');
@@ -272,16 +279,10 @@
         this._small.textContent = ok ? 'left' : 'no data';
         this._fg.setAttribute('stroke-dashoffset', (C * (1 - left / 100)).toFixed(2));
         this._fg.style.opacity = left > 0.5 ? '' : '0';
-        const mark = ok && w.reset && p.elapsed !== null;
-        if (mark) {
-          // Even use would leave (1 - elapsed) of the window: the tick sits there on the ring.
-          const a = (1 - p.elapsed) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
-          for (const ln of this._ticks) {
-            ln.setAttribute('x1', (34 + (R - 3) * c).toFixed(2)); ln.setAttribute('y1', (34 + (R - 3) * s).toFixed(2));
-            ln.setAttribute('x2', (34 + (R + 3) * c).toFixed(2)); ln.setAttribute('y2', (34 + (R + 3) * s).toFixed(2));
-          }
-        }
-        for (const ln of this._ticks) ln.style.display = mark ? '' : 'none';
+        const hand = ok && w.reset && p.elapsed !== null;
+        // The hand points elapsed of the way round, clockwise from the top.
+        if (hand) this._hd.style.transform = `rotate(${(p.elapsed * 360).toFixed(2)}deg)`;
+        this._hd.style.display = hand ? '' : 'none';
         // The name is a pill in the ring's colour: green on pace, amber tight, red
         // running out. With no reading it stays plain.
         const pill = !ok ? '' : lv || 'good';
@@ -291,7 +292,7 @@
         if (pill) this._rl.title = lv ? WORD[p.kind] : 'on pace'; else this._rl.removeAttribute('title');
         if (ok) {
           const stale = w.checked && now - w.checked > 300 ? `, checked ${short(now - w.checked)} ago` : '';
-          this.title = `The mark: ${Math.round((1 - (p.elapsed || 0)) * 100)}% left at even use; on pace for `
+          this.title = `The hand: ${Math.round((p.elapsed || 0) * 100)}% of the window gone; on pace for `
             + `${p.proj > 1 ? '100%+' : Math.round(100 * p.proj) + '%'} used${stale}`;
         } else this.removeAttribute('title');
         // When it resets, right under its name.
