@@ -250,3 +250,16 @@ func TestPagesArePrivateAndAlwaysChecked(t *testing.T) {
 		}
 	}
 }
+
+// A restart systemd did by itself needs nobody: one that does not come back shows as down. So no restart item, badge or chip.
+func TestNoWarningForARestartThatRecovered(t *testing.T) {
+	page, err := staticFS.ReadFile("static/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"w.restarts", "s.restarts", "restarted`"} {
+		if strings.Contains(string(page), bad) {
+			t.Errorf("the main page still warns about restarts (%q)", bad)
+		}
+	}
+}

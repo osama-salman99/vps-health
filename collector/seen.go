@@ -12,8 +12,8 @@ import (
 	"github.com/osama-salman99/vps-health/metrics"
 )
 
-// Warnings a person has seen. A service's out-of-memory and restart counts are
-// totals since it started, so their warning chips would stay on its card until
+// Warnings a person has seen. A service's out-of-memory count is a
+// total since it started, so its warning chip would stay on its card until
 // the next deploy. Tapping a chip records the counts as they stand ("seen up to
 // here"), and from then on only what happens after counts: the chip is gone, and
 // comes back with the first new event. A total below the one recorded means the
@@ -22,7 +22,6 @@ import (
 
 type seenCounts struct {
 	OOMKills int `json:"oom_kills"`
-	Restarts int `json:"restarts"`
 }
 
 var (
@@ -66,7 +65,7 @@ func publishServices(statuses []metrics.ServiceStatus) {
 	rawStatus = statuses
 	latestRaw = make(map[string]seenCounts, len(statuses))
 	for _, s := range statuses {
-		latestRaw[s.Unit] = seenCounts{s.OOMKills, s.Restarts}
+		latestRaw[s.Unit] = seenCounts{s.OOMKills}
 	}
 	storeSeenLocked()
 }
@@ -85,16 +84,12 @@ func storeSeenLocked() {
 		if s.OOMKills < a.OOMKills {
 			a.OOMKills, changed = 0, true
 		}
-		if s.Restarts < a.Restarts {
-			a.Restarts, changed = 0, true
-		}
 		if a == (seenCounts{}) {
 			delete(seen, s.Unit)
 			continue
 		}
 		seen[s.Unit] = a
 		s.OOMKills -= a.OOMKills
-		s.Restarts -= a.Restarts
 	}
 	if changed {
 		saveSeenLocked()

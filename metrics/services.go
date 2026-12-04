@@ -67,7 +67,6 @@ type ServiceStatus struct {
 	// it is already going over — the workspace read "slow" here while its memory
 	// bar still looked fine. nil when there is no cgroup to read (a static site).
 	MemPressure *Pressure `json:"mem_pressure,omitempty"`
-	Restarts    int       `json:"restarts"`
 	HasHealth   bool      `json:"has_health"`
 	HTTPOk      bool      `json:"http_ok"`
 	PublicURL   string    `json:"url"`
@@ -165,7 +164,6 @@ func describe(t ServiceTarget, props map[string]string, bootUptime float64) Serv
 	}
 	s.Active = s.State == "active"
 	s.Enabled = unitShouldRun(props["UnitFileState"])
-	s.Restarts, _ = strconv.Atoi(props["NRestarts"])
 
 	// MemoryCurrent is "[not set]" for units without memory accounting, and a
 	// huge sentinel on older systemd; both parse to junk.
@@ -232,7 +230,6 @@ func showUnits(units []string) map[string]map[string]string {
 		"-p", "ActiveEnterTimestampMonotonic",
 		"-p", "MemoryCurrent",
 		"-p", "MemoryMax",
-		"-p", "NRestarts",
 		// Cumulative CPU time. It rides along in the call we already make, so
 		// per-service CPU costs no extra process. Note there is nothing to switch
 		// on first: under cgroup v2 accounting is implicit, and the matching

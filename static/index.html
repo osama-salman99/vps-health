@@ -326,7 +326,6 @@ body.scrolling .ring .bar i { transition:none; }
   display:grid; place-items:center; font-size:.68rem; font-weight:800; color:#fff; line-height:1;
   background:var(--red-solid); box-shadow:0 0 0 2px var(--bg); font-variant-numeric:tabular-nums; }
 .badge svg.i { width:12px; height:12px; stroke-width:2.4; }
-.badge.warn { background:var(--amber-solid); }
 .badge.busy { background:var(--blue-solid); }
 .badge.busy svg { animation:spin 1.6s linear infinite; }
 .badge:not([hidden]) { animation:badge-in .22s cubic-bezier(.2,.8,.2,1); }
@@ -840,7 +839,6 @@ const P = {
   mem:'<path d="M2 5h12v6H2zM5 11v2M8 11v2M11 11v2M5 7.5v1M8 7.5v1M11 7.5v1"/>',
   cpu:'<path d="M4.5 4.5h7v7h-7zM6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/>',
   clock:'<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>',
-  restart:'<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/>',
   oom:'<path d="M8 2.2L14.3 13.3H1.7z"/><path d="M8 6.3v3.2M8 11.4v.1"/>',
   wait:'<path d="M4.5 2h7M4.5 14h7M5.5 2c0 3.5 5 3.5 5 6s-5 2.5-5 6M10.5 2c0 3.5-5 3.5-5 6"/>',
   off:'<path d="M8 2v5.5M4.6 4.4a5 5 0 1 0 6.8 0"/>',
@@ -943,13 +941,13 @@ const stateOf = s => isOff(s) ? 'off' : isDeploying(s) ? 'busy' : isDown(s) ? 'd
 const cleared = {};
 const unseen = s => {
   const q = cleared[s.unit] && cleared[s.unit].until > Date.now() ? cleared[s.unit] : {};
-  return { oom: s.oom_kills > (q.oom || 0) ? s.oom_kills : 0, restarts: s.restarts > (q.restart || 0) ? s.restarts : 0 };
+  return { oom: s.oom_kills > (q.oom || 0) ? s.oom_kills : 0 };
 };
 // A clear that did not reach the server brings the chips back at once and says why, under them, for 5 s.
 const seenSay = {};
 function clearWarnings(chipEl, unit, s) {
   if (cleared[unit] && cleared[unit].until > Date.now()) return;   // a second tap is not a second clear
-  cleared[unit] = { oom: s.oom_kills, restart: s.restarts, until: Date.now() + 5000 };
+  cleared[unit] = { oom: s.oom_kills, until: Date.now() + 5000 };
   delete seenSay[unit];
   chipEl.parentNode.querySelectorAll('.seen-able').forEach(c => c.classList.add('going'));
   const failed = why => {
@@ -998,7 +996,7 @@ function issues() {
       chips: downSince[s.name] ? [chip('clock', short(NOW - downSince[s.name]), 'bad', 'Down this long')] : [] });
     if (st === 'sick') out.push({ key:'sick:' + s.name, sev:'bad', img:s.name, lbl:`${label(s.name)} not answering`, open:s.name, chips:[] });
     if (w.oom) out.push({ key:'oom:' + s.name, sev:'bad', icon:'oom', lbl:`${label(s.name)} ran out of memory`, open:s.name, chips:[chip('', '×' + w.oom, 'bad')] });
-    if (w.restarts) out.push({ key:'restart:' + s.name, sev:'warn', icon:'restart', lbl:`${label(s.name)} restarted`, open:s.name, chips:[chip('', '×' + w.restarts, 'warn')] });
+    // No item for a restart: systemd brings the thing back by itself, and one that does not come back is down above.
     const p = s.mem_pressure && s.mem_pressure.level;
     if (p === 'heavy' || p === 'medium') {
       // Near its own limit, the thing itself is short. Otherwise the VPS is full and it waits on swap:
@@ -1207,7 +1205,6 @@ function syncTiles(host, list) {
     if (st === 'down' || st === 'sick') badge = ico('bang');
     else if (st === 'busy') { badge = ico('sync'); bcls = ' busy'; }
     else if (w.oom) { badge = String(w.oom); cls = 'warn'; }
-    else if (w.restarts) { badge = String(w.restarts); cls = 'warn'; bcls = ' warn'; }
     setClass(b, 'app ' + cls);
     if (b.dataset.open !== s.name) b.dataset.open = s.name;
     setAttr(b, 'aria-label', longLabel(s.name));
@@ -1289,12 +1286,11 @@ function sheetApp(s) {
   }
   const warn = [];
   if (w.oom) warn.push(`<span class="chip bad seen-able" data-seen="${esc(s.unit)}" title="Ran out of memory ${times(w.oom)}; tap to clear">${ico('oom')}×${w.oom}</span>`);
-  if (w.restarts) warn.push(`<span class="chip warn seen-able" data-seen="${esc(s.unit)}" title="Restarted ${times(w.restarts)}; tap to clear">${ico('restart')}×${w.restarts}</span>`);
   const pr = s.mem_pressure;
   if (pr && (pr.level === 'medium' || pr.level === 'heavy')) warn.push(chip('wait', pr.some.toFixed(0) + '%', pr.level === 'heavy' ? 'bad' : 'warn', `Waited on memory ${pr.some.toFixed(0)}% of the last minute${nearOwnLimit(s) ? ', near its own limit' : '; the VPS is full, not its own limit'}`));
   const say = seenSay[s.unit] && seenSay[s.unit].until > Date.now() ? seenSay[s.unit].text : '';
   if (warn.length) out += `<div class="s-sec"><h4>Warnings</h4><div class="legend" style="margin:0">${warn.join('')}</div>${
-    say ? `<p class="seen-say bad" role="status">${esc(say)}</p>` : w.oom || w.restarts ? '<p class="seen-say">Tap to mark seen</p>' : ''}</div>`;
+    say ? `<p class="seen-say bad" role="status">${esc(say)}</p>` : w.oom ? '<p class="seen-say">Tap to mark seen</p>' : ''}</div>`;
   if (s.breakdown && s.breakdown.length) {
     const shade = i => `color-mix(in srgb, ${colourOf(s.name)} ${[100, 80, 64, 50, 38, 28][Math.min(i, 5)]}%, var(--panel-2))`;
     // Each row: its memory (its share is the stacked bar above), then its share of the VPS's processor since the last poll.
