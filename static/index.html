@@ -1449,8 +1449,7 @@ function sheetClaude() {
   const row = (k, w, len) => { const l = left(w), lv = paceLvl(w, len);
     return `<div class="s-sec"><h4>${k}</h4>${gauge('claude', l, lv, `<b style="${lv ? `color:var(--${lv === 'bad' ? 'red' : 'amber'})` : ''}">${l}%</b> left`)}
       <div class="legend">${chip('clock', 'resets in ' + dur(w.reset - now), '', new Date(w.reset * 1000).toLocaleString([], { weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false }))}</div></div>`; };
-  const st = L.status === 'rejected' ? chip('oom', 'Over the limit', 'bad') : L.status === 'allowed_warning' ? chip('oom', 'Near the limit', 'warn') : lampChip('green', 'Allowed', 'ok');
-  let out = head(`<span class="glyph">${claudeMark()}</span>`, 'Claude', st + (L.ok ? '' : chip('clock', 'last check failed', 'warn', 'Showing the previous reading')));
+  let out = head(`<span class="glyph">${claudeMark()}</span>`, 'Claude', L.ok ? '' : chip('clock', 'last check failed', 'warn', 'Showing the previous reading'));
   out += row('5-hour', L.five_h, FIVE_H) + row('Weekly', L.seven_d, WEEK_S);
   for (const m of L.models || []) out += `<div class="s-sec"><h4>${esc(m.name)} weekly</h4>${gauge('claude', left(m), '', `<b>${left(m)}%</b> left`)}</div>`;
   out += `<div class="s-acts"><a class="primary" href="/claude">${ico('chev')}Claude tab</a></div>`;

@@ -205,27 +205,20 @@ summary::-webkit-details-marker { display:none; }
 .chip.mono { font-family:var(--mono); font-weight:600; font-size:.72rem; }
 .chev { width:14px; height:14px; color:var(--ink-faint); flex:none; transition:transform .2s ease; }
 
-/* ---- verdict and rings ---- */
+/* ---- the rings: no written verdict, the rings and the card's tint say it ---- */
 .hero { padding:11px 14px 4px; }
-.hero-top { display:flex; align-items:center; gap:12px; }
-.glyph { width:38px; height:38px; border-radius:12px; flex:none; display:grid; place-items:center; }
-.glyph svg.i { width:20px; height:20px; stroke-width:2.2; }
-.hero h2 { font-family:var(--display); font-size:1.2rem; font-weight:750; letter-spacing:-.02em; line-height:1.15;
-  overflow-wrap:anywhere; }
-.hero .ht { flex:1; min-width:0; }
+/* Only how old the reading is, at the right. */
+.hero-top { display:flex; justify-content:flex-end; }
 .hero.ok { background:linear-gradient(115deg,#ecfaf2,var(--panel) 62%); border-color:#cdeeda; }
-.hero.ok .glyph { background:var(--green-bg); color:var(--green); } .hero.ok h2 { color:var(--green); }
 .hero.warn { background:linear-gradient(115deg,#fdf4e6,var(--panel) 62%); border-color:#f4e2c0; }
-.hero.warn .glyph { background:var(--amber-bg); color:var(--amber); } .hero.warn h2 { color:var(--amber); }
 .hero.bad { background:linear-gradient(115deg,#fdeeec,var(--panel) 62%); border-color:#f6d3ce; }
-.hero.bad .glyph { background:var(--red-bg); color:var(--red); } .hero.bad h2 { color:var(--red); }
 @media (prefers-color-scheme: dark) {
   .hero.ok { background:linear-gradient(115deg, rgba(52,199,89,.16), var(--panel) 62%); border-color:#1f4a34; }
   .hero.warn { background:linear-gradient(115deg, rgba(245,165,36,.16), var(--panel) 62%); border-color:#4d3c1c; }
   .hero.bad { background:linear-gradient(115deg, rgba(240,68,56,.16), var(--panel) 62%); border-color:#55291f; }
 }
 /* On a wide screen the rings stay a hand-span apart instead of spreading across the card. */
-.rings { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:start; gap:4px; margin:14px auto 0; max-width:520px; }
+.rings { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:start; gap:4px; margin:2px auto 0; max-width:520px; }
 /* The ring itself is the shared one (usage.js, also on the Sessions page); this gives it the tab's colours. */
 .rings usage-ring { --ur-track:var(--ring-track); --ur-tick:var(--tick); --ur-gap:var(--panel);
   --ur-ok:var(--green-solid); --ur-warn:var(--amber-solid); --ur-bad:var(--red-solid);
@@ -454,7 +447,6 @@ function dur(sec) {
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m${m < 10 && s ? ' ' + s + 's' : ''}` : `${s}s`;
 }
 // The nearest whole unit, for "about this long".
-const approx = s => s >= 86400 ? Math.round(s / 86400) + 'd' : s >= 3600 ? Math.round(s / 3600) + 'h' : Math.max(1, Math.round(s / 60)) + 'm';
 const short = s => s >= 86400 ? Math.floor(s / 86400) + 'd' : s >= 3600 ? Math.floor(s / 3600) + 'h' : Math.max(1, Math.floor(s / 60)) + 'm';
 const secs = v => v >= 60 ? dur(v) : v >= 10 ? Math.round(v) + 's' : v >= 1 ? v.toFixed(1) + 's' : Math.round(v * 1000) + 'ms';
 const usd = v => v >= 1 ? '$' + v.toFixed(2) : '$' + v.toFixed(v >= 0.01 ? 3 : 4);
@@ -570,22 +562,13 @@ const keyed = (list, keyOf) => { const seen = new Set(); return list.map(x => { 
 
 /* ---- the limits: how far through each window we are, and where today's rate ends up ---- */
 const FIVE = 18000, WEEK = 604800;
-// The pace rule is usage.js's, the one every page shares (the main page's strip, the usage bars, Sessions);
-// this adds what only this tab shows: percentages, the time left, and how early the limit runs out.
-function pace(lim, len, t) {
-  const p = customElements.get('usage-bar').pace(lim, len, t);
-  const used = 100 * p.used, proj = 100 * p.proj, elapsed = p.elapsed || 0;
-  const left = Math.max(0, (lim.reset || 0) - t);
-  const early = p.kind === 'bad' ? left - (100 - used) / (used / (elapsed * len)) : 0;
-  return { used, left, elapsed, proj, state: p.kind, early };
-}
-const level = st => st === 'over' || st === 'bad' ? 'bad' : st === 'warn' || st === 'fast' || st === 'near' ? 'warn' : '';
+// The pace rule is usage.js's, the one every page shares (the main page's strip, the usage bars, Sessions).
+const paceKind = (lim, len, t) => customElements.get('usage-bar').pace(lim, len, t).kind;
 
 /* The page's fixed shape, built once. */
 const SKELETON = `
   <section class="card hero" id="lim">
-    <div class="hero-top"><div class="glyph" id="l-glyph"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"></svg></div>
-      <div class="ht"><h2 id="l-say"></h2></div><span id="l-fresh"></span></div>
+    <div class="hero-top"><span id="l-fresh"></span></div>
     <div class="rings" id="rings"></div>
     <details class="strip" id="spend"><summary><span class="chips" id="sp-chips"></span>${ico('chev', 'i chev')}</summary>
       <div class="rlist" id="sp-rows"></div></details>
@@ -710,24 +693,13 @@ function renderLimits(d) {
     { key: 'week', name: 'Weekly', lim: L.seven_d, len: WEEK },
     ...(L.models || []).map(m => ({ key: 'm:' + m.name, name: m.name, lim: m, len: WEEK, model: true })),
   ];
-  wins.forEach(w => { w.ok = has && w.lim && w.lim.utilization !== undefined; if (w.ok) Object.assign(w, pace(w.lim, w.len, t)); });
+  wins.forEach(w => { w.ok = has && w.lim && w.lim.utilization !== undefined; if (w.ok) w.state = paceKind(w.lim, w.len, t); });
 
-  // The verdict names the worst window: over the limit, then running out early (soonest first), then tight.
-  const rank = { over: 4, bad: 3, warn: 2, fast: 2, near: 1 };
-  const worst = wins.filter(w => w.ok && rank[w.state]).sort((a, b) => rank[b.state] - rank[a.state] || a.left - a.early - (b.left - b.early))[0];
+  // The card takes the tint of the worst window: red over or running out, amber tight; no written verdict.
+  const rank = { over: 2, bad: 2, warn: 1, fast: 1, near: 1 };
+  const worst = Math.max(0, ...wins.filter(w => w.ok).map(w => rank[w.state] || 0));
   const missing = wins.some(w => !w.ok);
-  let st = 'ok', ic = 'check', say = 'Plenty left this week';
-  if (worst) {
-    st = level(worst.state);
-    ic = st === 'bad' ? 'bang' : 'wait';
-    say = worst.state === 'over' ? `${worst.name} limit reached`
-      : worst.state === 'bad' ? `${worst.name} runs out ~${approx(worst.early)} early`
-      : worst.state === 'warn' ? `${worst.name} running tight`
-      : worst.state === 'fast' ? `${worst.name} off to a fast start` : `${worst.name} near its limit`;
-  } else if (!wins.some(w => w.ok)) { st = 'warn'; ic = 'bang'; say = 'Can’t read limits'; }
-  setClass($('lim'), 'card hero ' + st);
-  setHTML($('l-glyph').firstChild, P[ic]);
-  setText($('l-say'), say);
+  setClass($('lim'), 'card hero ' + (worst === 2 ? 'bad' : worst || !wins.some(w => w.ok) ? 'warn' : 'ok'));
 
   // Freshness: a clock chip with the age of the reading; a problem shows only while it applies.
   const fresh = $('l-fresh').firstChild || $('l-fresh').appendChild(mkChip());
