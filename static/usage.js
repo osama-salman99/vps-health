@@ -16,7 +16,7 @@
 // slow down). The fill is what is left; a dark mark shows what would be left at
 // even use, so a fill short of the mark is usage running ahead of the pace.
 (() => {
-  if (customElements.get('usage-bar') && customElements.get('usage-ring')) return;
+  if (customElements.get('usage-bar') && customElements.get('usage-ring') && customElements.get('usage-rings')) return;
 
   // Too early in a window, a few minutes' usage says nothing about the rest of
   // it: 2% in the first minute would "project" to 600%. So the pace is only
@@ -316,6 +316,62 @@
     customElements.define('usage-ring', UsageRing);
   }
 
+  // <usage-rings>: the whole row, one ring per limit, as every page that shows the rings has
+  // it (Health's Claude tab, Sessions): which limits, in which order, named and timed how, and
+  // how each one fares. A page hands it the whole reading and sets only the row's spacing:
+  //
+  //   row.update(limits, now)
+  //
+  // Then row.windows says, per limit in the row's order, {key, name, span, ok, state, left}
+  // (state '', 'warn' or 'bad'; left the whole percent left), and row.worst the worst state.
+  // A page draws what only it has (Health's tint, Sessions' small rings) from those.
+  function ROW() {
+    if (customElements.get('usage-rings')) return;
+    const LIMITS = L => [
+      {key: '5h', name: '5-hour', span: 18000, lim: L.five_h},
+      {key: '7d', name: 'Weekly', span: 604800, lim: L.seven_d},
+      ...(L.models || []).map(m => ({key: 'm:' + m.name, name: m.name, span: 604800, lim: m})),
+    ];
+
+    class UsageRings extends HTMLElement {
+      constructor() {
+        super();
+        this.windows = []; this.worst = '';
+        // The row's own layout, as :host so a page's rule wins: a page sets only the spacing. (In the
+        // element, not a page-wide style: Health's tabs swap the head, which would take it away.)
+        this.attachShadow({mode: 'open'}).innerHTML = '<style>:host{display:grid;align-items:start;gap:4px;'
+          + 'max-width:520px;margin-inline:auto}</style><slot></slot>';
+      }
+
+      update(L, now = Date.now() / 1000) {
+        L = L || {};
+        const read = L.fetched > 0;
+        this.windows = LIMITS(L).map(w => {
+          const ok = read && !!w.lim && w.lim.utilization !== undefined;
+          const p = ok ? pace(w.lim, w.span, now) : null;
+          return {key: w.key, name: w.name, span: w.span, lim: ok ? w.lim : null, ok,
+            state: p ? p.state : '', left: p ? Math.round(Math.max(0, 100 - 100 * p.used)) : 0};
+        });
+        this.worst = this.windows.some(w => w.state === 'bad') ? 'bad' : this.windows.some(w => w.state) ? 'warn' : '';
+        this.style.gridTemplateColumns = `repeat(${this.windows.length}, minmax(0,1fr))`;
+        const have = new Map([...this.children].map(el => [el.dataset.key, el]));
+        this.windows.forEach((w, i) => {
+          let el = have.get(w.key);
+          if (el) have.delete(w.key);
+          else { el = document.createElement('usage-ring'); el.dataset.key = w.key; }
+          el.setAttribute('name', w.name);
+          el.setAttribute('span', String(w.span));
+          if (this.children[i] !== el) this.insertBefore(el, this.children[i] || null);
+          el.update(w.lim, now);
+          if (!w.ok) el.title = L.err || 'probe pending…';
+        });
+        for (const el of have.values()) el.remove();
+      }
+    }
+    customElements.define('usage-rings', UsageRings);
+  }
+
   if (!customElements.get('usage-bar')) customElements.define('usage-bar', UsageBar);
   RING();
+  ROW();
 })();

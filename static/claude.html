@@ -218,7 +218,7 @@ summary::-webkit-details-marker { display:none; }
   .hero.bad { background:linear-gradient(115deg, rgba(240,68,56,.16), var(--panel) 62%); border-color:#55291f; }
 }
 /* On a wide screen the rings stay a hand-span apart instead of spreading across the card. */
-.rings { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:start; gap:4px; margin:2px auto 0; max-width:520px; }
+.rings { margin:2px auto 0; }
 /* The ring itself is the shared one (usage.js, also on the Sessions page); this gives it the tab's colours. */
 .rings usage-ring { --ur-track:var(--ring-track); --ur-tick:var(--tick); --ur-gap:var(--panel);
   --ur-ok:var(--green-solid); --ur-warn:var(--amber-solid); --ur-bad:var(--red-solid);
@@ -561,15 +561,12 @@ const logPos = (lo, hi) => { const a = Math.log(lo), w = Math.log(Math.max(hi, l
 const keyed = (list, keyOf) => { const seen = new Set(); return list.map(x => { let k = keyOf(x); while (seen.has(k)) k += '+'; seen.add(k); return { key: k, x }; }); };
 
 /* ---- the limits: how far through each window we are, and where today's rate ends up ---- */
-const FIVE = 18000, WEEK = 604800;
-// The pace rule is usage.js's, the one every page shares (the main page's strip, the usage bars, Sessions).
-const paceKind = (lim, len, t) => customElements.get('usage-bar').pace(lim, len, t).kind;
 
 /* The page's fixed shape, built once. */
 const SKELETON = `
   <section class="card hero" id="lim">
     <div class="hero-top"><span id="l-fresh"></span></div>
-    <div class="rings" id="rings"></div>
+    <usage-rings class="rings" id="rings"></usage-rings>
     <details class="strip" id="spend"><summary><span class="chips" id="sp-chips"></span>${ico('chev', 'i chev')}</summary>
       <div class="rlist" id="sp-rows"></div></details>
   </section>
@@ -688,18 +685,14 @@ function followers(el) {
 function renderLimits(d) {
   const L = d.limits || {}, t = now();
   const has = L.fetched > 0;
-  const wins = [
-    { key: 'five', name: '5-hour', lim: L.five_h, len: FIVE },
-    { key: 'week', name: 'Weekly', lim: L.seven_d, len: WEEK },
-    ...(L.models || []).map(m => ({ key: 'm:' + m.name, name: m.name, lim: m, len: WEEK, model: true })),
-  ];
-  wins.forEach(w => { w.ok = has && w.lim && w.lim.utilization !== undefined; if (w.ok) w.state = paceKind(w.lim, w.len, t); });
+  // The row of rings is usage.js's, the same on Sessions: which limits, their rings, how each fares.
+  const rings = $('rings');
+  rings.update(L, t);
+  const wins = rings.windows;
 
-  // The card takes the tint of the worst window: red over or running out, amber tight; no written verdict.
-  const rank = { over: 2, bad: 2, warn: 1, fast: 1, near: 1 };
-  const worst = Math.max(0, ...wins.filter(w => w.ok).map(w => rank[w.state] || 0));
+  // The card takes the tint of the worst limit: red running out, amber tight; no written verdict.
   const missing = wins.some(w => !w.ok);
-  setClass($('lim'), 'card hero ' + (worst === 2 ? 'bad' : worst || !wins.some(w => w.ok) ? 'warn' : 'ok'));
+  setClass($('lim'), 'card hero ' + (rings.worst === 'bad' ? 'bad' : rings.worst || !wins.some(w => w.ok) ? 'warn' : 'ok'));
 
   // Freshness: a clock chip with the age of the reading; a problem shows only while it applies.
   const fresh = $('l-fresh').firstChild || $('l-fresh').appendChild(mkChip());
@@ -710,16 +703,6 @@ function renderLimits(d) {
   else if (missing) fillChip(fresh, 'bang', 'Can’t read limits', 'warn', 'One limit is missing from the last reading; ' + upd);
   else fillChip(fresh, 'clock', age < 60 ? age + 's' : short(age), age > 300 ? 'warn' : '',
     `Limits checked ${age < 60 ? age + 's' : short(age)} ago, every minute: the figures /usage shows; ${upd}`);
-
-  setStyle($('rings'), 'gridTemplateColumns', `repeat(${wins.length}, minmax(0,1fr))`);
-  syncList($('rings'), wins.map(w => ({ key: w.key, w })), ({ w }) => {
-    const el = h('usage-ring');
-    setAttr(el, 'name', w.name); setAttr(el, 'span', String(w.len));
-    return el;
-  }, (el, { w }) => {
-    el.update(w.ok ? w.lim : null, t);
-    if (!w.ok) setAttr(el, 'title', L.err || 'probe pending…');
-  });
 
   // Spend: one figure per window; the window's replies and tokens open under it.
   const win = l => (d.windows || []).find(w => w.label === l);

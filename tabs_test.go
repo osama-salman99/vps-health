@@ -34,7 +34,8 @@ func TestPagesShareTabsCSS(t *testing.T) {
 }
 
 // The limit rings are defined once, in usage.js, for the Claude tab and the Sessions page alike:
-// the tab only places them and gives them its colours (2026-11-30, the rings came to Sessions).
+// the ring (2026-11-30) and since 2026-12-04 the whole row (which limits, in which order, one ring
+// each), so the tab only gives them its colours and spacing.
 func TestLimitRingsDefinedOnce(t *testing.T) {
 	usage, err := staticFS.ReadFile("static/usage.js")
 	if err != nil {
@@ -47,8 +48,16 @@ func TestLimitRingsDefinedOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(claude), `class="dial"`) || !strings.Contains(string(claude), "h('usage-ring')") {
-		t.Error("claude.html draws its own rings instead of using the shared usage-ring")
+	if !strings.Contains(string(usage), "customElements.define('usage-rings'") {
+		t.Error("usage.js does not define the shared row, usage-rings")
+	}
+	if strings.Contains(string(claude), `class="dial"`) || !strings.Contains(string(claude), "<usage-rings") {
+		t.Error("claude.html draws its own rings instead of using the shared usage-rings")
+	}
+	for _, own := range []string{"h('usage-ring')", "L.five_h", "L.seven_d", "'5-hour'"} {
+		if strings.Contains(string(claude), own) {
+			t.Errorf("claude.html still lists the limits or places the rings itself (%s)", own)
+		}
 	}
 }
 
