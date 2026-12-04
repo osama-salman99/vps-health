@@ -231,6 +231,15 @@
       @media (prefers-reduced-motion:reduce){.fg,.hd{transition:none}}`;
 
     class UsageRing extends HTMLElement {
+      // A small ring for a folded summary (Sessions' heading), drawn like the big one: the arc is
+      // what is left and ends at the top. Rotate the svg -90deg; style .t (track) and .f (arc).
+      static mini(left) {
+        const c = 2 * Math.PI * 7;
+        return '<svg viewBox="0 0 18 18" aria-hidden="true"><circle class="t" cx="9" cy="9" r="7"/>'
+          + (left > 0 ? `<circle class="f" cx="9" cy="9" r="7" transform="translate(0 18) scale(1 -1)" `
+            + `stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - left / 100)).toFixed(2)}"/>` : '')
+          + '</svg>';
+      }
       constructor() {
         super();
         const root = this.attachShadow({mode: 'open'});
