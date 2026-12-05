@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -270,6 +271,24 @@ func TestNoWarningForARestartThatRecovered(t *testing.T) {
 	for _, bad := range []string{"w.restarts", "s.restarts", "restarted`"} {
 		if strings.Contains(string(page), bad) {
 			t.Errorf("the main page still warns about restarts (%q)", bad)
+		}
+	}
+}
+
+// The spend figures read "in 5h" and "in 7 days", and each one's breakdown has its heading
+// (a change before left the headings blank).
+func TestSpendFiguresNamed(t *testing.T) {
+	claude, err := staticFS.ReadFile("static/claude.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`const sp = \[(.*)\]\.filter`).FindSubmatch(claude)
+	if m == nil {
+		t.Fatal("claude.html no longer lists the spend figures")
+	}
+	for _, want := range []string{"['5h', ' in 5h', 'In 5h']", "['7d', ' in 7 days', 'In 7 days']"} {
+		if !strings.Contains(string(m[1]), want) {
+			t.Errorf("spend figure missing or unnamed: want %s in %s", want, m[1])
 		}
 	}
 }
