@@ -228,6 +228,14 @@
       /* The reset time has under 100px on a 360px phone: a tight gap keeps "Mon 04:44" whole. */
       .rs{gap:3px;letter-spacing:-.01em}
       .rs svg{width:12px;height:12px}
+      .tx{display:contents}
+      /* Side by side, set by the row when each ring has the room (<usage-rings fit>): the dial on
+         the left and what is left, the name and the reset stacked beside it, so a wide card is
+         one ring's height instead of mostly empty. */
+      :host([side]){flex-direction:row;justify-content:center;gap:14px}
+      :host([side]) .dial{margin:0;flex:none}
+      :host([side]) .tx{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+      :host([side]) .v{justify-content:flex-start}
       @media (prefers-reduced-motion:reduce){.fg,.hd{transition:none}}`;
 
     class UsageRing extends HTMLElement {
@@ -248,9 +256,9 @@
           + `stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/>`
           + `<g class="hr"></g><g class="hd"><line x1="34" y1="34" x2="${34 + R - 5}" y2="34"/>`
           + `<circle cx="34" cy="34" r="3"/><circle class="hc" cx="34" cy="34" r="1.2"/></g></svg></div>`
-          + `<div class="v"><b></b><small></small></div>`
+          + `<div class="tx"><div class="v"><b></b><small></small></div>`
           + `<span class="chip rl"><svg viewBox="0 0 16 16" aria-hidden="true"></svg><span></span></span>`
-          + `<span class="chip rs" hidden><svg viewBox="0 0 16 16" aria-hidden="true">${ICON.clock}</svg><span></span></span>`;
+          + `<span class="chip rs" hidden><svg viewBox="0 0 16 16" aria-hidden="true">${ICON.clock}</svg><span></span></span></div>`;
         this._fg = root.querySelector('.fg');
         this._hd = root.querySelector('.hd');
         this._hr = root.querySelector('.hr');
@@ -322,6 +330,10 @@
   //
   //   row.update(limits, now)
   //
+  // <usage-rings fit> also lays each ring out side by side (dial, then its words) whenever every
+  // ring has SIDE px of the row, and spreads the row over the whole width; without fit the row
+  // keeps the stacked rings under a 520px cap (Health's Claude tab).
+  //
   // Then row.windows says, per limit in the row's order, {key, name, span, ok, state, left}
   // (state '', 'warn' or 'bad'; left the whole percent left), and row.worst the worst state.
   // A page draws what only it has (Health's tint, Sessions' small rings) from those.
@@ -340,7 +352,22 @@
         // The row's own layout, as :host so a page's rule wins: a page sets only the spacing. (In the
         // element, not a page-wide style: Health's tabs swap the head, which would take it away.)
         this.attachShadow({mode: 'open'}).innerHTML = '<style>:host{display:grid;align-items:start;gap:4px;'
-          + 'max-width:520px;margin-inline:auto}</style><slot></slot>';
+          + 'max-width:520px;margin-inline:auto}:host([fit]){max-width:none}</style><slot></slot>';
+      }
+
+      connectedCallback() {
+        if (!this.hasAttribute('fit') || typeof ResizeObserver === 'undefined') return;
+        this._ro = new ResizeObserver(() => this._fit());
+        this._ro.observe(this);
+      }
+      disconnectedCallback() { if (this._ro) this._ro.disconnect(); }
+
+      // Side by side only when the dial, a gap and the widest words ("in 4h 53m", a name pill)
+      // fit in each ring's share of the row.
+      _fit() {
+        const n = this.children.length;
+        const side = this.hasAttribute('fit') && n > 0 && this.clientWidth / n >= UsageRings.SIDE;
+        for (const el of this.children) el.toggleAttribute('side', side);
       }
 
       update(L, now = Date.now() / 1000) {
@@ -366,8 +393,10 @@
           if (!w.ok) el.title = L.err || 'probe pending…';
         });
         for (const el of have.values()) el.remove();
+        this._fit();
       }
     }
+    UsageRings.SIDE = 190;
     customElements.define('usage-rings', UsageRings);
   }
 

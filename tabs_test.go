@@ -51,6 +51,16 @@ func TestLimitRingsDefinedOnce(t *testing.T) {
 	if !strings.Contains(string(usage), "customElements.define('usage-rings'") {
 		t.Error("usage.js does not define the shared row, usage-rings")
 	}
+	// Sessions asks the row to fit its card (2026-12-05): each ring beside its words when wide,
+	// so the card is one ring tall. Without fit (this tab) the rings stay stacked.
+	for _, want := range []string{":host([fit]){max-width:none}", ":host([side]){flex-direction:row", "el.toggleAttribute('side', side)", ".tx{display:contents}"} {
+		if !strings.Contains(string(usage), want) {
+			t.Errorf("usage.js lacks the side-by-side layout for a wide row (%s)", want)
+		}
+	}
+	if strings.Contains(string(claude), "<usage-rings class=\"rings\" id=\"rings\" fit") {
+		t.Error("the Claude tab's rings should stay stacked")
+	}
 	if strings.Contains(string(claude), `class="dial"`) || !strings.Contains(string(claude), "<usage-rings") {
 		t.Error("claude.html draws its own rings instead of using the shared usage-rings")
 	}
