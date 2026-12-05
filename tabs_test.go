@@ -275,8 +275,8 @@ func TestNoWarningForARestartThatRecovered(t *testing.T) {
 	}
 }
 
-// The spend figures read "in 5h" and "in 7 days", and each one's breakdown has its heading
-// (a change before left the headings blank).
+// The spend figures say they count from each limit's last reset, and each one's breakdown has
+// its heading.
 func TestSpendFiguresNamed(t *testing.T) {
 	claude, err := staticFS.ReadFile("static/claude.html")
 	if err != nil {
@@ -286,7 +286,7 @@ func TestSpendFiguresNamed(t *testing.T) {
 	if m == nil {
 		t.Fatal("claude.html no longer lists the spend figures")
 	}
-	for _, want := range []string{"['5h', ' in 5h', 'In 5h']", "['7d', ' in 7 days', 'In 7 days']"} {
+	for _, want := range []string{"['5h', ' since 5h reset', 'Since 5h reset']", "['7d', ' since weekly reset', 'Since weekly reset']"} {
 		if !strings.Contains(string(m[1]), want) {
 			t.Errorf("spend figure missing or unnamed: want %s in %s", want, m[1])
 		}
