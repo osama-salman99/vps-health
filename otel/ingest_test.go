@@ -331,3 +331,38 @@ func TestRollArchive(t *testing.T) {
 		t.Fatalf("newest line lost: kept max ts %d, want %d", maxTS, lastTS)
 	}
 }
+
+// The spend figures count from each limit's last reset, like the rings, not over
+// a trailing five hours and seven days.
+func TestConsumptionWindowsStartAtTheLimitsReset(t *testing.T) {
+	s := newStore()
+	now := time.Now().Unix()
+	s.limits = Limits{OK: true, Fetched: now,
+		FiveH:  LimitWindow{Reset: now + 4*3600},    // began an hour ago
+		SevenD: LimitWindow{Reset: now + 5*24*3600}} // began two days ago
+	for _, t := range []Turn{
+		{TS: now - 60, CostUSD: 1},        // in both
+		{TS: now - 2*3600, CostUSD: 2},    // this week, before the 5-hour reset
+		{TS: now - 3*24*3600, CostUSD: 4}, // the last seven days, but before the weekly reset
+	} {
+		s.addTurn(t)
+	}
+	w := map[string]ConsumptionWindow{}
+	for _, x := range s.Snapshot().Windows {
+		w[x.Label] = x
+	}
+	if w["5h"].Cost != 1 || w["5h"].From != now-3600 {
+		t.Errorf("5h = $%v from %d, want $1 from the reset an hour ago (%d)", w["5h"].Cost, w["5h"].From, now-3600)
+	}
+	if w["7d"].Cost != 3 || w["7d"].From != now-2*24*3600 {
+		t.Errorf("7d = $%v from %d, want $3 from the reset two days ago (%d)", w["7d"].Cost, w["7d"].From, now-2*24*3600)
+	}
+
+	// A window whose reset has passed with nothing used since counts from that reset.
+	s.limits.FiveH.Reset = now - 30
+	for _, x := range s.Snapshot().Windows {
+		if x.Label == "5h" && (x.Cost != 0 || x.From != now-30) {
+			t.Errorf("after the 5-hour reset: $%v from %d, want $0 from %d", x.Cost, x.From, now-30)
+		}
+	}
+}

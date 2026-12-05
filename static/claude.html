@@ -706,10 +706,11 @@ function renderLimits(d) {
 
   // Spend: one figure per window; the window's replies and tokens open under it.
   const win = l => (d.windows || []).find(w => w.label === l);
-  const sp = [['5h', ' in 5h', '5 hours'], ['7d', ' this week', 'This week']].filter(x => win(x[0]));
+  // Each figure counts from its limit's last reset, the same window as its ring (2026-12-05).
+  const sp = [['5h', ' in 5h'], ['7d', ' this week']].filter(x => win(x[0]));
   syncList($('sp-chips'), sp.map(x => ({ key: x[0], x })), () => mkChip(), (c, { x }) => {
     const w = win(x[0]);
-    fillChip(c, 'tag', usd0(w.cost) + x[1], '', `What the ${x[2].toLowerCase()}' replies would cost at API prices`);
+    fillChip(c, 'tag', usd0(w.cost) + x[1], '', 'Spent since this limit last reset, at API prices');
   });
   setHidden($('spend'), !sp.length);
   syncList($('sp-rows'), sp.map(x => ({ key: x[0], x })), () => {

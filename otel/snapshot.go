@@ -43,12 +43,14 @@ type RecentReply struct {
 	SessionName string `json:"session_name,omitempty"`
 }
 
-// ConsumptionWindow sums the usage *our telemetry observed* over a trailing
-// window (rolling last-5h and last-7d): tokens and cost the fleet ran through.
+// ConsumptionWindow sums the usage *our telemetry observed* in each limit's
+// current window, from its last reset (see windowStart): tokens and cost the
+// fleet ran through, so the figure lines up with the ring above it.
 // It sits alongside Limits — the real remaining quota — as the "what did we
 // spend it on" context; the authoritative "how much is left" comes from Limits.
 type ConsumptionWindow struct {
 	Label     string  `json:"label"` // "5h" | "7d"
+	From      int64   `json:"from"`  // unix secs the window counts from: the limit's last reset
 	Turns     int     `json:"turns"`
 	InTokens  float64 `json:"in_tokens"`
 	OutTokens float64 `json:"out_tokens"`
@@ -253,16 +255,34 @@ func (s *Store) Snapshot() Snapshot {
 	return snap
 }
 
-// usageBySession adds the slots up per session and in total over the last seven
-// days and the last five hours, and drops slots that have aged out of the week.
-// The totals come from the slots rather than the turn window, which at a busy
-// pace holds well under a day — a "7d" card summed from it covered ten hours.
+// windowStart is when a limit's current window began: its last reset. A window
+// still running began one span before its next reset; one whose reset has passed
+// with nothing used since starts again at that reset. Before the first limit
+// reading it falls back to the trailing span.
+func windowStart(w LimitWindow, span, now int64) int64 {
+	switch {
+	case w.Reset <= 0:
+		return now - span
+	case w.Reset > now:
+		return max(w.Reset-span, now-span)
+	default:
+		return w.Reset
+	}
+}
+
+// usageBySession adds the slots up per session and in total over each limit's
+// current window (since its last reset, the week's and the five hours'), and
+// drops slots that have aged out of the last seven days. The totals come from
+// the slots rather than the turn window, which at a busy pace holds well under
+// a day — a "7d" card summed from it covered ten hours. Slots are ten minutes,
+// so a reply is counted by its slot's last reply: off by ten minutes at most.
 func (s *Store) usageBySession(now int64) ([]SessionUsage, []ConsumptionWindow, int64) {
-	cut7d, cut5h := now-7*24*3600, now-5*3600
+	keep := now - 7*24*3600
+	cut7d, cut5h := windowStart(s.limits.SevenD, 7*24*3600, now), windowStart(s.limits.FiveH, 5*3600, now)
 	per := map[string]*SessionUsage{}
 	var total, total5h float64
-	win5h := ConsumptionWindow{Label: "5h"}
-	win7d := ConsumptionWindow{Label: "7d"}
+	win5h := ConsumptionWindow{Label: "5h", From: cut5h}
+	win7d := ConsumptionWindow{Label: "7d", From: cut7d}
 	acc := func(w *ConsumptionWindow, u *slotUse) {
 		w.Turns += u.Replies
 		w.InTokens += u.In
@@ -272,15 +292,18 @@ func (s *Store) usageBySession(now int64) ([]SessionUsage, []ConsumptionWindow, 
 		w.Cost += u.Cost
 	}
 	for k, slot := range s.usage {
-		if k+usageSlot <= cut7d {
+		if k+usageSlot <= keep {
 			delete(s.usage, k)
 			continue
 		}
-		recent := k+usageSlot > cut5h
+		if k+usageSlot <= cut7d {
+			continue
+		}
 		for id, u := range slot {
 			if u.LastTS < cut7d {
 				continue
 			}
+			recent := u.LastTS >= cut5h
 			acc(&win7d, u)
 			if recent {
 				acc(&win5h, u)
