@@ -292,3 +292,16 @@ func TestSpendFiguresNamed(t *testing.T) {
 		}
 	}
 }
+
+// The spend lines keep clear of the line above them when they wrap to two lines on a phone
+//.
+func TestSpendLinesClearOfTheLine(t *testing.T) {
+	claude, err := staticFS.ReadFile("static/claude.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?s)\.strip > summary \.chips \{([^}]*)\}`).FindSubmatch(claude)
+	if m == nil || !strings.Contains(string(m[1]), "padding:12px 0") {
+		t.Error("the spend strip's chips lost their room above and below")
+	}
+}

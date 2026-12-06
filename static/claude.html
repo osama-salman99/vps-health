@@ -228,7 +228,8 @@ summary::-webkit-details-marker { display:none; }
 /* the spend strip: two figures, and the window's replies and tokens when opened */
 .strip { margin-top:10px; border-top:1px solid var(--line-soft); }
 .strip > summary { display:flex; align-items:center; gap:6px; min-height:44px; }
-.strip > summary .chips { display:flex; column-gap:16px; row-gap:4px; flex-wrap:wrap; margin-right:auto; min-width:0; }
+.strip > summary .chips { display:flex; column-gap:16px; row-gap:4px; flex-wrap:wrap; margin-right:auto; min-width:0;
+  padding:12px 0; } /* clear of the line above when the chips wrap to two lines */
 .strip > summary .chip { font-size:.84rem; color:var(--ink); }
 .strip > summary, .speed > summary { transition:opacity .15s; }
 .strip > summary:active, .speed > summary:active { opacity:.6; transition-duration:60ms; }
