@@ -81,7 +81,7 @@ func TestCardIconRejectsNonSVG(t *testing.T) {
 // the card shows the old logo whenever the live one has not been fetched yet.
 func TestNoFrozenAppIcons(t *testing.T) {
 	for _, name := range []string{"care", "cart", "closet", "gold", "home-app", "home-control", "mail", "media-app",
-		"milestones", "orders-app", "osmosis-index", "session-controller", "transport-service", "vps-health"} {
+		"milestones", "orders-app", "osmosis-index", "session-controller", "stream", "transport-service", "vps-health"} {
 		if _, err := staticFS.ReadFile("static/icons/" + name + ".svg"); err == nil {
 			t.Errorf("static/icons/%s.svg is a copy of an app's own favicon; delete it", name)
 		}
