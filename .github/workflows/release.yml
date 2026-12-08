@@ -36,7 +36,7 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version: stable
+          go-version-file: go.mod
           # The runner is the VPS and keeps Go's caches on disk; uploading them to GitHub
           # only filled the account's Actions storage.
           cache: false
