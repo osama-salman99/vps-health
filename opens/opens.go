@@ -1,14 +1,14 @@
 // Package opens keeps how long the owner's apps really took to open on the phone.
 //
 // Test browsers and the iPhone simulator only estimate an opening. The shared opening script
-// (example.test/osmosis-start.js) measures each real one as the home-screen app, from the phone's own
+// (osmosis-start.js on the domain) measures each real one as the home-screen app, from the phone's own
 // clock, and sends those numbers here once the opening is over: how long the connection and the page
 // took, when the page was read, when iOS settled the window, when the opening started and when its
 // cover was gone. Only numbers are kept, with the app's address and the time; a week of them at most.
 //
-// POST /api/opens comes from every *.example.test app, so unlike Health's other changes it accepts a
-// same-site request, but only from an example.test page, only numbers under known names, only small
-// bodies and only so many an hour. The worst a script on another example.test page could do with it is
+// POST /api/opens comes from every app under the domain, so unlike Health's other changes it accepts a
+// same-site request, but only from a page on the domain, only numbers under known names, only small
+// bodies and only so many an hour. The worst a script on another page on the domain could do with it is
 // add made-up timings, which no decision reads. GET /api/opens returns each app's medians.
 package opens
 
@@ -24,6 +24,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // Fields are the numbers an opening may send, all in milliseconds from the start of the page's load
@@ -60,7 +62,7 @@ type Open struct {
 // reads the file, which holds a week at most (5000 openings, about a megabyte).
 var (
 	mu      sync.Mutex
-	Path    = "/opt/vps-health/opens.jsonl"
+	Path    = site.Data("opens.jsonl")
 	hourAt  time.Time
 	hourN   int
 	nowFunc = time.Now
@@ -80,7 +82,7 @@ func Handle(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// appOf returns the example.test host a request came from, or "" when it did not come from one.
+// appOf returns the host on the domain a request came from, or "" when it did not come from one.
 func appOf(r *http.Request) string {
 	switch r.Header.Get("Sec-Fetch-Site") {
 	case "", "same-origin", "same-site":
@@ -96,7 +98,7 @@ func appOf(r *http.Request) string {
 		return ""
 	}
 	h := strings.ToLower(u.Hostname())
-	if h != "example.test" && !strings.HasSuffix(h, ".example.test") {
+	if !site.OnDomain(h) {
 		return ""
 	}
 	return h
@@ -105,7 +107,7 @@ func appOf(r *http.Request) string {
 func take(w http.ResponseWriter, r *http.Request) {
 	app := appOf(r)
 	if app == "" {
-		http.Error(w, "only an example.test page may send an opening", http.StatusForbidden)
+		http.Error(w, "only a page on this site may send an opening", http.StatusForbidden)
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))

@@ -1,11 +1,9 @@
-// Package ntfy is the one place the fleet's ntfy alerts are sent from.
+// Package ntfy is the one place Health's ntfy alerts are sent from.
 //
 // It exists because three near-identical copies of this POST used to live in the
 // canary, watchdog and deployer packages, and none of them folded the Title
 // header to ASCII. ntfy delivers a non-ASCII Title via a path that silently
-// DROPS the entire message (the fleet-wide "ntfy Title trap" —
-// the Java crawler-core NtfyClient and the host
-// watch scripts all fold it). No call site trips it today because every current
+// DROPS the entire message. No call site trips it today because every current
 // Title is a static ASCII string, but the first time anyone interpolates a unit
 // name, tag or arrow into a Title, that alert would have vanished with no error.
 // Folding in one shared Send makes the whole class of bug structurally
@@ -15,13 +13,15 @@ package ntfy
 import (
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 )
 
-// URL is the ntfy topic every fleet alert posts to. A var (not a const) only so
-// a test can point Send at an httptest server; nothing else reassigns it.
-var URL = "REDACTED"
+// URL is the ntfy topic alerts post to when no phone took them, from NTFY_URL (e.g.
+// https://ntfy.sh/<a topic name nobody would guess>). Empty: no ntfy, the alert is only logged.
+// A var so a test can point Send at an httptest server.
+var URL = os.Getenv("NTFY_URL")
 
 // client has a deadline so a hung ntfy POST can't stall a caller's loop (the
 // watchdog ticker, the deploy path). A var so a test can swap it if needed.
@@ -46,6 +46,10 @@ func SendLink(logPrefix, title, message, tag, priority, link string) {
 	if Push != nil && Push(title, message, link) {
 		return
 	}
+	if URL == "" {
+		log.Printf("%s: alert not sent (no phone took it and NTFY_URL is not set): %s", logPrefix, asciiHeader(title))
+		return
+	}
 	req, err := http.NewRequest("POST", URL, strings.NewReader(message))
 	if err != nil {
 		log.Printf("%s: ntfy request error: %v", logPrefix, err)
@@ -68,8 +72,7 @@ func SendLink(logPrefix, title, message, tag, priority, link string) {
 // asciiHeader folds title to pure ASCII so ntfy can't silently drop the push.
 // It maps the typographic characters that actually show up in alert text
 // (dashes, arrows, smart quotes, ellipsis, non-breaking space) to ASCII, drops
-// anything still non-ASCII (matching the Java NtfyClient's "unmappable ->
-// removed" behavior), and collapses the whitespace those removals can leave.
+// anything still non-ASCII ("unmappable -> removed"), and collapses the whitespace those removals can leave.
 func asciiHeader(title string) string {
 	title = headerFolder.Replace(title)
 	var b strings.Builder

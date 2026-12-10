@@ -1,11 +1,12 @@
 // Package pi keeps an eye on a Raspberry Pi hub at home for the dashboard's Pi tab.
+// It is off until HUB_ADDR is set.
 //
-// The Pi sits behind a WireGuard tunnel: the VPS is 10.99.0.1 on wg0 and the Pi
-// 10.99.0.2. Every 30 seconds this asks the Pi for its health over ssh, with a
-// key the Pi only accepts for one forced command (pi-status, which prints one
-// JSON object), and reads the VPS end of the tunnel with `wg show wg0 dump` for
-// when the Pi last checked in. The result is cached; the page only ever reads
-// the cache, so a Pi that is off or slow never holds anything up.
+// The Pi sits behind a WireGuard tunnel: HUB_ADDR is its address on the tunnel
+// (HUB_TUNNEL, usually wg0). Every 30 seconds this asks the Pi for its health over
+// ssh as HUB_USER, with a key (HUB_KEY) the Pi only accepts for one forced command
+// (pi-status, which prints one JSON object), and reads this end of the tunnel with
+// `wg show <tunnel> dump` for when the Pi last checked in. The result is cached; the
+// page only ever reads the cache, so a Pi that is off or slow never holds anything up.
 //
 // The tunnel is set up separately and may not exist yet. Until it does, the tab
 // says the Pi is not connected yet rather than showing errors.
@@ -20,17 +21,31 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
 	"reflect"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
+// The hub's settings; HUB_ADDR empty means there is no hub and the tab is off.
+var (
+	keyPath = site.Env("HUB_KEY", "/root/.ssh/hub_status")
+	piUser  = site.Env("HUB_USER", "pi")
+	tunnel  = site.Env("HUB_TUNNEL", "wg0")
+)
+
+// piAddr is the hub's address on the tunnel (HUB_ADDR).
+func piAddr() string { return os.Getenv("HUB_ADDR") }
+
+// Enabled reports whether a hub is set up (HUB_ADDR).
+func Enabled() bool { return piAddr() != "" }
+
 const (
-	piAddr     = "10.99.0.2"
-	keyPath    = "/root/.ssh/hub_status"
 	pollEvery  = 30 * time.Second
 	sshTimeout = 5 * time.Second
 	// A reply is never more than a few kilobytes; anything far bigger is not pi-status.
@@ -223,12 +238,12 @@ type Peer struct {
 	TX        int64 `json:"tx"`
 }
 
-// ParseWG finds the Pi in `wg show wg0 dump`: the first line is the interface,
+// ParseWG finds the Pi in `wg show <tunnel> dump`: the first line is the interface,
 // each further line a peer (public key, preshared key, endpoint, allowed IPs,
 // latest handshake, received, sent, keepalive), tab-separated. The Pi is the peer
 // whose allowed IPs cover its address, or else the only peer there is.
 func ParseWG(dump string) (Peer, bool) {
-	ip := net.ParseIP(piAddr)
+	ip := net.ParseIP(piAddr())
 	var peers []Peer
 	var match *Peer
 	for i, line := range strings.Split(strings.TrimSpace(dump), "\n") {
@@ -259,7 +274,7 @@ func ParseWG(dump string) (Peer, bool) {
 
 // Tunnel states, as the page reads them.
 const (
-	NotSetUp = "not-set-up" // no wg0 on the VPS, or no Pi on it
+	NotSetUp = "not-set-up" // no tunnel on this server, or no Pi on it
 	Waiting  = "waiting"    // set up, but the Pi has never answered
 	Up       = "up"         // the last reading came through
 	Down     = "down"       // it answered before, but not on the last try
@@ -340,11 +355,11 @@ func poll() {
 var wgReader, piReader = readWG, readPi
 
 // readWG reports the Pi's peer entry, and whether the tunnel is set up at all
-// (wg0 exists and has the Pi on it).
+// (the tunnel exists and has the Pi on it).
 func readWG() (Peer, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), sshTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "wg", "show", "wg0", "dump").Output()
+	out, err := exec.CommandContext(ctx, "wg", "show", tunnel, "dump").Output()
 	if err != nil {
 		return Peer{}, false
 	}
@@ -358,7 +373,7 @@ func readPi() (*Status, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "ssh", "-i", keyPath,
 		"-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new",
-		"pi@"+piAddr)
+		piUser+"@"+piAddr())
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &limited{&stdout, maxReply}, &limited{&stderr, 4 << 10}
 	err := cmd.Run()

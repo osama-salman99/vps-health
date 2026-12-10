@@ -35,7 +35,7 @@ func TestPagesShareTabsCSS(t *testing.T) {
 }
 
 // The limit rings are defined once, in usage.js, for the Claude tab and the Sessions page alike:
-// the ring (2026-11-30) and since 2026-12-04 the whole row (which limits, in which order, one ring
+// the ring and the whole row (which limits, in which order, one ring
 // each), so the tab only gives them its colours and spacing.
 func TestLimitRingsDefinedOnce(t *testing.T) {
 	usage, err := staticFS.ReadFile("static/usage.js")
@@ -52,7 +52,7 @@ func TestLimitRingsDefinedOnce(t *testing.T) {
 	if !strings.Contains(string(usage), "customElements.define('usage-rings'") {
 		t.Error("usage.js does not define the shared row, usage-rings")
 	}
-	// Sessions asks the row to fit its card (2026-12-05): each ring beside its words when wide,
+	// Sessions asks the row to fit its card: each ring beside its words when wide,
 	// so the card is one ring tall. Without fit (this tab) the rings stay stacked.
 	for _, want := range []string{":host([fit]){max-width:none}", ":host([side]){flex-direction:row", "el.toggleAttribute('side', side)", ".tx{display:contents}"} {
 		if !strings.Contains(string(usage), want) {
@@ -122,7 +122,7 @@ func TestNotificationTapDoesNotReloadTheOpenApp(t *testing.T) {
 }
 
 // Opening the app never waits for the service worker: it has no fetch handler, so page loads go straight to the
-// network. With one, every open first started the worker (about 170 ms on a reopen).
+// network. With one, every open first started the worker (about 170 ms on a reopen, measured).
 func TestServiceWorkerStaysOutOfPageLoads(t *testing.T) {
 	sw, err := staticFS.ReadFile("static/sw.js")
 	if err != nil {
@@ -276,7 +276,7 @@ func TestNoWarningForARestartThatRecovered(t *testing.T) {
 }
 
 // The spend figures say they count from each limit's last reset, and each one's breakdown has
-// its heading.
+// its heading (a change before left the headings blank).
 func TestSpendFiguresNamed(t *testing.T) {
 	claude, err := staticFS.ReadFile("static/claude.html")
 	if err != nil {
@@ -294,7 +294,7 @@ func TestSpendFiguresNamed(t *testing.T) {
 }
 
 // The spend lines keep clear of the line above them when they wrap to two lines on a phone
-//.
+// (it was 1px).
 func TestSpendLinesClearOfTheLine(t *testing.T) {
 	claude, err := staticFS.ReadFile("static/claude.html")
 	if err != nil {

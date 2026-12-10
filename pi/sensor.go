@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"log"
 	"os"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // sensorFile keeps when Health first saw the presence sensor offline, so a restart
 // does not make a sensor that has been unplugged for a week look as if it just dropped out.
-var sensorFile = "/opt/vps-health/pi-sensor-off.json"
+var sensorFile = site.Data("pi-sensor-off.json")
 
 type sensorOff struct {
 	Since  int64 `json:"since"`

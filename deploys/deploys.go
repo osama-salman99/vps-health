@@ -1,8 +1,8 @@
-// Package deploys is Health's read-only view of Deploy (deploy.example.test), the app that
-// installs every release. Health used to do that itself; since 2026-11-15 it only shows it:
+// Package deploys is Health's read-only view of Deploy (deploy.<domain>), the app that
+// installs every release. Health used to do that itself; now it only shows it:
 //   - the list of apps comes from Deploy's config file, read and never written;
 //   - what is being installed, failed pushes and each app's release state come from
-//     Deploy's local port, 127.0.0.1:8203/state, which answers the VPS and nothing else.
+//     Deploy's local port, 127.0.0.1:8203/state, which answers this server and nothing else.
 //
 // Nothing here can deploy, retry, change the config or read its secrets.
 package deploys
@@ -19,16 +19,18 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // configPath is Deploy's config. Health reads only the app list from it.
-var configPath = "/opt/deploy/deploy-config.json"
+var configPath = site.Env("DEPLOY_DIR", "/opt/deploy") + "/deploy-config.json"
 
 // stateURL is Deploy's local port.
 var stateURL = "http://127.0.0.1:8203/state"
 
-// DeployURL is where every deploy action now happens.
-const DeployURL = "https://deploy.example.test/"
+// DeployURL() is where every deploy action now happens.
+func DeployURL() string { return site.URL("deploy", "/") }
 
 // Service is the part of an app's deploy entry Health shows.
 type Service struct {
@@ -37,6 +39,7 @@ type Service struct {
 	Unit      string `json:"unit"`
 	HealthURL string `json:"health_url"`
 	PublicURL string `json:"public_url"`
+	Label     string `json:"label,omitempty"` // the name pages show; empty: made from Name
 	Enabled   bool   `json:"enabled"`
 	// Two-copy apps: Unit is a template (cart@.service) and the copy serving now is
 	// in .active-slot beside the app's files. Get resolves it, so readers see a real unit.

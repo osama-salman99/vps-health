@@ -1,10 +1,14 @@
 [Unit]
-Description=VPS Health Dashboard
+Description=Health dashboard
 After=network.target
 
+# An example: the live setup runs two copies (vps-health@a and @b, PORT 8200 and 8205) that
+# Deploy switches between. The settings (see the README) come from the env files.
 [Service]
 Type=simple
 WorkingDirectory=/opt/vps-health
+EnvironmentFile=/root/.secrets/admin-auth.env
+EnvironmentFile=-/root/.secrets/vps-health.env
 ExecStart=/opt/vps-health/vps-health
 Restart=always
 RestartSec=10

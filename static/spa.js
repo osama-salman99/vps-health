@@ -243,8 +243,7 @@
     // still picture until the new tab is ready: its first data in, its cards drawn
     // and holding still, its icons loaded. Then the two pages trade places along
     // the tab bar's direction: the old one slides a little and fades out while the
-    // new one slides in from the other side (a cut in a few frames looked abrupt).
-    // The pages leave their root out of it (see "Tab pill" in
+    // new one slides in from the other side (a cut in a few frames looked abrupt). The pages leave their root out of it (see "Tab pill" in
     // tabs.css), and the tab bar and version badge get layers of their own above
     // the picture, so the shell stays live and still: the bar used to vanish under
     // the picture whenever the old page had content beneath it. The swap itself

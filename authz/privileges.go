@@ -7,7 +7,7 @@ import (
 
 // Health's privileges. View is every page, read and live feed; Edit is anything that
 // changes state (warnings seen, phone sign-up, a speed test). Deploying is Deploy's
-// (deploy.example.test) and needs deploy:edit there; Health cannot deploy at all.
+// (Deploy) and needs deploy:edit there; Health cannot deploy at all.
 const (
 	View = "health:view"
 	Edit = "health:edit"

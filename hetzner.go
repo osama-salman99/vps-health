@@ -2,7 +2,7 @@ package main
 
 // The Hetzner tab: every offer the deal watcher saw, now and in the past.
 //
-// hetzner-watch (outside this repo, /opt/deals/check.py) rewrites offers.json on
+// A deal watcher outside this repo rewrites offers.json in DEALS_DIR on
 // every check: hourly from its timer, and whenever someone runs it by hand. This keeps the
 // history of those checks for the tab's time slider, but only what changed: a check that
 // saw the same offers as the one before adds nothing. Each change is one line of a
@@ -19,13 +19,18 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
-// hetznerOffersFile is written by hetzner-watch (/opt/deals/check.py).
-const hetznerOffersFile = "/var/lib/deals/offers.json"
+// dealsDir is where the deal watcher writes; empty means there is none and the tab is off.
+var dealsDir = os.Getenv("DEALS_DIR")
+
+// hetznerOffersFile is written by the deal watcher.
+var hetznerOffersFile = dealsDir + "/offers.json"
 
 // hetznerHistoryFile is this service's own record of how the offers changed.
-const hetznerHistoryFile = "/opt/vps-health/hetzner-history.jsonl"
+var hetznerHistoryFile = site.Data("hetzner-history.jsonl")
 
 // hzChange is one check that saw something different from the check before it.
 type hzChange struct {

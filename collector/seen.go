@@ -10,6 +10,8 @@ import (
 
 	"github.com/osama-salman99/vps-health/deploys"
 	"github.com/osama-salman99/vps-health/metrics"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // Warnings a person has seen. A service's out-of-memory count is a
@@ -26,7 +28,7 @@ type seenCounts struct {
 
 var (
 	seenMu    sync.Mutex
-	seenPath  = "/opt/vps-health/warnings-seen.json"
+	seenPath  = site.Data("warnings-seen.json")
 	seen      map[string]seenCounts // by unit
 	latestRaw = map[string]seenCounts{}
 	rawStatus []metrics.ServiceStatus // the last poll, before anything seen is taken off

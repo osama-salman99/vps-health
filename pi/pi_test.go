@@ -2,9 +2,13 @@ package pi
 
 import (
 	"errors"
+	"os"
 	"reflect"
 	"testing"
 )
+
+// The tests talk to a made-up hub on a made-up tunnel.
+func init() { os.Setenv("HUB_ADDR", "10.99.0.2") }
 
 // The example from the contract the Pi side was built to.
 const contractReply = `{

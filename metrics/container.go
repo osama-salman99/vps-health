@@ -17,10 +17,10 @@ import (
 	"time"
 )
 
-// The Coder workspace container is the largest single consumer on this VPS — more
-// than any crawler — and the only thing running on it with a memory limit of its
-// own. It is where the Claude sessions live, and it can OOM-kill one
-// of them against its own cap while the host still had RAM to spare.
+// The Coder workspace container is often the largest single consumer on the server
+// — more than any app — and the only thing running on it with a memory limit of its
+// own. It is where the Claude sessions live, and it can OOM-kill one of them against
+// its own cap while the host still has RAM to spare.
 //
 // It is not a systemd unit, so nothing else in this package can see it: the
 // dashboard's biggest number was the one thing missing from the dashboard.
@@ -28,7 +28,8 @@ import (
 // ContainerTarget is a docker container to watch. The name docker knows it by is
 // not the name a human wants to read on a dashboard, so they are separate.
 type ContainerTarget struct {
-	Name      string // what to call it on the page
+	Name      string // its key on the page
+	Label     string // what to call it on the page
 	Container string // what docker calls it
 	PublicURL string
 	Group     string
@@ -61,6 +62,7 @@ func ReadContainer(t ContainerTarget) ServiceStatus {
 		// Not a systemd unit, but the dashboard keys "is there something to judge"
 		// off this field — an empty one means "static site, nothing runs".
 		Name:      t.Name,
+		Label:     t.Label,
 		Unit:      "docker/" + t.Container,
 		Group:     t.Group,
 		PublicURL: t.PublicURL,

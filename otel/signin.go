@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/osama-salman99/vps-health/ntfy"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // Claude Code's sign-in does not last: the refresh token it renews the hourly
@@ -31,10 +33,10 @@ import (
 const signInWarnAhead = 3 * 24 * time.Hour
 
 // signInStateFile remembers which alerts went out, so a restart doesn't repeat them.
-var signInStateFile = "/opt/vps-health/claude-signin-alert.json"
+var signInStateFile = site.Data("claude-signin-alert.json")
 
-// signInLink is where a tap on the alert goes: the Sessions page signs in again.
-const signInLink = "https://session.example.test/"
+// signInLink() is where a tap on the alert goes: the Sessions page signs in again.
+func signInLink() string { return site.URL("session", "/") }
 
 type signInCreds struct {
 	AccessToken    string `json:"accessToken"`
@@ -133,7 +135,7 @@ func RunSignInWatch(container string, every time.Duration) {
 		alert, next := checkSignIn(c, st, now, live)
 		if alert.title != "" {
 			log.Printf("claude sign-in: %s", alert.title)
-			ntfy.SendLink("claude-signin", alert.title, alert.message, "key", "high", signInLink)
+			ntfy.SendLink("claude-signin", alert.title, alert.message, "key", "high", signInLink())
 		}
 		if next != st {
 			st = next
@@ -210,7 +212,7 @@ func readSignIn(container string) (signInCreds, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, dockerBin(), "exec", container,
-		"cat", "/home/coder/.claude/.credentials.json").Output()
+		"cat", CredentialsFile).Output()
 	if err != nil {
 		return signInCreds{}, fmt.Errorf("read creds: %w", err)
 	}

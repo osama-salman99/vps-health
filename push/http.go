@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/osama-salman99/vps-health/deploys"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // HandleKey serves the public key a phone signs up with (behind the login).
@@ -107,7 +109,7 @@ func HandleNotify(w http.ResponseWriter, r *http.Request) {
 }
 
 // notifyLink is where tapping the alert goes: a path on Health, or an https address on
-// example.test or one of its subdomains (another app's page). Anything else opens
+// the domain or one of its subdomains (another app's page). Anything else opens
 // Health's Overview, so an alert can never send the phone somewhere else.
 func notifyLink(raw string) string {
 	for _, c := range raw {
@@ -127,9 +129,9 @@ func notifyLink(raw string) string {
 	return raw
 }
 
-// osmosisHost reports whether host is example.test or a name under it, spelled plainly.
+// osmosisHost reports whether host is the domain or a name under it, spelled plainly.
 func osmosisHost(host string) bool {
-	if host != "example.test" && !strings.HasSuffix(host, ".example.test") {
+	if !site.OnDomain(host) {
 		return false
 	}
 	for _, label := range strings.Split(host, ".") {

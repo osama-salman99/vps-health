@@ -13,7 +13,7 @@ func TestAsciiHeader(t *testing.T) {
 		{"Deploy failed", "Deploy failed"},
 		{"ROLLBACK FAILED", "ROLLBACK FAILED"},
 		// the typographic characters that actually show up in alert text
-		{"Deploy failed — feed-a", "Deploy failed - feed-a"},
+		{"Deploy failed — notes", "Deploy failed - notes"},
 		{"naar → van", "naar -> van"},
 		{"“quoted” ‘title’", "\"quoted\" 'title'"},
 		{"Retrying…", "Retrying..."},

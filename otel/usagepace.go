@@ -6,6 +6,8 @@ import (
 	"log"
 	"os"
 	"time"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // The usage address turns away reads it thinks come too often, and the budget
@@ -40,7 +42,7 @@ const usageCalmAfter = 10
 // ticker may fire a hair before the exact gap has passed.
 const usageEarly = 5 * time.Second
 
-var usageStateFile = "/opt/vps-health/claude-usage-state.json"
+var usageStateFile = site.Data("claude-usage-state.json")
 
 func newUsagePacer(min, max time.Duration, now time.Time) *usagePacer {
 	// With nothing saved, the process before may have just read: wait one gap.

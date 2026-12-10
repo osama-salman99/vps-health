@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/osama-salman99/vps-health/authz"
-	"github.com/osama-salman99/vps-health/canary"
 	"github.com/osama-salman99/vps-health/collector"
 	"github.com/osama-salman99/vps-health/deploys"
 	"github.com/osama-salman99/vps-health/ntfy"
@@ -26,6 +25,7 @@ import (
 	"github.com/osama-salman99/vps-health/otel"
 	"github.com/osama-salman99/vps-health/pi"
 	"github.com/osama-salman99/vps-health/push"
+	"github.com/osama-salman99/vps-health/site"
 	"github.com/osama-salman99/vps-health/watchdog"
 )
 
@@ -62,8 +62,8 @@ var version = "dev"
 // version literal rides in the (tab-cached) HTML; the script compares it to the
 // uncached /version and goes red when this tab is behind the running build.
 func versionBadge() []byte {
-	const tmpl = `<div id="osmosis-ver">%s</div><script src="https://example.test/osmosis-badge.js"></script><script src="https://example.test/osmosis-fit.js" defer></script>`
-	return []byte(fmt.Sprintf(tmpl, version))
+	const tmpl = `<div id="osmosis-ver">%s</div><script src="%s"></script><script src="%s" defer></script>`
+	return []byte(fmt.Sprintf(tmpl, version, html.EscapeString(site.URL("", "/osmosis-badge.js")), html.EscapeString(site.URL("", "/osmosis-fit.js"))))
 }
 
 // withBadge inserts the version badge just before the last </body> in an HTML
@@ -88,6 +88,7 @@ func withBadge(data []byte) []byte {
 		}
 	}
 	data = withIconVersion(data)
+	data = withoutOffTabs(data)
 	data = bytes.Replace(data, []byte(`<span class="mk" aria-hidden="true"></span>`), logoMark(), 1)
 	i := bytes.LastIndex(data, []byte("</body>"))
 	if i < 0 {
@@ -122,8 +123,17 @@ var logoMark = sync.OnceValue(func() []byte {
 })
 
 func main() {
+	var missing []string
+	for _, k := range []string{"BASE_DOMAIN", "ADMIN_USERNAME", "SSO_SIGNING_KEY"} {
+		if os.Getenv(k) == "" {
+			missing = append(missing, k)
+		}
+	}
+	if len(missing) > 0 {
+		log.Fatalf("vps-health needs these settings: %s", strings.Join(missing, ", "))
+	}
 	// Load first: the collector reads Deploy's app list, so an empty list here would
-	// mean a dashboard with no services on it. Deploy (deploy.example.test) installs
+	// mean a dashboard with no services on it. Deploy installs
 	// every release; Health only shows what it does (see package deploys).
 	deploys.Load()
 	go deploys.Watch(15 * time.Second)
@@ -151,43 +161,42 @@ func main() {
 	telemetry := otel.NewStore()
 	go startOTLP(telemetry)
 
-	// Track the account's real rate-limit quota (utilization + reset per window)
+	// Claude usage (CLAUDE_USAGE=on, with CODER_CONTAINER): track the account's real
+	// rate-limit quota (utilization + reset per window)
 	// with the current OAuth token, read out of the Coder container read-only:
 	// once a minute from the free usage address /usage reads, and every 5 minutes
 	// from a 1-token request that harvests the anthropic-ratelimit-unified-*
 	// headers (the warning labels, and the fallback when the usage read fails).
 	// Read-only on purpose: refreshing would rotate the token and log the running
 	// Claude Code out.
-	container := os.Getenv("CODER_CONTAINER")
-	if container == "" {
-		container = "workspace-container"
+	if container := os.Getenv("CODER_CONTAINER"); container != "" && site.On("CLAUDE_USAGE") {
+		go telemetry.RunLimits(container, time.Minute, 5*time.Minute)
+		// And warn before Claude's sign-in runs out (about monthly), then again if it
+		// has: every session and scheduled Claude job stops until someone signs in.
+		go otel.RunSignInWatch(container, 10*time.Minute)
 	}
-	go telemetry.RunLimits(container, time.Minute, 5*time.Minute)
-	// And warn before Claude's sign-in runs out (about monthly), then again if it
-	// has: every session and scheduled Claude job stops until someone signs in.
-	go otel.RunSignInWatch(container, 10*time.Minute)
 
 	// Ask the session controller what each session is called, so the Claude page
 	// can list "Health" rather than a piece of a random id.
 	go telemetry.RunSessionNames(time.Minute)
 
-	// Watch the portal APIs' published OpenAPI specs and page on a contract change
-	// (e.g. a newly-required parameter) before it breaks a live application.
-	go canary.Run()
-
-	// Read the Raspberry Pi at home over its tunnel every 30 seconds, for the Pi tab.
-	go pi.Run()
-	// And every 3 hours, have it test the home internet's speed (see pi/speed.go).
-	go pi.RunSpeed()
+	// Read the Raspberry Pi hub at home over its tunnel every 30 seconds, for the Pi tab
+	// (HUB_ADDR), and every 3 hours have it test the home internet's speed (see pi/speed.go).
+	if pi.Enabled() {
+		go pi.Run()
+		go pi.RunSpeed()
+	}
 
 	// Alerts go straight to the Health home-screen app once a phone has signed up.
 	ntfy.Push = push.Send
 	go startNotifyInbox()
 	go startIconSync()
-	// The Hetzner tab's history: what each of the deal watcher's checks changed.
-	go hetznerHistory.run(30 * time.Second)
+	// The Hetzner tab's history: what each of the deal watcher's checks changed (DEALS_DIR).
+	if dealsDir != "" {
+		go hetznerHistory.run(30 * time.Second)
+	}
 
-	// Bind loopback only: Caddy reverse-proxies health.example.test to
+	// Bind loopback only: Caddy reverse-proxies health.<domain> to
 	// 127.0.0.1:8200 and the GitHub webhook arrives through Caddy too, so the
 	// service never needs a public interface. ufw already blocks the port; this
 	// makes the bind match that intent.
@@ -270,7 +279,7 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	view("/api/push/key", push.HandleKey)
 	edit("/api/push/subscription", push.HandleSubscription)
 
-	// No local login — /logout clears the shared cookie and returns to auth.example.test.
+	// No local login — /logout clears the shared cookie and returns to the sign-in.
 	mux.Public("/logout", deploys.HandleLogout)
 
 	// The Claude Code telemetry page and its data feed.
@@ -289,18 +298,18 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 
 	// Hetzner tab: every offer the deal watcher saw on its last check, as a 3D chart,
 	// with how the offers changed over time for its slider (see hetzner.go).
-	view("/hetzner", serveStaticFile("static/hetzner.html", "text/html; charset=utf-8"))
-	view("/api/hetzner", serveHetznerOffers)
+	view("/hetzner", only(dealsDir != "", serveStaticFile("static/hetzner.html", "text/html; charset=utf-8")))
+	view("/api/hetzner", only(dealsDir != "", serveHetznerOffers))
 
 	// Pi tab: the home Raspberry Pi's health, read over the tunnel (see package pi).
 	// Starting a speed test (POST /api/pi/speed) needs deploy, like every write.
-	view("/pi", serveStaticFile("static/pi.html", "text/html; charset=utf-8"))
-	view("/api/pi", pi.Handle)
-	view("/api/pi/live", pi.HandleLive)
-	view("/api/pi/speed", pi.HandleSpeed)
+	view("/pi", only(pi.Enabled(), serveStaticFile("static/pi.html", "text/html; charset=utf-8")))
+	view("/api/pi", only(pi.Enabled(), pi.Handle))
+	view("/api/pi/live", only(pi.Enabled(), pi.HandleLive))
+	view("/api/pi/speed", only(pi.Enabled(), pi.HandleSpeed))
 
 	// Deploys, read from Deploy: each app's release state, and the pushes that failed.
-	// Builds, configs, retries and the full push list live at deploy.example.test.
+	// Builds, configs, retries and the full push list live in Deploy.
 	view("/api/status", deploys.HandleStatus)
 	view("/api/pipelines", deploys.HandlePipelines)
 	edit("/api/warnings-seen/", collector.HandleWarningsSeen)
@@ -309,7 +318,7 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	// Each app's outages in the last 7 days, for the strip in its sheet (see collector/outages.go).
 	view("/api/outages", collector.HandleOutages)
 
-	// Public, CORS-enabled fleet health for the example.test launcher, which fetches it
+	// Public, CORS-enabled fleet health for the launcher at the domain, which fetches it
 	// cross-origin without credentials — one of the two data routes NOT behind the
 	// login (the other is /api/services below; minimal: id/url/up only).
 	mux.Public("/api/fleet", deploys.HandleFleet)
@@ -317,12 +326,35 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	// Public, CORS-enabled enabled/disabled state per service — lets a consumer
 	// tell "switched off on purpose" apart from "down" (fleet omits disabled).
 	mux.Public("/api/services", deploys.HandleServices)
-
-	// The QA-reports dashboard (/cleanup, /cleanup/report, /api/qa-reports) was
-	// retired 2026-08-09 along with the QA nav tab: the agent that wrote those
-	// shift reports was retired 2026-08-04, so the page only ever showed a frozen
-	// archive. The reports themselves still live in the qa-reports repo's REPORTS/.
 	return mux
+}
+
+// only serves h while a part that is off until set up is on; otherwise the path is not there.
+func only(on bool, h http.HandlerFunc) http.HandlerFunc {
+	if on {
+		return h
+	}
+	return func(w http.ResponseWriter, r *http.Request) { serve404(w) }
+}
+
+// offTabs are the tabs whose part is not set up: their links come out of every page.
+func offTabs() []string {
+	var off []string
+	if !pi.Enabled() {
+		off = append(off, "/pi")
+	}
+	if dealsDir == "" {
+		off = append(off, "/hetzner")
+	}
+	return off
+}
+
+// withoutOffTabs takes the links to tabs that are off out of a page's tab bar.
+func withoutOffTabs(data []byte) []byte {
+	for _, p := range offTabs() {
+		data = regexp.MustCompile(`\s*<a class="navlink[^"]*" href="`+regexp.QuoteMeta(p)+`">[^<]*</a>`).ReplaceAll(data, nil)
+	}
+	return data
 }
 
 // startNotifyInbox serves the local inbox the host's watcher scripts post their

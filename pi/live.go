@@ -125,7 +125,7 @@ func streamPi(ctx context.Context, emit func([]byte)) error {
 	cmd := exec.CommandContext(ctx, "ssh", "-i", keyPath,
 		"-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new",
 		"-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2",
-		"pi@"+piAddr, "live")
+		piUser+"@"+piAddr(), "live")
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return err

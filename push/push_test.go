@@ -127,7 +127,7 @@ func TestTheSignatureIsAPlainJwtSignature(t *testing.T) {
 	parts := strings.Split(jwt, ".")
 	var claims map[string]any
 	json.Unmarshal(d(t, parts[1]), &claims)
-	if claims["aud"] != "https://web.push.apple.com" || claims["sub"] != contact {
+	if claims["aud"] != "https://web.push.apple.com" || claims["sub"] != contact() {
 		t.Fatalf("claims %v", claims)
 	}
 	raw := d(t, key)

@@ -12,19 +12,21 @@ import (
 	"time"
 
 	"github.com/osama-salman99/vps-health/authz"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // ---------- public fleet status ----------
 //
 // A deliberately minimal, unauthenticated, CORS-enabled snapshot for the
-// example.test launcher: per public-facing service, a stable id, its URL, and
+// launcher at the domain itself: per public-facing service, a stable id, its URL, and
 // whether it is up right now. No repo/tag/deploy internals leave the building,
 // and services without a PublicURL (internal-only units) are omitted entirely.
 // Disabled services (enabled:false) are omitted too — a unit that was switched
 // off on purpose is not "down", so it must not appear on the launcher or count
 // against it.
 
-const fleetOrigin = "https://example.test"
+func fleetOrigin() string { return site.URL("", "") }
 
 var (
 	fleetMu   sync.Mutex
@@ -35,7 +37,7 @@ var (
 // HandleFleet answers the launcher's health poll. It is registered as public in
 // main.go — one of the two public data routes (the other is HandleServices).
 func HandleFleet(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", fleetOrigin)
+	w.Header().Set("Access-Control-Allow-Origin", fleetOrigin())
 	w.Header().Set("Vary", "Origin")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=15")
@@ -120,7 +122,7 @@ func buildFleet() []byte {
 // omits the disabled ones, so on its own it cannot make that distinction).
 // Public and CORS-enabled, same as the fleet route; no deploy internals leak.
 func HandleServices(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", fleetOrigin)
+	w.Header().Set("Access-Control-Allow-Origin", fleetOrigin())
 	w.Header().Set("Vary", "Origin")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=15")
@@ -212,9 +214,9 @@ func httpOK(url string) bool {
 
 // sameOriginOnly refuses a browser cross-context request to a state-mutating route
 // and reports whether the request may proceed. The SSO cookie is SameSite=Lax, which
-// blocks true third-party requests but NOT same-site ones — and home.example.test is
-// intentionally public and same-site with the admin surfaces, so a script or an XSS on
-// any *.example.test page could fire a request here with the Lax cookie attached. A
+// blocks true third-party requests but NOT same-site ones — and a public page on the same
+// domain is same-site with the admin surfaces, so a script or an XSS on
+// any page under the domain could fire a request here with the Lax cookie attached. A
 // "simple" POST whose target rides in the URL path (e.g. /api/redeploy/<svc>, body
 // ignored) triggers no CORS preflight, so Lax alone does not protect it. The config
 // page's own fetches are Sec-Fetch-Site: same-origin and non-browser callers send no
@@ -222,7 +224,7 @@ func httpOK(url string) bool {
 // An older browser that leaves Sec-Fetch-Site out still names its page in Origin, so a
 // foreign (or "null") Origin is refused too.
 // (Applied to mutating routes only, never to GET: same-site top-level navigations —
-// clicking through to health.example.test from the launcher — are legitimate.)
+// clicking through to Health from the launcher — are legitimate.)
 func sameOriginOnly(w http.ResponseWriter, r *http.Request) bool {
 	sfs := r.Header.Get("Sec-Fetch-Site")
 	if (sfs != "" && sfs != "same-origin") || (sfs == "" && foreignOrigin(r)) {
@@ -255,18 +257,18 @@ func SameOriginOnly(w http.ResponseWriter, r *http.Request) bool { return sameOr
 // HandleLogout clears the shared cookie (global logout) and returns to the central login.
 func HandleLogout(w http.ResponseWriter, r *http.Request) {
 	clearSSO(w, r)
-	http.Redirect(w, r, "https://auth.example.test/", http.StatusSeeOther)
+	http.Redirect(w, r, site.URL("auth", "/"), http.StatusSeeOther)
 }
 
 // The shared single-sign-on cookie, minted by osmosis-auth and checked in package authz.
-const ssoDomain = ".example.test"
+func ssoDomain() string { return "." + site.Domain() }
 
 // clearSSO expires the shared cookie on the parent domain (global logout).
 func clearSSO(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     authz.CookieName,
 		Value:    "",
-		Domain:   ssoDomain,
+		Domain:   ssoDomain(),
 		Path:     "/",
 		HttpOnly: true,
 		Secure:   authz.IsTLS(r),

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/osama-salman99/vps-health/metrics"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // Outages: when each service was down or not answering, for the "Last 7 days" strip in its sheet.
@@ -48,7 +50,7 @@ type outageBook struct {
 	open map[string]*Outage // started and not yet over
 }
 
-var outages = newOutageBook("/opt/vps-health/outages.jsonl")
+var outages = newOutageBook(site.Data("outages.jsonl"))
 
 func newOutageBook(path string) *outageBook {
 	return &outageBook{path: path, bad: map[string]int{}, from: map[string]int64{}, open: map[string]*Outage{}}

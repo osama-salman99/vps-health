@@ -1,11 +1,14 @@
 package collector
 
 import (
+	"os"
 	"sync/atomic"
 	"time"
 
 	"github.com/osama-salman99/vps-health/deploys"
 	"github.com/osama-salman99/vps-health/metrics"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 type CPUMetric struct {
@@ -34,18 +37,23 @@ type Snapshot struct {
 	Services  []metrics.ServiceStatus  `json:"services"`
 }
 
-// infraServices keep the VPS running but are not deployed from GitHub, so the
+// infraServices keep the server running but are not deployed from GitHub, so the
 // deployer has never heard of them. They are still the first thing you want to
 // see when a site stops answering.
-var infraServices = []metrics.ServiceTarget{
-	{Name: "caddy", Unit: "caddy.service", Group: metrics.GroupInfra},
-	{Name: "coder", Unit: "coder.service", PublicURL: "https://coder.example.test", Group: metrics.GroupInfra},
-	{Name: "coder-favicon-proxy", Unit: "coder-favicon-proxy.service", Group: metrics.GroupInfra},
-	{Name: "build-watchdog", Unit: "build-watchdog.service", Group: metrics.GroupInfra},
-	// Checks Hetzner hourly for a cheaper server at least as good as ours, at least
-	// as close as ours. The timer is what stays up; the note says what it found.
-	{Name: "hetzner-deals", Unit: "hetzner-watch.timer", Group: metrics.GroupInfra,
-		NoteFile: "/var/lib/deals/health-note.txt"},
+func infraServices() []metrics.ServiceTarget {
+	out := []metrics.ServiceTarget{
+		{Name: "caddy", Label: "Caddy", Unit: "caddy.service", Group: metrics.GroupInfra},
+		{Name: "coder", Label: "Coder", Unit: "coder.service", PublicURL: site.URL("coder", ""), Group: metrics.GroupInfra},
+		{Name: "coder-favicon-proxy", Label: "Coder icon proxy", Unit: "coder-favicon-proxy.service", Group: metrics.GroupInfra},
+		{Name: "build-watchdog", Label: "Build watchdog", Unit: "build-watchdog.service", Group: metrics.GroupInfra},
+	}
+	// A deal watcher that checks hourly for a cheaper server at least as good as this one
+	// (DEALS_DIR). The timer is what stays up; the note says what it found.
+	if d := os.Getenv("DEALS_DIR"); d != "" {
+		out = append(out, metrics.ServiceTarget{Name: "hetzner-deals", Label: "Hetzner deals", Unit: "hetzner-watch.timer",
+			Group: metrics.GroupInfra, NoteFile: d + "/health-note.txt"})
+	}
+	return out
 }
 
 var latest atomic.Value
@@ -65,10 +73,11 @@ func Latest() (Snapshot, bool) {
 // with what actually gets deployed — add a service there and it shows up here.
 func serviceTargets() []metrics.ServiceTarget {
 	apps := deploys.Get().Services
-	targets := make([]metrics.ServiceTarget, 0, len(apps)+len(infraServices))
+	targets := make([]metrics.ServiceTarget, 0, len(apps)+len(infraServices()))
 	for _, s := range apps {
 		targets = append(targets, metrics.ServiceTarget{
 			Name:      s.Name,
+			Label:     s.Label,
 			Unit:      s.Unit,
 			HealthURL: s.HealthURL,
 			PublicURL: s.PublicURL,
@@ -76,7 +85,7 @@ func serviceTargets() []metrics.ServiceTarget {
 			Group:     metrics.GroupApp,
 		})
 	}
-	return append(targets, infraServices...)
+	return append(targets, infraServices()...)
 }
 
 // markDeploying flags the services the deployer is installing, so the restart in
@@ -100,15 +109,18 @@ func markDeploying(statuses []metrics.ServiceStatus, atStart map[string]deploys.
 	}
 }
 
-// workspace is the Coder container. It is not a systemd unit, so systemd cannot
-// see it — and it is the largest consumer on the VPS, the only thing with a
+// workspace is the Coder container (CODER_CONTAINER). It is not a systemd unit, so systemd cannot
+// see it — and it is the largest consumer on the server, the only thing with a
 // memory limit of its own, and where every Claude session lives. Leaving it off
 // the dashboard left the biggest number off the dashboard.
-var workspace = metrics.ContainerTarget{
-	Name:      "coder-workspace",
-	Container: "workspace-container",
-	PublicURL: "https://coder.example.test",
-	Group:     metrics.GroupApp,
+func workspace() metrics.ContainerTarget {
+	return metrics.ContainerTarget{
+		Name:      "coder-workspace",
+		Label:     "Coder workspace",
+		Container: os.Getenv("CODER_CONTAINER"),
+		PublicURL: site.URL("coder", ""),
+		Group:     metrics.GroupApp,
+	}
 }
 
 // Services are polled on their own slower clock: each one costs a systemctl call
@@ -124,7 +136,9 @@ func runServices() {
 		atStart := deploys.DeployingAll()
 		statuses := metrics.ReadServiceStatuses(serviceTargets())
 		markDeploying(statuses, atStart)
-		statuses = append(statuses, metrics.ReadContainer(workspace))
+		if ws := workspace(); ws.Container != "" {
+			statuses = append(statuses, metrics.ReadContainer(ws))
+		}
 
 		// Ten seconds between polls, deliberately: sampling CPU over a wider
 		// window than the per-second overall figure smooths out the spikes that

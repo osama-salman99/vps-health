@@ -23,6 +23,8 @@ import (
 	"time"
 
 	"github.com/osama-salman99/vps-health/deploys"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 const (
@@ -34,7 +36,7 @@ const (
 	speedTimeout = 60 * time.Second
 )
 
-var speedFile = "/opt/vps-health/pi-speed.jsonl"
+var speedFile = site.Data("pi-speed.jsonl")
 
 // Speed is one test. Link is "wifi" or "cable": how the Pi reached the router.
 type Speed struct {
@@ -194,7 +196,7 @@ func readSpeed() (*Speed, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "ssh", "-i", keyPath,
 		"-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new",
-		"pi@"+piAddr, "speedtest")
+		piUser+"@"+piAddr(), "speedtest")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &limited{&stdout, 16 << 10}, &limited{&stderr, 4 << 10}
 	err := cmd.Run()

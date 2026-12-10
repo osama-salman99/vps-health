@@ -7,7 +7,10 @@
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank frame in the wrong colour while it opens. -->
 <style>html{background:#0e1411}@media (prefers-color-scheme: light){html{background:#f3f7f4}}</style>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
-<script src="https://example.test/osmosis-start.js?2"></script>
+<!-- The shared scripts come from the site's main domain: this page's address without its first part
+     (app.example.org loads them from example.org). The page works without them. -->
+<script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
+document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
 <title>Hetzner – Health</title>
@@ -353,7 +356,7 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
   .hist.one .hplay, .hist.one .htrack { opacity:.4; pointer-events:none; }
   @media (prefers-reduced-motion: reduce) { .hthumb, .hplay svg { transition:none; } }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
-/* The tabs are icons (nav.js draws them). Builds and configs live at deploy.example.test. */
+/* The tabs are icons (nav.js draws them). Builds and configs live in Deploy. */
 .wordmark { position:relative; }
 .wordmark::before { content:''; position:absolute; inset:-9px 0; } /* 44pt tall to a finger */
 body { height:calc(100vh / var(--z, 1)); height:calc(100dvh / var(--z, 1)); overflow:hidden; margin-block:0; padding-bottom:0;

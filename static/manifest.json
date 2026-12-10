@@ -1,7 +1,7 @@
 {
   "name": "Health",
   "short_name": "Health",
-  "description": "Live health of the example.test services and the VPS they run on.",
+  "description": "Live health of the apps and the server they run on.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

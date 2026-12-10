@@ -6,6 +6,8 @@ import (
 	"log"
 	"os"
 	"time"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // The per-model weekly limits come only from the usage address,
@@ -14,7 +16,7 @@ import (
 // could take a good while. So the last ones read are also kept on disk and put
 // back at start-up, each with the time it was read so the page can say how old
 // it is.
-var modelLimitsFile = "/opt/vps-health/claude-model-limits.json"
+var modelLimitsFile = site.Data("claude-model-limits.json")
 
 // loadModelLimits returns the saved limits whose week has not yet reset. A
 // missing or unreadable file just means there is nothing to show yet.

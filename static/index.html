@@ -8,7 +8,10 @@
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank frame in the wrong colour while it opens. -->
 <style>html{background:#0e1411}@media (prefers-color-scheme: light){html{background:#f3f7f4}}</style>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
-<script src="https://example.test/osmosis-start.js?2"></script>
+<!-- The shared scripts come from the site's main domain: this page's address without its first part
+     (app.example.org loads them from example.org). The page works without them. -->
+<script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
+document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
 <!-- The live reading is asked for here, before the styles and scripts below arrive, so it is on its way while they
      load; connect() at the end of the page takes this stream over, with the reading it may already hold. -->
 <script>try { (function () { var es = new EventSource('/events'), b = window.__boot = { es: es, frame: null, failed: false };
@@ -26,7 +29,7 @@
 <script src="/dom.js"></script>
 <script src="/usage.js"></script>
 <script src="/nav.js"></script>
-<script src="https://example.test/osmosis-sheet.js" defer></script>
+<script>(function () { var s = document.createElement('script'); s.src = osmosisRoot + '/osmosis-sheet.js'; s.defer = true; document.head.appendChild(s); })();</script>
 <script src="/pi-rules.js"></script>
 <link rel="stylesheet" href="/brand.css">
 <link rel="stylesheet" href="/tabs.css">
@@ -127,7 +130,7 @@ header.console .host { color:var(--ink-faint); font-size:.78rem; font-family:var
   header.console { background:#0e1411; }
 }
 /* Six tabs fit on one line on a phone only with tighter spacing. */
-/* The tabs are icons (nav.js draws them). Builds and configs live at deploy.example.test. */
+/* The tabs are icons (nav.js draws them). Builds and configs live in Deploy. */
 .wordmark { position:relative; }
 .wordmark::before { content:''; position:absolute; inset:-9px 0; } /* 44pt tall to a finger */
 body { height:calc(100vh / var(--z, 1)); height:calc(100dvh / var(--z, 1)); overflow:hidden; margin:0; }
@@ -1380,7 +1383,7 @@ async function loadOutages() {
   } catch (_) {}
 }
 // Deploy's page for one app, where a failed push is retried.
-const DEPLOY_APP = name => 'https://deploy.example.test/?app=' + encodeURIComponent(name);
+const DEPLOY_APP = name => osmosisRoot.replace('https://', 'https://deploy.') + '/?app=' + encodeURIComponent(name);
 function rankRows(rows, max) {
   return rows.map(r => `${r.img ? iconImg(r.img) : `<span class="sw" style="background:${r.colour}${r.dim ? ';opacity:.55' : ''}"></span>`}<span class="lb">${esc(r.lbl)}</span>
     <span class="rail"><i style="width:${Math.min(100, r.v / (max || 1) * 100)}%;background:${r.colour}"></i></span><b>${r.txt}</b>`).join('');
@@ -1521,7 +1524,7 @@ function openSheet(k) {
   if (c) { layer.classList.add('open'); c.open(); return; }
   requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('open')));
 }
-// The sheet moves as every example.test sheet does (example.test/osmosis-sheet.js): it opens at thumb height, the
+// The sheet moves as every sheet on the site does (osmosis-sheet.js): it opens at thumb height, the
 // handle or the title drags it, a pull down at the top of its content lowers or closes it, and it glides on at the
 // finger's speed. Without that script it just slides up and down.
 function sheetMoves() {
@@ -1578,6 +1581,7 @@ function renderAll() {
 /* ── stream ─────────────────────────────────────────────── */
 function apply(d) {
   F = d;
+  noteLabels(d.services);
   push(H.cpu, d.cpu.overall);
   push(H.mem, d.mem.used_mb / (d.mem.total_mb || 1) * 100);
   const eth = (d.nets || []).find(n => n.iface === 'eth0');
@@ -1880,7 +1884,7 @@ function connect() {
   }
 }
 // Reopening the home-screen app after a long while could leave it on
-// "reconnecting…" for good, with hour-old figures (2026-11-05). Two ways out:
+// "reconnecting…" for good, with hour-old figures. Two ways out:
 // the phone can go on calling the page hidden without ever saying it is back,
 // so "hidden" only slows the retries to every 30 s, never stops them; and a
 // dead connection the phone keeps reusing never heals, so after 20 s of failed
@@ -1936,7 +1940,7 @@ function frameFromMemory() {
     cpuHighSince = c.high || null;
     Object.assign(downSince, c.down || {});
     keptTs = c.d.ts;
-    F = c.d; renderAll();
+    F = c.d; noteLabels(F.services); renderAll();
   } catch (_) { F = null; }
 }
 

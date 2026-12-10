@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: [self-hosted, vps]
+    runs-on: ${{ fromJSON(vars.RUNS_ON || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v7
 
@@ -37,16 +37,15 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          # The runner is the VPS and keeps Go's caches on disk; uploading them to GitHub
-          # only filled the account's Actions storage.
+          # A self-hosted runner keeps Go's caches on its own disk.
           cache: false
 
       # Who may use what: every route declares a privilege or is public, nothing registers
       # one around the wrapper, and the cookie and lookup rules hold. A release that fails
       # them never reaches the deployer. (Only these packages: they touch nothing on the
-      # VPS, which this runner is.)
+      # server, which a self-hosted runner is.)
       - name: Test access rules
-        run: go vet ./... && go test -count=1 ./authz/ .
+        run: go vet ./... && go test -count=1 ./authz/ ./site/ .
 
       # The asset is named per-architecture: Deploy (the deployer repo) installs the one
       # matching its own runtime.GOARCH (deployer/deployer.go), so a binary built for the

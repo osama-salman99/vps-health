@@ -80,21 +80,15 @@ function scaffold(host, html) {
 
 // What each service is called on screen. The internal names (unit, repo, deploy
 // config) stay as they are — they are what systemd, GitHub and the deployer key
-// on — but people read "Orders", not "orders-app". Anything not listed here is
-// shown as-is, so a new service still appears, just under its raw name until it
-// is added.
-const SERVICE_LABELS = {
-  'vps-health': 'Health', 'orders-app': 'Orders', 'home-app': 'Home', 'media-app': 'Media',
-  'transport-service': 'Transport', 'session-controller': 'Sessions', 'mail': 'Mail', 'deploy': 'Deploy',
-  'milestones': 'Milestones', 'cart': 'Cart', 'care': 'Care', 'home-control': 'Home Control', 'gold': 'Gold', 'closet': 'Closet', 'stream': 'Stream', 'osmosis-auth': 'Login', 'osmosis-index': 'Launcher',
-  'feed-a-crawler': 'Feed A', 'feed-b-crawler': 'Feed B', 'feed-c-crawler': 'Feed C',
-  'feed-d-crawler': 'Feed D', 'feed-e-crawler': 'Feed E', 'feed-f-crawler': 'vb&t',
-  'feed-g-crawler': 'Feed G',
-  'caddy': 'Caddy', 'coder': 'Coder', 'coder-workspace': 'Coder workspace',
-  'coder-favicon-proxy': 'Coder icon proxy', 'build-watchdog': 'Build watchdog',
-  'hetzner-deals': 'Hetzner deals',
-};
-function serviceLabel(name) { return SERVICE_LABELS[name] || name; }
+// on — but people read "Orders", not "orders-app". The name is the label Deploy keeps
+// for the app (or Health for the server's own services), noted from every frame by
+// noteLabels; without one it is made from the short name ("orders-app" reads Orders).
+const SERVICE_LABELS = {};
+function noteLabels(services) { (services || []).forEach(s => { if (s && s.label) SERVICE_LABELS[s.name] = s.label; }); }
+function serviceLabel(name) {
+  return SERVICE_LABELS[name] || String(name || '').replace(/-(app|service)$/, '').split('-')
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
 
 // An app's logo. The server keeps each icon as the latest copy of that app's own
 // favicon, and tags this script's own address with the version of the whole icon

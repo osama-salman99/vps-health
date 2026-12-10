@@ -25,6 +25,8 @@ import (
 	"time"
 
 	"github.com/osama-salman99/vps-health/authz"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // ---- OTLP/JSON wire types (only the fields we read) ----
@@ -121,7 +123,7 @@ type Turn struct {
 	// Prompt is the id of the request this call answered — every call, tool run
 	// and subagent reply that one message from you sets off shares it. Grouping
 	// on it gives the time a whole request takes, not just one reply. Blank for
-	// anything recorded before we read it (2026-10-04).
+	// anything recorded before this was read.
 	Prompt string `json:"prompt,omitempty"`
 }
 
@@ -141,7 +143,7 @@ const (
 )
 
 // archiveFile holds the full text of every prompt, so only root may read it (0600).
-var archiveFile = "/opt/vps-health/claude-telemetry.jsonl"
+var archiveFile = site.Data("claude-telemetry.jsonl")
 
 // Store holds the rolling windows plus the append handle to the archive.
 type Store struct {
@@ -190,8 +192,12 @@ func newStore() *Store {
 func NewStore() *Store {
 	s := newStore()
 	s.loadWeeks()
-	s.replay()
-	s.open()
+	// The archive keeps the full text of every prompt, so it is off until CLAUDE_PROMPT_ARCHIVE=on;
+	// without it the page's windows start empty after each restart.
+	if site.On("CLAUDE_PROMPT_ARCHIVE") {
+		s.replay()
+		s.open()
+	}
 	return s
 }
 

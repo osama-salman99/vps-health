@@ -159,7 +159,7 @@
   // reset). Under the ring what is left, then the window's name as a pill in the
   // ring's colour (green on pace, amber tight, red running out),
   // and when it resets: a countdown for windows under a day, a weekday and time
-  // (Amsterdam) for the rest. A page sets the colours with --ur-ok, --ur-warn,
+  // (the phone's own time zone) for the rest. A page sets the colours with --ur-ok, --ur-warn,
   // --ur-bad, --ur-track, --ur-tick (the hand), --ur-gap (the card behind, the
   // hand's centre), --ur-ink, --ur-soft, --ur-faint, --ur-ok-ink, --ur-ok-bg, --ur-warn-ink,
   // --ur-warn-bg, --ur-bad-ink, --ur-bad-bg and the number's face with --ur-font, and hands it
@@ -183,7 +183,7 @@
     };
     const short = s => s >= 86400 ? Math.floor(s / 86400) + 'd' : s >= 3600 ? Math.floor(s / 3600) + 'h' : Math.max(1, Math.floor(s / 60)) + 'm';
     const dayTime = ts => new Date(ts * 1000).toLocaleString('en-GB',
-      {weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Amsterdam'}).replace(',', '');
+      {weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false}).replace(',', '');
     const CSS = `
       :host{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;
         --_ok:var(--ur-ok,#34c759);--_warn:var(--ur-warn,#f5a524);--_bad:var(--ur-bad,#f04438);

@@ -32,14 +32,16 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // Path is the state file: the signing key and the signed-up phones. A var so a
 // test can point it at a temp dir. It holds a private key, hence 0600.
 var Path = "push.json"
 
-// contact is the VAPID "sub": who the push services can reach about this sender.
-const contact = "https://health.example.test"
+// contact() is the VAPID "sub": who the push services can reach about this sender.
+func contact() string { return site.URL("health", "") }
 
 // Only real push services are ever called, so a stored "subscription" can't turn
 // Health into a way to make requests to anything else (Apple, Google, Mozilla, Microsoft).
@@ -261,7 +263,7 @@ func vapid(s state, u *url.URL) (string, error) {
 	claims, _ := json.Marshal(map[string]any{
 		"aud": u.Scheme + "://" + u.Host,
 		"exp": time.Now().Add(12 * time.Hour).Unix(),
-		"sub": contact,
+		"sub": contact(),
 	})
 	signing := b64([]byte(`{"typ":"JWT","alg":"ES256"}`)) + "." + b64(claims)
 	digest := sha256.Sum256([]byte(signing))

@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/osama-salman99/vps-health/deploys"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // The card icons follow each app's own favicon, so a redrawn favicon shows up on
@@ -28,7 +30,7 @@ import (
 // infrastructure units); an app's logo is never copied there, so its favicon stays
 // the one source of truth.
 var (
-	iconDir      = "/opt/vps-health/icons"
+	iconDir      = site.Data("icons")
 	iconInterval = 5 * time.Minute
 	iconClient   = &http.Client{Timeout: 5 * time.Second}
 	iconMaxBytes = int64(64 << 10)

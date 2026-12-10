@@ -7,7 +7,10 @@
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank frame in the wrong colour while it opens. -->
 <style>html{background:#0e1411}@media (prefers-color-scheme: light){html{background:#f3f7f4}}</style>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
-<script src="https://example.test/osmosis-start.js?2"></script>
+<!-- The shared scripts come from the site's main domain: this page's address without its first part
+     (app.example.org loads them from example.org). The page works without them. -->
+<script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
+document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
 <title>Not found – Health</title>
@@ -77,7 +80,7 @@
       var(--bg); }
   header.console { background:#0e1411; }
 }
-  /* Big monitors and TVs: the page grows as a whole to fill the screen. Under zoom,
+  /* Big monitors and TVs: the page grows as a whole to fill the screen . Under zoom,
      vw and vh still measure the real screen, so any size taken straight from them is divided by --z. */
   html { --z: 1; }
   @media (min-width: 1800px) and (min-height: 1000px) { html { zoom: 1.25; --z: 1.25; } }

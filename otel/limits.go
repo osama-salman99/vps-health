@@ -13,6 +13,8 @@ import (
 	"os/exec"
 	"strconv"
 	"time"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // Limits is the account's *real* usage against its subscription rate limits,
@@ -213,6 +215,10 @@ func parseLimits(h http.Header) (Limits, bool) {
 // readToken pulls the current OAuth access token out of the container's
 // credentials file. It refuses an expired token rather than firing a doomed
 // probe — when no Claude session has run recently there is nothing to refresh it.
+// CredentialsFile is Claude Code's sign-in inside the workspace container
+// (CLAUDE_CREDENTIALS, usually the workspace user's ~/.claude/.credentials.json).
+var CredentialsFile = site.Env("CLAUDE_CREDENTIALS", "/home/coder/.claude/.credentials.json")
+
 func readToken(container string) (string, error) {
 	// Bound the docker exec: it is the only subprocess here without a deadline,
 	// and it runs on the serial RunLimits loop — a hung docker daemon would wedge
@@ -220,7 +226,7 @@ func readToken(container string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, dockerBin(), "exec", container,
-		"cat", "/home/coder/.claude/.credentials.json").Output()
+		"cat", CredentialsFile).Output()
 	if err != nil {
 		return "", fmt.Errorf("read creds: %w", err)
 	}

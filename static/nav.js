@@ -75,8 +75,8 @@ if (location.pathname === '/hetzner') {
 }
 function takeEarlyOffers() { const p = earlyOffers; earlyOffers = null; return p; }
 let islandsWarmed = false;
-// Nor while the owner is using the page: the build takes 50-250 ms at a time on a phone, and it landed
-// about 3 s after the opening, just as the first taps and scrolls came, which then stuttered (2026-11-29).
+// Nor while someone is using the page: the build takes 50-250 ms at a time on a phone, and it landed
+// about 3 s after the opening, just as the first taps and scrolls came, which then stuttered.
 // So it waits until the page has sat untouched for ISLANDS_QUIET (every touch, scroll or key restarts
 // the wait), and a touch on the Hetzner tab itself starts it at once, while the tab is still coming.
 // The listeners and the timer belong to this tab; a tab switch removes them (spa.js) and the next tab
@@ -131,7 +131,7 @@ let pillTrip = null;
 // the kind of animation a phone's browser can hand to the system to run beside
 // the page. The earlier pair (translate on the spring curve, scale on a bezier)
 // halted on the iPhone for 50-130 ms each time the new tab drew its data
-// (in a recording), so it was evidently running with the page's own work.
+// (seen on a recording), so it was evidently running with the page's own work.
 const PILL_KEYS = (() => {
   const pts = PILL_SPRING.slice(7, -1).split(',').map(Number);
   const spring = (t) => { const i = Math.min(pts.length - 2, Math.floor(t * (pts.length - 1))), f = t * (pts.length - 1) - i; return pts[i] + (pts[i + 1] - pts[i]) * f; };

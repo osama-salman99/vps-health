@@ -333,7 +333,8 @@ func TestRollArchive(t *testing.T) {
 }
 
 // The spend figures count from each limit's last reset, like the rings, not over
-// a trailing five hours and seven days.
+// a trailing five hours and seven days ("this week" read as the last seven
+// days, while the weekly ring had reset two days before).
 func TestConsumptionWindowsStartAtTheLimitsReset(t *testing.T) {
 	s := newStore()
 	now := time.Now().Unix()

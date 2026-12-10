@@ -6,6 +6,8 @@ import (
 	"os"
 	"sort"
 	"strconv"
+
+	"github.com/osama-salman99/vps-health/site"
 )
 
 // Weeks: the owner's Claude use week by week, for the Claude tab's history.
@@ -26,7 +28,7 @@ const (
 	weeksFresh = 30 // seconds a built list is reused for, as the page asks every 5 s
 )
 
-var weeksFile = "/opt/vps-health/claude-weeks.json"
+var weeksFile = site.Data("claude-weeks.json")
 
 // Week is one allowance week's use.
 type Week struct {

@@ -25,6 +25,7 @@ const (
 // ever being deployable.
 type ServiceTarget struct {
 	Name      string
+	Label     string // the name pages show; empty: made from Name
 	Unit      string // empty = nothing to ask systemd about (e.g. a static site)
 	HealthURL string // empty = no HTTP check
 	PublicURL string // where a human can go and look at it
@@ -39,6 +40,7 @@ type ServiceTarget struct {
 // does it actually answer over HTTP.
 type ServiceStatus struct {
 	Name      string  `json:"name"`
+	Label     string  `json:"label,omitempty"`
 	Unit      string  `json:"unit"`
 	Group     string  `json:"group"`
 	State     string  `json:"state"` // active / inactive / failed / activating / unknown / n/a
@@ -142,6 +144,7 @@ func ReadServiceStatuses(targets []ServiceTarget) []ServiceStatus {
 func describe(t ServiceTarget, props map[string]string, bootUptime float64) ServiceStatus {
 	s := ServiceStatus{
 		Name:      t.Name,
+		Label:     t.Label,
 		Unit:      t.Unit,
 		Group:     t.Group,
 		State:     "n/a",
