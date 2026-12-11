@@ -15,9 +15,9 @@ func hzFile(checked int, offers ...string) []byte {
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
 const (
-	hzA  = `{"type":"cx22","loc":"dc1","price":4.5,"ours":true}`
-	hzA2 = `{"loc":"dc1","price":4.5,"ours":true,"type":"cx22"}` // the same offer, fields in another order
-	hzA3 = `{"type":"cx22","loc":"dc1","price":5.1,"ours":true}` // dearer
+	hzA  = `{"type":"cx22","loc":"ash","price":4.5,"ours":true}`
+	hzA2 = `{"loc":"ash","price":4.5,"ours":true,"type":"cx22"}` // the same offer, fields in another order
+	hzA3 = `{"type":"cx22","loc":"ash","price":5.1,"ours":true}` // dearer
 	hzB  = `{"type":"cx32","loc":"fsn1","price":8,"ours":false}`
 )
 
