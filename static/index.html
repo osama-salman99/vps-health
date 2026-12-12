@@ -711,6 +711,10 @@ body.scrolling .c-ring circle { transition:none; }
     var $ = function (id) { return document.getElementById(id); };
     var standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
     if (!standalone || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    // Opened inside the launcher (a frame named "osmosis-app:<n>"; the shared start script calls it a home-screen
+    // app so it looks the same): a frame can't be given notifications, so it never asks there.
+    var framed = document.documentElement.classList.contains('osmosis-framed');
+    try { framed = framed || (/^osmosis-app:/.test(window.name) && window.top !== window.self); } catch (_) { framed = true; }
     function bytes(b64url) {
       var s = atob(b64url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64url.length + 3) % 4));
       var out = new Uint8Array(s.length);
@@ -772,7 +776,7 @@ body.scrolling .c-ring circle { transition:none; }
     // reads never queue in front of the figures.
     var after = window.osmosisStartDone || Promise.resolve();
     if (Notification.permission === 'granted') after.then(function () { return ready; }).then(subscribe).catch(function () {});
-    else if (!later()) ask(ready, Notification.permission === 'denied');
+    else if (!later() && !framed) ask(ready, Notification.permission === 'denied');
     ready.catch(function () {});
   })();
 

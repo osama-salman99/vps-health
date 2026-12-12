@@ -39,7 +39,7 @@ func TestAlertsBannerShowsAtOnceAndRemembersNotNow(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := string(data)
-	for _, want := range []string{"else if (!later()) ask(ready,", "localStorage.setItem(LATER", "'Alerts did not turn on'"} {
+	for _, want := range []string{"else if (!later() && !framed) ask(ready,", "localStorage.setItem(LATER", "'Alerts did not turn on'"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("index.html lacks %q", want)
 		}
@@ -55,5 +55,18 @@ func TestSessionsWindowSwitchKeepsItsTouchArea(t *testing.T) {
 	}
 	if !strings.Contains(string(data), ".srows { margin-top:11px;") {
 		t.Error("the session rows sit inside the 5h / 7d switch's touch area")
+	}
+}
+
+// Inside the launcher (a frame named "osmosis-app:<n>", which the shared start script marks as a home-screen app)
+// the alerts banner never shows: a frame can't be given notifications, and the owner asked for no ask there.
+func TestAlertsBannerNeverShowsInsideTheLauncher(t *testing.T) {
+	data, err := staticFS.ReadFile("static/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(data)
+	if !strings.Contains(page, "classList.contains('osmosis-framed')") || !strings.Contains(page, "!later() && !framed") {
+		t.Error("the alerts banner still asks inside the launcher's frame")
 	}
 }
