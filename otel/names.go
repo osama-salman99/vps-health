@@ -2,6 +2,7 @@ package otel
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -13,11 +14,17 @@ import (
 // session controller knows those names: they come from the /rename record in
 // each session's own transcript, and it already publishes the mapping.
 //
-// A request straight to its loopback port carries no forwarded-proto header, so
-// it counts as local and skips the sign-in wall. If the controller is down or
+// A request straight to its loopback port carries no forwarded headers, and with
+// the X-Session-Names header it is let in without the sign-in wall, answered with
+// each session's name and ids only. Without that header the controller asks for a
+// login, so another server on the VPS that is talked into fetching a link cannot
+// read the list. If the controller is down or
 // slow we simply keep the last mapping we had and fall back to the short id —
 // this is a nicety on a dashboard, never a reason to hold the page up.
 const sessionsAPI = "http://127.0.0.1:8221/api/sessions"
+
+// namesHeader is what the controller looks for on this lookup.
+const namesHeader = "X-Session-Names"
 
 type sessionListing struct {
 	Sessions []struct {
@@ -89,11 +96,19 @@ func (s *Store) NameForLink(id string) string {
 }
 
 func fetchSessionNames(client *http.Client, url string) (map[string]string, map[string]string, error) {
-	resp, err := client.Get(url)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header.Set(namesHeader, "1")
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, nil, fmt.Errorf("session list answered %s", resp.Status)
+	}
 	var listing sessionListing
 	if err := json.NewDecoder(resp.Body).Decode(&listing); err != nil {
 		return nil, nil, err
