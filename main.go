@@ -123,14 +123,9 @@ var logoMark = sync.OnceValue(func() []byte {
 })
 
 func main() {
-	var missing []string
-	for _, k := range []string{"BASE_DOMAIN", "ADMIN_USERNAME", "SSO_SIGNING_KEY"} {
-		if os.Getenv(k) == "" {
-			missing = append(missing, k)
-		}
-	}
-	if len(missing) > 0 {
-		log.Fatalf("vps-health needs these settings: %s", strings.Join(missing, ", "))
+	// Sign-in is checked by asking osmosis-auth (package authz): Health holds no key.
+	if os.Getenv("BASE_DOMAIN") == "" {
+		log.Fatal("vps-health needs this setting: BASE_DOMAIN")
 	}
 	// Load first: the collector reads Deploy's app list, so an empty list here would
 	// mean a dashboard with no services on it. Deploy installs

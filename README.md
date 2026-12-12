@@ -5,7 +5,10 @@ CPU, memory, disks and network, every app's state (read from Deploy's app list),
 on the phone, and optional tabs for Claude Code usage, a Raspberry Pi hub at home and
 cheaper-server deals. Written in Go, one binary, no database.
 
-Sign-in is the shared `osmosis_sso` cookie made by the login app; Health only checks it.
+Sign-in is the shared `osmosis_sso` cookie made by the login app. Health holds no key to check
+it: it asks the login app (`GET /api/me` on its loopback door) and keeps each answer 15 seconds.
+While the login app restarts, a cookie it already said yes to keeps working: the owner's until
+the cookie expires, anyone else's for 5 minutes.
 
 ## Settings
 
@@ -14,8 +17,7 @@ Environment variables, e.g. in files the unit loads (see `vps-health.service`).
 | Setting | What it is |
 |---|---|
 | `BASE_DOMAIN` | Your domain (required): Health is `health.<domain>`, the sign-in `auth.<domain>` |
-| `ADMIN_USERNAME` | The owner's login name (required) |
-| `SSO_SIGNING_KEY` | The key the login app signs its cookies with (required) |
+| `AUTH_ME_URL` | Where the login app answers who is signed in (default `http://127.0.0.1:8209/api/me`) |
 | `PORT` | The dashboard's port (default 8200) |
 | `HEALTH_DIR` | Health's data folder (default `/opt/vps-health`) |
 | `DEPLOY_DIR` | Deploy's folder, where its app list is read (default `/opt/deploy`) |

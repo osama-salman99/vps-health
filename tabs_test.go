@@ -93,7 +93,7 @@ func TestEveryTabSaysWhenHealthCannotBeReached(t *testing.T) {
 		t.Error("dom.js does not tell Health's server not answering apart from no connection")
 	}
 	me, _ := fakeMe(t)
-	defer authz.SetForTest(signingKey, "owner", me)()
+	defer authz.SetForTest(me)()
 	mux := newMux(noTelemetry{})
 	for _, p := range []string{"/api/limits", "/api/claude", "/api/pi", "/api/hetzner"} {
 		if w := request(mux, "GET", p, nil, "*/*"); w.Code != http.StatusUnauthorized {
@@ -158,7 +158,7 @@ func TestFirstFrameFilesAreKeptUnderTheReleaseAddress(t *testing.T) {
 		}
 	}
 	me, _ := fakeMe(t)
-	defer authz.SetForTest(signingKey, "owner", me)()
+	defer authz.SetForTest(me)()
 	mux := newMux(noTelemetry{})
 	for _, p := range []string{"/spa.js", "/dom.js", "/tabs.css", "/brand.css", "/favicon.svg", "/favicon.png", "/islands.js"} {
 		if cc := request(mux, "GET", p+"?v=v9", nil, "*/*").Header().Get("Cache-Control"); cc != "private, max-age=31536000, immutable" {
@@ -247,7 +247,7 @@ func TestBareAddressesShowAtOnceAndCheckBehind(t *testing.T) {
 // cache: the fleet's rule for HTML (it said only "no-cache").
 func TestPagesArePrivateAndAlwaysChecked(t *testing.T) {
 	me, grant := fakeMe(t)
-	defer authz.SetForTest(signingKey, "owner", me)()
+	defer authz.SetForTest(me)()
 	viewer := cookie("vera")
 	grant(viewer, "vera", "health:view")
 	mux := newMux(noTelemetry{})

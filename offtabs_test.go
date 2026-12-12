@@ -25,7 +25,8 @@ func TestTabsThatAreNotSetUpAreGone(t *testing.T) {
 	if !strings.Contains(page, `href="/claude"`) {
 		t.Error("the Claude tab went too")
 	}
-	defer authz.SetForTest(signingKey, "owner", "http://127.0.0.1:1/api/me")()
+	me, _ := fakeMe(t)
+	defer authz.SetForTest(me)()
 	mux := newMux(nil)
 	for _, path := range []string{"/pi", "/api/pi", "/hetzner", "/api/hetzner"} {
 		r := httptest.NewRequest("GET", "https://health.example.test"+path, nil)

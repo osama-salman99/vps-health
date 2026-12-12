@@ -9,8 +9,6 @@ import (
 	"time"
 )
 
-const tKey = "unit-test-signing-key"
-
 func ok(w http.ResponseWriter, r *http.Request) { w.Write([]byte("handler ran")) }
 
 func testMux() *Mux {
@@ -27,7 +25,7 @@ func testMux() *Mux {
 }
 
 func cookieFor(user string) *http.Cookie {
-	return &http.Cookie{Name: CookieName, Value: Mint(tKey, "owner", user, time.Now().Add(time.Hour).Unix())}
+	return &http.Cookie{Name: CookieName, Value: TestCookie(user, time.Now().Add(time.Hour).Unix())}
 }
 
 func do(m http.Handler, method, target string, c *http.Cookie, accept string) *httptest.ResponseRecorder {
@@ -48,7 +46,7 @@ const html = "text/html,application/xhtml+xml"
 
 func TestAnonymousGetsTheLoginAsBefore(t *testing.T) {
 	f := newFakeAuth(t)
-	defer SetForTest(tKey, "owner", f.url())()
+	defer SetForTest(f.url())()
 	m := testMux()
 
 	w := do(m, "GET", "/builds?x=1", nil, html)
@@ -66,9 +64,9 @@ func TestAnonymousGetsTheLoginAsBefore(t *testing.T) {
 	}
 }
 
-// The owner gets everything from the cookie alone: osmosis-auth is not even running here.
-func TestOwnerNeedsNoNetwork(t *testing.T) {
-	defer SetForTest(tKey, "owner", "http://127.0.0.1:1/api/me")()
+// The owner, as osmosis-auth says, gets everything.
+func TestOwnerHasEverything(t *testing.T) {
+	defer SetForTest(newFakeAuth(t).url())()
 	m := testMux()
 	for _, c := range []struct{ method, path string }{{"GET", "/"}, {"GET", "/api/status"}, {"POST", "/api/redeploy/x"}, {"POST", "/api/status"}} {
 		if w := do(m, c.method, c.path, cookieFor("owner"), html); w.Code != http.StatusOK {
@@ -79,7 +77,7 @@ func TestOwnerNeedsNoNetwork(t *testing.T) {
 
 func TestGuestPrivileges(t *testing.T) {
 	f := newFakeAuth(t)
-	defer SetForTest(tKey, "owner", f.url())()
+	defer SetForTest(f.url())()
 	m := testMux()
 	viewer, deployer, lights := cookieFor("vera"), cookieFor("dan"), cookieFor("gus")
 	f.grant(viewer.Value, "vera", "health:view")
@@ -118,28 +116,29 @@ func TestGuestPrivileges(t *testing.T) {
 	}
 }
 
-// Someone osmosis-auth no longer knows (deleted, signed out everywhere) is told they have
-// no access, never sent back to the login, which would send them straight back here.
-func TestUnknownToAuthIsNoAccessNotALoop(t *testing.T) {
+// Someone osmosis-auth does not know (deleted, signed out everywhere) is not signed in
+// here either: the sign-in page agrees, so it shows the login instead of sending them back.
+func TestUnknownToAuthIsSignedOut(t *testing.T) {
 	f := newFakeAuth(t)
-	defer SetForTest(tKey, "owner", f.url())()
+	defer SetForTest(f.url())()
 	w := do(testMux(), "GET", "/", cookieFor("ghost"), html)
-	if w.Code != http.StatusForbidden || !strings.HasPrefix(w.Body.String(), "NO ACCESS PAGE") {
-		t.Fatalf("%d %q, want the no-access page", w.Code, w.Body.String())
+	if w.Code != http.StatusSeeOther || !strings.HasPrefix(w.Header().Get("Location"), "https://auth.example.test/?next=") {
+		t.Fatalf("%d to %q, want the sign-in redirect", w.Code, w.Header().Get("Location"))
+	}
+	if w := do(testMux(), "GET", "/api/status", cookieFor("ghost"), ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("api: %d, want 401", w.Code)
 	}
 }
 
-// Old cookies cannot cross: a v1 signature on a guest is nobody, a v2 on the owner is nobody.
-func TestWrongCookieVersionIsAnonymous(t *testing.T) {
+// A cookie that has expired or does not parse is nobody, and osmosis-auth is not asked.
+func TestExpiredOrBrokenCookieAsksNobody(t *testing.T) {
 	f := newFakeAuth(t)
-	defer SetForTest(tKey, "owner", f.url())()
-	exp := time.Now().Add(time.Hour).Unix()
-	v1Alice := &http.Cookie{Name: CookieName, Value: Mint(tKey, "alice", "alice", exp)} // signed as if alice were the owner
-	v2Owner := &http.Cookie{Name: CookieName, Value: Mint(tKey, "someone-else", "owner", exp)}
-	f.grant(v1Alice.Value, "alice", "health:view", "health:edit")
-	f.grant(v2Owner.Value, "owner", "health:view", "health:edit")
+	defer SetForTest(f.url())()
+	expired := &http.Cookie{Name: CookieName, Value: TestCookie("owner", time.Now().Add(-time.Second).Unix())}
+	broken := &http.Cookie{Name: CookieName, Value: "not-a-cookie"}
+	f.users[expired.Value] = `{"user":"owner","owner":true,"privileges":["*"]}`
 	m := testMux()
-	for name, c := range map[string]*http.Cookie{"v1 on a guest": v1Alice, "v2 on the owner": v2Owner} {
+	for name, c := range map[string]*http.Cookie{"expired": expired, "broken": broken} {
 		if w := do(m, "GET", "/api/status", c, ""); w.Code != http.StatusUnauthorized {
 			t.Errorf("%s: %d, want 401 as if not signed in", name, w.Code)
 		}
@@ -148,29 +147,48 @@ func TestWrongCookieVersionIsAnonymous(t *testing.T) {
 		}
 	}
 	if n := f.calls.Load(); n != 0 {
-		t.Errorf("osmosis-auth asked %d times about invalid cookies", n)
+		t.Errorf("osmosis-auth asked %d times about cookies that cannot be valid", n)
 	}
 }
 
-// osmosis-auth down from the start: guests get nothing, the owner everything.
-func TestAuthDownColdDeniesGuestsNotTheOwner(t *testing.T) {
+// osmosis-auth down from the start: nobody is signed in, the owner included.
+func TestAuthDownColdSignsNobodyIn(t *testing.T) {
 	f := newFakeAuth(t)
 	viewer := cookieFor("vera")
 	f.grant(viewer.Value, "vera", "health:view")
 	f.srv.Close()
-	defer SetForTest(tKey, "owner", f.url())()
+	defer SetForTest(f.url())()
 	m := testMux()
-	if w := do(m, "GET", "/api/status", viewer, ""); w.Code != http.StatusForbidden {
-		t.Errorf("guest with osmosis-auth down: %d, want 403", w.Code)
+	if w := do(m, "GET", "/api/status", viewer, ""); w.Code != http.StatusUnauthorized {
+		t.Errorf("guest with osmosis-auth down: %d, want 401", w.Code)
 	}
-	if w := do(m, "POST", "/api/redeploy/x", cookieFor("owner"), ""); w.Code != http.StatusOK {
-		t.Errorf("owner with osmosis-auth down: %d, want 200", w.Code)
+	if w := do(m, "POST", "/api/redeploy/x", cookieFor("owner"), ""); w.Code != http.StatusUnauthorized {
+		t.Errorf("owner with osmosis-auth down, never checked: %d, want 401", w.Code)
+	}
+}
+
+// osmosis-auth restarting: cookies it already said yes to keep working.
+func TestAuthDownKeepsCheckedCookies(t *testing.T) {
+	f := newFakeAuth(t)
+	viewer, owner := cookieFor("vera"), cookieFor("owner")
+	f.grant(viewer.Value, "vera", "health:view")
+	defer SetForTest(f.url())()
+	m := testMux()
+	do(m, "GET", "/api/status", viewer, "")
+	do(m, "GET", "/api/status", owner, "")
+	f.setFailing(true)
+	current().lookup.now = func() time.Time { return time.Now().Add(time.Minute) }
+	if w := do(m, "GET", "/api/status", viewer, ""); w.Code != http.StatusOK {
+		t.Errorf("guest a minute into an outage: %d, want 200", w.Code)
+	}
+	if w := do(m, "POST", "/api/redeploy/x", owner, ""); w.Code != http.StatusOK {
+		t.Errorf("owner a minute into an outage: %d, want 200", w.Code)
 	}
 }
 
 // A route that declares no valid privilege refuses everyone, the owner included.
 func TestRouteWithoutAValidPrivilegeRefusesEveryone(t *testing.T) {
-	defer SetForTest(tKey, "owner", "http://127.0.0.1:1/api/me")()
+	defer SetForTest(newFakeAuth(t).url())()
 	m := NewMux()
 	m.Route("/a", "", ok)
 	m.RouteRW("/b", View, "deploy", ok)
@@ -207,7 +225,7 @@ func TestRoutesListsWhatEachNeeds(t *testing.T) {
 // A private data reply is never kept by a browser or a cache unless its handler says otherwise:
 // /api/status, /api/claude and /api/limits sent no Cache-Control at all.
 func TestPrivateAPIRepliesAreNotStored(t *testing.T) {
-	defer SetForTest(tKey, "owner", "http://127.0.0.1:1/api/me")()
+	defer SetForTest(newFakeAuth(t).url())()
 	m := testMux()
 	m.Route("/api/kept", View, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
@@ -230,7 +248,7 @@ func TestPrivateAPIRepliesAreNotStored(t *testing.T) {
 // The way to the sign-in page is never kept either: a stored 303 on / would send a signed-in
 // visitor back to the login. Health's was the only private host without a cache header.
 func TestSignInRedirectIsNotStored(t *testing.T) {
-	defer SetForTest(tKey, "owner", "http://127.0.0.1:1/api/me")()
+	defer SetForTest(newFakeAuth(t).url())()
 	rec := do(testMux(), "GET", "/", nil, "text/html")
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("signed-out /: status %d, want 303", rec.Code)

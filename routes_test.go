@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -87,13 +88,12 @@ func TestEveryRouteDeclaresWhoMayUseIt(t *testing.T) {
 	}
 }
 
-const signingKey = "routes-test-signing-key"
-
 func cookie(user string) *http.Cookie {
-	return &http.Cookie{Name: authz.CookieName, Value: authz.Mint(signingKey, "owner", user, time.Now().Add(time.Hour).Unix())}
+	return &http.Cookie{Name: authz.CookieName, Value: authz.TestCookie(user, time.Now().Add(time.Hour).Unix())}
 }
 
-// fakeMe stands in for osmosis-auth's /api/me.
+// fakeMe stands in for osmosis-auth's /api/me: the owner for any cookie naming "owner",
+// whatever grant says for the others, and a 401 for the rest.
 func fakeMe(t *testing.T) (url string, grant func(c *http.Cookie, user string, privs ...string)) {
 	var mu sync.Mutex
 	users := map[string]string{}
@@ -104,6 +104,10 @@ func fakeMe(t *testing.T) (url string, grant func(c *http.Cookie, user string, p
 		if err == nil {
 			if body, ok := users[c.Value]; ok {
 				fmt.Fprint(w, body)
+				return
+			}
+			if raw, err := base64.URLEncoding.DecodeString(c.Value); err == nil && strings.HasPrefix(string(raw), "owner:") {
+				fmt.Fprint(w, `{"user":"owner","owner":true,"role":"osmosis","privileges":["*"]}`)
 				return
 			}
 		}
@@ -145,7 +149,7 @@ func concrete(pattern string) string {
 // with their CORS header, and every other /api/ route refuses a caller with no cookie.
 func TestOnlyFleetAndServicesAreOpenAPIs(t *testing.T) {
 	me, _ := fakeMe(t)
-	defer authz.SetForTest(signingKey, "owner", me)()
+	defer authz.SetForTest(me)()
 	mux := newMux(noTelemetry{})
 	for _, p := range []string{"/api/fleet", "/api/services"} {
 		w := request(mux, "GET", p, nil, "")
@@ -174,7 +178,7 @@ func TestOnlyFleetAndServicesAreOpenAPIs(t *testing.T) {
 // Every walled page sends a stranger to the sign-in, as before.
 func TestAnonymousPagesGoToTheSignIn(t *testing.T) {
 	me, _ := fakeMe(t)
-	defer authz.SetForTest(signingKey, "owner", me)()
+	defer authz.SetForTest(me)()
 	mux := newMux(noTelemetry{})
 	for _, p := range []string{"/", "/claude", "/pi", "/hetzner", "/events", "/no-such-page"} {
 		w := request(mux, "GET", p, nil, "text/html")
@@ -184,9 +188,10 @@ func TestAnonymousPagesGoToTheSignIn(t *testing.T) {
 	}
 }
 
-// The owner sees exactly what they saw before, with osmosis-auth not even there.
-func TestOwnerSeesEverythingWithoutOsmosisAuth(t *testing.T) {
-	defer authz.SetForTest(signingKey, "owner", "http://127.0.0.1:1/api/me")()
+// The owner sees exactly what they saw before.
+func TestOwnerSeesEverything(t *testing.T) {
+	me, _ := fakeMe(t)
+	defer authz.SetForTest(me)()
 	oldPath := push.Path
 	push.Path = filepath.Join(t.TempDir(), "push.json") // /api/push/key makes a key on first use
 	defer func() { push.Path = oldPath }()
@@ -205,7 +210,8 @@ func TestOwnerSeesEverythingWithoutOsmosisAuth(t *testing.T) {
 // Health only shows deploys now: every route that installed, retried or configured a
 // release has gone to Deploy, so an owner asking Health for one finds nothing there.
 func TestHealthCannotDeploy(t *testing.T) {
-	defer authz.SetForTest(signingKey, "owner", "http://127.0.0.1:1/api/me")()
+	me, _ := fakeMe(t)
+	defer authz.SetForTest(me)()
 	mux := newMux(noTelemetry{})
 	owner := cookie("owner")
 	for _, c := range []struct{ method, path string }{
@@ -221,7 +227,7 @@ func TestHealthCannotDeploy(t *testing.T) {
 
 func TestGuestsGetOnlyWhatTheyHold(t *testing.T) {
 	me, grant := fakeMe(t)
-	defer authz.SetForTest(signingKey, "owner", me)()
+	defer authz.SetForTest(me)()
 	mux := newMux(noTelemetry{})
 	viewer, deployer, lights, gone := cookie("vera"), cookie("dan"), cookie("gus"), cookie("ghost")
 	grant(viewer, "vera", "health:view")
@@ -243,7 +249,7 @@ func TestGuestsGetOnlyWhatTheyHold(t *testing.T) {
 		{"deployer", deployer, "POST", "/api/warnings-seen/nothing-by-this-name", 404}, // reached the handler
 		{"lights only", lights, "GET", "/api/limits", 403},
 		{"lights only", lights, "GET", "/api/fleet", 200},
-		{"unknown to osmosis-auth", gone, "GET", "/api/status", 403},
+		{"unknown to osmosis-auth", gone, "GET", "/api/status", 401},
 	}
 	for _, c := range cases {
 		if w := request(mux, c.method, c.path, c.c, ""); w.Code != c.code {
@@ -255,7 +261,7 @@ func TestGuestsGetOnlyWhatTheyHold(t *testing.T) {
 // Signed in with none of Health's privileges: the no-access page, never the sign-in.
 func TestNoAccessPage(t *testing.T) {
 	me, grant := fakeMe(t)
-	defer authz.SetForTest(signingKey, "owner", me)()
+	defer authz.SetForTest(me)()
 	lights := cookie("gus")
 	grant(lights, "gus", "home-control:lights")
 	w := request(newMux(noTelemetry{}), "GET", "/pi?tab=1", lights, "text/html,application/xhtml+xml")
