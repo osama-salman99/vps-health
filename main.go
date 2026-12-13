@@ -192,7 +192,7 @@ func main() {
 	}
 
 	// Bind loopback only: Caddy reverse-proxies health.<domain> to
-	// 127.0.0.1:8200 and the GitHub webhook arrives through Caddy too, so the
+	// 127.0.0.1:8200 (GitHub's webhook goes to Deploy, not here), so the
 	// service never needs a public interface. ufw already blocks the port; this
 	// makes the bind match that intent.
 	log.Println("vps-health listening on " + addr)
@@ -210,13 +210,12 @@ type telemetrySource interface {
 // the build if anything registers a route around it):
 //   - view: pages, reads and live feeds; any other method on them needs deploy, so a
 //     viewer can change nothing even where a handler does not check the method.
-//   - deploy: everything that changes state, and reading the deployer config, which
-//     holds its GitHub token and webhook secret.
+//   - edit: everything that changes state.
 //   - public: what was public before privileges (icons, the manifest, /version,
-//     brand.css, tabs.css, the shared scripts, the signed GitHub webhook, /logout, and the
+//     brand.css, tabs.css, the shared scripts, /logout, and the
 //     launcher's two cross-origin feeds /api/fleet and /api/services).
 //
-// The owner holds every privilege from the sign-in cookie alone, with no network call.
+// Who holds what is asked of the sign-in service (its /api/me), kept for a few seconds.
 func newMux(telemetry telemetrySource) *authz.Mux {
 	mux := authz.NewMux()
 	mux.NoAccessPage = serveNoAccess
