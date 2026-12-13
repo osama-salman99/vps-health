@@ -11,8 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/osama-salman99/vps-health/authz"
-
 	"github.com/osama-salman99/vps-health/site"
 )
 
@@ -254,25 +252,9 @@ func foreignOrigin(r *http.Request) bool {
 // SameOriginOnly is sameOriginOnly for other packages' mutating routes.
 func SameOriginOnly(w http.ResponseWriter, r *http.Request) bool { return sameOriginOnly(w, r) }
 
-// HandleLogout clears the shared cookie (global logout) and returns to the central login.
+// HandleLogout sends the browser to the sign-in service's own /logout, cookie and all. Clearing the
+// cookie here would sign out only this browser: the sign-in service must see the cookie to cancel
+// it, so a copy of it kept anywhere else stops working too.
 func HandleLogout(w http.ResponseWriter, r *http.Request) {
-	clearSSO(w, r)
-	http.Redirect(w, r, site.URL("auth", "/"), http.StatusSeeOther)
-}
-
-// The shared single-sign-on cookie, minted by osmosis-auth and checked in package authz.
-func ssoDomain() string { return "." + site.Domain() }
-
-// clearSSO expires the shared cookie on the parent domain (global logout).
-func clearSSO(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     authz.CookieName,
-		Value:    "",
-		Domain:   ssoDomain(),
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   authz.IsTLS(r),
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   -1,
-	})
+	http.Redirect(w, r, site.URL("auth", "/logout"), http.StatusSeeOther)
 }

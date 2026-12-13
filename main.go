@@ -273,7 +273,7 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	view("/api/push/key", push.HandleKey)
 	edit("/api/push/subscription", push.HandleSubscription)
 
-	// No local login — /logout clears the shared cookie and returns to the sign-in.
+	// No local login: /logout hands over to the sign-in service's own /logout, which ends the sign-in.
 	mux.Public("/logout", deploys.HandleLogout)
 
 	// The Claude Code telemetry page and its data feed.
