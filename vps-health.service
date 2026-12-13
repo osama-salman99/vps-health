@@ -7,7 +7,8 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=/opt/vps-health
-EnvironmentFile=/root/.secrets/admin-auth.env
+# BASE_DOMAIN only (not a secret); the sign-in service checks every cookie.
+EnvironmentFile=/etc/osmosis/site.env
 EnvironmentFile=-/root/.secrets/vps-health.env
 ExecStart=/opt/vps-health/vps-health
 Restart=always
