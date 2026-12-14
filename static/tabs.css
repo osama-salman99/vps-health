@@ -157,3 +157,25 @@ html { --z: 1; }
 @media (min-width: 2520px) and (min-height: 1400px) { html { zoom: 1.75; --z: 1.75; } }
 @media (min-width: 2880px) and (min-height: 1600px) { html { zoom: 2; --z: 2; } }
 @media (min-width: 3600px) and (min-height: 2000px) { html { zoom: 2.5; --z: 2.5; } }
+
+/* A phone on its side: read on the left, tap on the right, where the thumb is. The tabs become a rail at the right
+   edge, each with its name; the header is one thin line with the app's name; every page keeps its content clear of
+   the notch (--side-l) and of the rail (--side-r). Each page's own columns are in its own file. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
+  :root { --side-l:max(16px, env(safe-area-inset-left)); --side-e:max(12px, env(safe-area-inset-right));
+    --side-r:calc(var(--side-e) + 80px); --side-b:max(12px, env(safe-area-inset-bottom)); }
+  html header.console { position:sticky; top:0; flex-wrap:nowrap; height:44px; padding:0 var(--side-r) 0 var(--side-l); border-bottom-color:transparent; }
+  header.console .nav { position:fixed; z-index:40; right:var(--side-e); bottom:var(--side-b); width:66px; margin:0; flex:none;
+    flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:0; padding:3px; touch-action:none;
+    border-radius:23px; background:var(--tabbar-bg); border:1px solid var(--tabbar-edge); box-shadow:var(--tabbar-shadow);
+    -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%); }
+  .navpill { border-radius:20px; }
+  .navlink { flex:none; height:54px; margin:0; padding:0; flex-direction:column; gap:3px; border-radius:20px; }
+  .navlink::after { inset:0; }
+  .navlink.current, .navink, .navink > div { color:var(--brand-deep, #0B4A1C); }
+  .navlink svg, .navink svg { width:22px; height:22px; }
+  .navlab, .navink .navlab { display:block; font-size:11px; font-weight:600; line-height:13px; white-space:nowrap; text-align:center; }
+  html #page { margin-inline:calc(50% - 50vw); padding:8px var(--side-r) calc(var(--side-b) + 20px) var(--side-l);
+    -webkit-mask-image:linear-gradient(to bottom, transparent, #000 8px); mask-image:linear-gradient(to bottom, transparent, #000 8px); }
+  .reach { left:var(--side-l); right:var(--side-r); bottom:var(--side-b); }
+}

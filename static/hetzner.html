@@ -419,6 +419,24 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 .dp > small.save { color:var(--green); }
 @media (max-width:380px) { #deal-rows { grid-template-columns:minmax(0,1fr) auto auto auto; } .drow > span:nth-child(5) { display:none; }
   .drow > .dp { grid-column:4; } .drow > .dw { grid-column:1 / span 3; } }
+/* A phone on its side: the answer to read on the left, the islands to turn on the right, as tall as the screen. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
+  #page { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.08fr); gap:14px; align-items:start; }
+  .isl { margin-top:0; grid-column:2; grid-row:1; }
+  .h3d { aspect-ratio:auto; max-height:none; height:calc(100vh - 44px - 8px - 54px - var(--side-b)); height:calc(100dvh - 44px - 8px - 54px - var(--side-b)); }
+  .hwhen { width:auto; min-width:64px; }
+  .deal { margin-top:0; grid-column:1; grid-row:1; padding:12px 12px 4px; }
+  #deal-rows { grid-template-columns:auto auto minmax(0,1fr) auto; column-gap:10px; }
+  .drow > .dn { grid-column:1 / span 3; grid-row:1; }
+  .drow > .dp { grid-column:4; grid-row:1 / span 2; }
+  .drow > .dw { grid-column:1 / span 3; grid-row:2; }
+  .drow > span { grid-row:3; margin-top:6px; }
+  .drow > span:nth-child(5) { display:inline-flex; }
+}
+/* In a browser tab, shorter still: the city names without their distances, so none is pushed out of the picture. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1000px) and (max-height: 375px) {
+  .h3d .labels span.city small { display:none; }
+}
 </style>
 </head>
 <body>

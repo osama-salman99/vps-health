@@ -278,11 +278,14 @@ function navPill() {
   // drag-and-drop and steal the gesture.
   tabs.forEach(a => { a.draggable = false; });
 
-  const nearest = (x) => {
+  // A phone on its side stacks the tabs in a rail (tabs.css): there the pill is steered up and down.
+  const rail = () => tabs.length > 1 && tabs[1].offsetTop > tabs[0].offsetTop + 8;
+  const nearest = (x, y) => {
+    const up = rail();
     let best = cur, bestD = Infinity;
     for (const a of tabs) {
       const r = a.getBoundingClientRect();
-      const d = Math.abs(x - (r.left + r.width / 2));
+      const d = up ? Math.abs(y - (r.top + r.height / 2)) : Math.abs(x - (r.left + r.width / 2));
       if (d < bestD) { bestD = d; best = a; }
     }
     return best;
@@ -330,25 +333,30 @@ function navPill() {
 
   nav.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !e.isPrimary || gone()) return;
-    drag = { id: e.pointerId, x0: e.clientX, moved: false, over: cur };
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, over: cur };
   });
 
   nav.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.moved) {
       // A small wobble is still a tap.
-      if (Math.abs(e.clientX - drag.x0) < 8) return;
+      if (Math.abs(rail() ? e.clientY - drag.y0 : e.clientX - drag.x0) < 8) return;
       drag.moved = steering = true;
       nav.classList.add('steer', 'dragging');
       nav.classList.remove('hovering');
       try { nav.setPointerCapture(e.pointerId); } catch (_) {}
     }
-    const over = nearest(e.clientX);
+    const over = nearest(e.clientX, e.clientY);
     const w = over.offsetWidth;
     const first = tabs[0], last = tabs[tabs.length - 1];
     const min = first.offsetLeft, max = last.offsetLeft + last.offsetWidth - w;
-    const x = e.clientX - nav.getBoundingClientRect().left - w / 2;
-    pillAt(pill, Math.max(min, Math.min(max, x)), parseFloat(pill.style.top), w, parseFloat(pill.style.height));
+    if (rail()) {
+      const h = over.offsetHeight, y = e.clientY - nav.getBoundingClientRect().top - h / 2;
+      pillAt(pill, over.offsetLeft, Math.max(first.offsetTop, Math.min(last.offsetTop + last.offsetHeight - h, y)), w, h);
+    } else {
+      const x = e.clientX - nav.getBoundingClientRect().left - w / 2;
+      pillAt(pill, Math.max(min, Math.min(max, x)), parseFloat(pill.style.top), w, parseFloat(pill.style.height));
+    }
     if (over !== drag.over) { drag.over = over; light(over); }
   });
 
