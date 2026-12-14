@@ -317,7 +317,8 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 
 /* A tablet or computer puts the Pi and the internet side by side under the picture. */
 @media (min-width:720px) {
-  #page { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-content:start; }
+  /* Rows as tall as their cards: a plain auto row squeezed "About this Pi" to a thin strip on a tablet on its side. */
+  #page { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-auto-rows:max-content; gap:10px; align-content:start; }
   #page > * + * { margin-top:0; }
   #home, #about { grid-column:1 / -1; }
 }
