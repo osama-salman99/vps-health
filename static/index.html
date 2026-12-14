@@ -701,6 +701,13 @@ body.scrolling .c-ring circle { transition:none; }
   .c-claude { gap:10px; padding:9px 10px; }
   .c-ring { width:50px; height:50px; }
   .c-q { column-gap:8px; row-gap:4px; }
+  /* "8m 58s" and "4h 59m" ran into the arrow: the whole row is the button, so the arrow goes. */
+  .c-claude .chev { display:none; }
+  .c-claude { gap:10px; padding:12px 8px 12px 10px; }
+  .c-ring { width:52px; height:52px; }
+  .c-q { column-gap:6px; font-size:.95em; }
+  .c-qk { font-size:.76rem; }
+  .c-q > :nth-child(3n) { font-size:.74rem; letter-spacing:-.02em; }
   .live h4 { display:none; }   /* the card is named for a screen reader; the figures need the line */
   .live .lg { font-size:.8rem; }
   .app .nm { max-width:calc(100% + 18px); }
