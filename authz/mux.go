@@ -164,9 +164,15 @@ func AuthURL(r *http.Request) string {
 	return site.URL("auth", "/?next=") + url.QueryEscape(thisURL(r))
 }
 
+// headerTimeout is how long a connection may take to send a whole request header.
+var headerTimeout = 5 * time.Second
+
 // Serve serves m on ln, as http.Serve does.
 func Serve(ln net.Listener, m *Mux) error {
-	return (&http.Server{Handler: m}).Serve(ln)
+	// No WriteTimeout or ReadTimeout: a live feed and a slow download of a big page must
+	// not be cut off. Headers and idle connections are bounded, so a stalled visitor
+	// cannot hold connections open for ever.
+	return (&http.Server{Handler: m, ReadHeaderTimeout: headerTimeout, IdleTimeout: 2 * time.Minute}).Serve(ln)
 }
 
 // NewServer is an http.Server for addr serving m; set its timeouts before starting it.
