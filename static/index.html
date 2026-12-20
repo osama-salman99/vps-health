@@ -317,6 +317,8 @@ body.scrolling .ring .bar i { transition:none; }
 /* A name may reach 6px past its cell on each side, so "Home Control" fits at phone width; narrower screens end it in "…". */
 .app .nm { font-size:.6875rem; font-weight:600; color:var(--ink-soft); max-width:calc(100% + 12px); white-space:nowrap;
   overflow:hidden; text-overflow:ellipsis; letter-spacing:-.02em; }
+/* On the narrowest phones two long names side by side ran into each other: there each keeps to its own cell. */
+@media (max-width:374.98px) { .app .nm { max-width:calc(100% - 3px); } }
 /* state marks: calm says nothing; a problem rings the tile and wears a badge */
 .app.down .tile { box-shadow:0 0 0 2.5px var(--red-solid), 0 6px 18px -6px rgba(240,68,56,.55); }
 .app.down .tile img { opacity:.45; filter:grayscale(.6); }
