@@ -423,7 +423,7 @@ export function mount(stage) {
     syncTime(w);
     // Islands that arrive after the card was shown (opened straight on the tab) fade in, not pop.
     if (m.fade) { m.fade = false; if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
-      for (const el of [renderer.domElement, labelsEl]) el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' }); }
+      for (const el of [renderer.domElement, labelsEl]) el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' }); }
     if (!w.orbit.touched) w.orbit.autoUntil = performance.now() + 7000;
     clearSel();
     m.note(lost ? 'The 3D view stopped. Reload the page to bring it back.' : '');

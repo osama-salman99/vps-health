@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank frame in the wrong colour while it opens. -->
-<style>html{background:#0e1411}@media (prefers-color-scheme: light){html{background:#f3f7f4}}</style>
+<style>html{background:#0e1411}@media (prefers-color-scheme: light){html{background:#dceae0}}</style>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
 <!-- The shared scripts come from the site's main domain: this page's address without its first part
      (app.example.org loads them from example.org). The page works without them. -->
@@ -26,287 +26,23 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <link rel="stylesheet" href="/brand.css">
 <link rel="stylesheet" href="/tabs.css">
 <style>
-  :root {
-    --bg:#0d1117; --panel:#161b22; --panel2:#1c2129; --line:#30363d; --line-soft:#21262d;
-    --ink:#e6edf3; --soft:#c9d1d9; --faint:#8b949e;
-    --blue:#58a6ff; --green:#3fb950; --amber:#d29922; --red:#f85149; --pink:#f778ba; --cyan:#39c5cf;
-    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
-  }
-  * { box-sizing:border-box; }
-  body {
-    margin:0; background:var(--bg); color:var(--ink);
-    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-    padding:22px 18px 60px; max-width:1120px; margin-inline:auto;
-  }
-  a { color:inherit; }
-  .top { display:flex; align-items:center; gap:12px; margin-bottom:4px; }
-  .back {
-    font-size:.8rem; text-decoration:none; color:var(--faint);
-    border:1px solid var(--line); border-radius:7px; padding:4px 10px; white-space:nowrap;
-  }
-  @media (hover: hover) and (pointer: fine) {
-      .back:hover { border-color:var(--faint); color:var(--ink); }
-  }
-  .back:active { border-color:var(--faint); color:var(--ink); transition-duration: 60ms; }
-  h1 { font-size:1.15rem; margin:0; font-weight:650; flex:1; }
-  h1 .dot { color:var(--pink); }
-  .sub { color:var(--faint); font-size:.8rem; margin:2px 0 20px; }
-  h2 { font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:var(--faint); font-weight:650; margin:26px 0 11px; }
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1160px; padding:0 var(--gut); color:var(--ink); background:var(--ground);
+  font:15px/1.5 var(--sans); -webkit-font-smoothing:antialiased; }
+@media (min-width:1120px) { body { max-width:none; } }   /* the page fills the width, up to the sides the header keeps */
 
-  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
-  .kpi { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
-  .kpi .n { font-size:1.5rem; font-weight:680; font-variant-numeric:tabular-nums; }
-  .kpi .l { color:var(--faint); font-size:.76rem; margin-top:2px; }
-  /* The cost is a sum over the replies we still hold, not an all-time figure, so
-     the card carries its own start date — three short words on the card beat a
-     sentence underneath it, which nobody reads. The full window is in the
-     card's tooltip. */
-  .kpi .since { color:var(--faint); opacity:.75; font-size:.7rem; margin-top:3px; }
-
-  /* Recent replies gained two columns (which session, and at what effort), so on
-     a phone the table now scrolls sideways. Source is "main" on nearly every row
-     — hide that one column at phone width so the figures people actually read
-     stay on screen. */
-  @media (max-width:560px) {
-    table.rt tr > *:nth-child(5) { display:none; }
-    table.rt th, table.rt td { padding-left:8px; padding-right:8px; }
-  }
-
-  /* Time per request: these card titles are sentences, not bucket names. On a
-     phone the table keeps when, which session, replies and the total. */
-  .bk.rq .name { text-transform:none; }
-  @media (max-width:560px) {
-    table.rq tr > *:nth-child(3), table.rq tr > *:nth-child(5) { display:none; }
-    table.rq th, table.rq td { padding-left:8px; padding-right:8px; }
-    table.rs tr > *:nth-child(2), table.rs tr > *:nth-child(3) { display:none; }
-    table.rs th, table.rs td { padding-left:8px; padding-right:8px; }
-  }
-
-  .buckets { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; }
-  .bk { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 15px; }
-  .bk .h { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:9px; }
-  .bk .name { font-weight:680; font-size:.95rem; text-transform:capitalize; }
-  .bk .rng { color:var(--faint); font-size:.72rem; }
-  .bk .big { font-size:2rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
-  .bk .big small { font-size:.9rem; color:var(--faint); font-weight:600; }
-  .bar { height:7px; background:var(--line-soft); border-radius:4px; overflow:hidden; margin:11px 0 9px; }
-  .bar i { display:block; height:100%; background:var(--blue); border-radius:4px; transition:width .5s ease; }
-  .bk .pp { display:flex; flex-wrap:wrap; gap:8px 15px; color:var(--faint); font-size:.76rem; }
-  .bk .pp b { color:var(--soft); font-variant-numeric:tabular-nums; }
-
-  .windows { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
-  .win { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 15px; }
-  .win .h { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:8px; }
-  .win .lab { font-weight:680; font-size:.95rem; }
-  .win .lab small { color:var(--faint); font-weight:600; font-size:.72rem; margin-left:6px; }
-  .win .big { font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
-  .win .big small { font-size:.85rem; color:var(--faint); font-weight:600; }
-  .win .brk { display:flex; gap:14px; color:var(--faint); font-size:.76rem; margin-top:11px; flex-wrap:wrap; }
-  .win .brk b { color:var(--soft); font-variant-numeric:tabular-nums; }
-  .win .pbar { height:8px; background:var(--line-soft); border-radius:5px; overflow:hidden; margin:12px 0 7px; }
-  .win .pbar i { display:block; height:100%; border-radius:5px; transition:width .5s ease,background .3s ease; }
-  .win .pbar i.g { background:var(--green); }
-  .win .pbar i.y { background:var(--amber); }
-  .win .pbar i.r { background:var(--red); }
-  .win .spent { display:flex; justify-content:space-between; gap:10px; font-size:.78rem; color:var(--faint); }
-  .win .spent b { color:var(--ink); font-variant-numeric:tabular-nums; }
-  .win .lab { display:inline-flex; align-items:center; }
-  .lpill { font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:20px; font-weight:700; white-space:nowrap; }
-  .lpill.ok { background:rgba(63,185,80,.15); color:var(--green); }
-  .lpill.warning { background:rgba(210,153,34,.16); color:var(--amber); }
-  .lpill.rejected { background:rgba(248,81,73,.16); color:var(--red); }
-  .badge { font-size:.6rem; text-transform:uppercase; letter-spacing:.05em; color:var(--faint);
-           border:1px solid var(--line); border-radius:20px; padding:1px 7px; margin-left:7px; font-weight:600; }
-  .note code { font-family:var(--mono); font-size:.9em; background:var(--panel2); padding:1px 4px; border-radius:4px; }
-  .note { color:var(--faint); font-size:.74rem; margin:9px 2px 0; line-height:1.55; }
-
-  table { width:100%; border-collapse:collapse; font-size:.83rem; }
-  .wrap { overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
-  th { text-align:left; color:var(--faint); font-weight:600; font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;
-       padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  td { padding:8px 12px; border-bottom:1px solid var(--line-soft); white-space:nowrap; font-variant-numeric:tabular-nums; }
-  tr:last-child td { border-bottom:none; }
-  td.model, td.tool { font-family:var(--mono); font-size:.78rem; }
-  .mut { color:var(--faint); }
-  .mbar { position:relative; }
-  .mbar i { position:absolute; left:0; top:0; bottom:0; background:rgba(88,166,255,.14); }
-  .mbar span { position:relative; }
-
-  .empty { background:var(--panel); border:1px dashed var(--line); border-radius:10px; padding:28px; text-align:center; color:var(--faint); }
-  .empty b { color:var(--ink); }
-  .foot { margin-top:30px; color:var(--faint); font-size:.74rem; }
-  @media (prefers-color-scheme:light){
-    :root{ --bg:#f6f8fa; --panel:#fff; --panel2:#f0f3f6; --line:#d0d7de; --line-soft:#eaeef2;
-           --ink:#1f2328; --soft:#424a53; --faint:#656d76; }
-  }
-
-</style>
-
-<style>
-/* ============================================================
-   Redesign layer — "instrument panel" console (shared identity)
-   Warm-neutral ink, one aqua signal accent, mono-forward
-   readouts, one header shared across every page. Dark, committed.
-   ============================================================ */
-:root {
-  --bg:#f6f9f7; --bg-2:#f1f5f2;
-  --panel:#ffffff; --panel2:#eef3f0; --panel-2:#eef3f0;
-  --line:#e4e9e5; --line-soft:#eef2ef;
-  --ink:#17211b; --soft:#55635b; --faint:#667469;
-  --blue:#2f6fed; --green:#0f9e58; --amber:#bd7d10; --red:#dc2f36;
-  --pink:#c9459a; --cyan:#0f9e58;
-  --signal:#0f9e58; --signal-bg:rgba(16,179,100,.12);
-  --r:14px;
-}
-body {
-  background:
-    radial-gradient(1200px 320px at 50% -140px, rgba(16,179,100,.05), transparent 70%),
-    var(--bg);
-  padding:0 18px 72px; max-width:1160px;
-}
-
-/* ---- shared console header ---- */
+/* ---- the shared header ---- */
 header.console {
-  position:sticky; top:0; z-index:30;
-  margin:0 calc(50% - 50vw / var(--z, 1)) 22px; padding:12px max(18px, calc(50vw / var(--z, 1) - 560px));
+  position:relative; z-index:30; flex:none;
+  margin:0 calc(50% - 50vw / var(--z, 1)); padding:12px max(var(--gut), calc(50vw / var(--z, 1) - 560px));
   display:flex; align-items:center; gap:14px; flex-wrap:wrap;
-  background:#ffffff;
-  -webkit-backdrop-filter:none; backdrop-filter:none;
-  border-bottom:1px solid var(--line);
+  background:var(--bar); border-bottom:1px solid var(--line);
 }
-header.console::after {
-  content:""; position:absolute; inset:0; pointer-events:none;
-  background:repeating-linear-gradient(180deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px);
-  -webkit-mask:linear-gradient(180deg,#000,transparent); mask:linear-gradient(180deg,#000,transparent);
-}
-.wordmark { display:flex; align-items:center; text-decoration:none;
-  font-family:var(--mono); font-size:.98rem; letter-spacing:-.01em; }
-
-/* ---- page title ---- */
-.pagehead { margin:24px 2px 4px; }
-.pagehead h1 { font-size:1.5rem; font-weight:680; letter-spacing:-.015em; margin:0; }
-.sub { color:var(--faint); font-size:.84rem; margin:5px 0 0; }
-
-/* ---- eyebrows + surfaces ---- */
-h2 { font-family:var(--mono); letter-spacing:.12em; color:var(--faint);
-  display:flex; align-items:center; gap:8px; }
-h2::before { content:""; width:11px; height:2px; background:var(--signal); border-radius:2px;
-  box-shadow:0 0 8px rgba(16,179,100,.55); flex:none; }
-.kpi, .bk, .win, .wrap, .empty { border-radius:var(--r); }
-.kpi, .bk, .win, .panel { box-shadow:0 1px 2px rgba(20,45,32,.05); }
-.kpi .n, .bk .big, .win .big, .kpi .l { font-family:var(--mono); }
-.kpi .n { letter-spacing:-.02em; }
-.kpi .l, .bk .rng { color:var(--faint); }
-
-
-/* window quota bars */
-.win .pbar i.g { background:var(--green); }
-.win .pbar i.y { background:var(--amber); }
-.win .pbar i.r { background:var(--red); }
-.lpill.ok { background:var(--green-bg,rgba(70,198,106,.15)); color:var(--green); }
-.lpill.warning { background:rgba(224,168,58,.16); color:var(--amber); }
-.lpill.rejected { background:rgba(242,86,74,.16); color:var(--red); }
-.badge { border-color:var(--line); color:var(--faint); }
-
-/* tables */
-th { font-family:var(--mono); letter-spacing:.06em; color:var(--faint); }
-.mbar i { background:rgba(16,179,100,.13); }
-.note code { background:var(--panel2); }
-
-.foot { color:var(--faint); font-family:var(--mono); }
-</style>
-
-<style>
-/* ============================================================
-   Fresh "health app" restyle — friendly light look
-   ============================================================ */
-:root{
-  color-scheme:light;
-  --bg:#f3f7f4; --bg-2:#e9f0ec; --panel:#ffffff; --panel2:#f1f6f2; --panel-2:#f1f6f2;
-  --line:#e6ede8; --line-soft:#eef3f0;
-  --ink:#12241a; --soft:#53625a; --ink-soft:#53625a; --faint:#61706a; --ink-faint:#61706a;
-  --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */ --green-bg:#e8f8ec;
-  --amber:#945600; --amber-solid:#f5a524; --amber-bg:#fdf1de;
-  --red:#c4271b; --red-solid:#f04438; --red-bg:#fdecea;
-  --blue:#2563eb; --blue-solid:#3b82f6; --blue-bg:#e9f1fe;
-  --pink:#c9459a; --cyan:#0d9488; --signal:#187c32;
-  --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
-  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --shadow:0 1px 2px rgba(18,40,28,.05), 0 8px 24px -12px rgba(18,40,28,.14);
-  --r:16px;
-}
-body{ background:
-  radial-gradient(900px 380px at 88% -120px,#e3f3ea,transparent 70%),
-  radial-gradient(760px 320px at 6% -80px,#eaf2fb,transparent 70%),
-  var(--bg); color:var(--ink); font-family:var(--sans); }
-header.console{ background:#ffffff;
-  -webkit-backdrop-filter:none; backdrop-filter:none; border-bottom:1px solid var(--line); }
-header.console::after{ display:none; }
-.wordmark{ display:flex; align-items:center; gap:9px; text-decoration:none; font-family:var(--display); font-size:1.06rem; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
+.wordmark { display:flex; align-items:center; gap:9px; text-decoration:none; font-family:var(--display); font-size:var(--t4); font-weight:700; line-height:26px; letter-spacing:-.015em; color:var(--ink); }
 .wordmark .mk { width:34px; height:34px; margin:-4px -2px -4px -4px; flex:none; background:var(--brand-ink, #187C32);
   -webkit-mask:url(/favicon.svg) center / contain no-repeat; mask:url(/favicon.svg) center / contain no-repeat; }
-.wordmark { font-size:1.2rem; line-height:26px; letter-spacing:-.015em; }   /* Health's own logo (the one favicon.svg) and its name */
-.pill{ border:1px solid var(--line); box-shadow:var(--shadow); font-weight:600; }
-.pill.live{ color:var(--green); } .pill.live .lamp{ background:var(--green-solid); box-shadow:0 0 0 3px rgba(52,199,89,.2); }
-.pagehead h1{ font-family:var(--display); font-weight:770; letter-spacing:-.02em; }
-.sub{ color:var(--soft); }
-h2{ font-family:var(--display); font-weight:700; font-size:1.05rem; letter-spacing:-.01em; color:var(--ink); text-transform:none; }
-h2::before{ display:none !important; }
-.kpi,.bk,.win,.wrap,.empty{ border-radius:var(--r); box-shadow:var(--shadow); border-color:var(--line); }
-.kpi .n,.bk .big,.win .big{ font-family:var(--display); }
-.kpi .l,.bk .rng{ color:var(--faint); }
-/* One colour for all three bars. The bar length already encodes the value and the
-   card title carries the identity, so a second encoding would only spend a hue on
-   what is already shown — and the old amber "high" read as a warning when a slow
-   reply is simply a bigger task. Amber and red stay reserved for the quota bars,
-   where they actually mean something. */
-.bk .bar i{ background:var(--green-solid); }
-.win .pbar i.g{ background:var(--green-solid); } .win .pbar i.y{ background:var(--amber-solid); } .win .pbar i.r{ background:var(--red-solid); }
-.lpill.ok{ color:var(--green); background:var(--green-bg); } .lpill.warning{ color:var(--amber); background:var(--amber-bg); } .lpill.rejected{ color:var(--red); background:var(--red-bg); }
-.mbar i{ background:rgba(52,199,89,.13); }
-.bar i{ background:var(--green-solid); }
-.foot{ color:var(--faint); font-family:var(--sans); }
-
-/* Two short tables side by side instead of stacked — they are narrow enough that
-   stacking them wasted the right half of the page and pushed everything down. */
-.duo{ display:grid; grid-template-columns:1fr 1fr; gap:0 22px; align-items:start; }
-.duo > div > h2{ margin-top:26px; }
-@media (max-width:719px){ .duo{ grid-template-columns:1fr; gap:0; } }
-@media (min-width:1120px){ body{ max-width:none; } }   /* the page fills the width, up to the 18px sides the header keeps */
-
-/* A row count sits with the heading rather than in a sentence beneath it. */
-h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:var(--faint);
-  background:var(--panel2); border-radius:999px; padding:2px 9px; margin-left:9px; letter-spacing:0; }
-
-/* The one-line quota note reads as a caption, not a paragraph. */
-.note{ font-size:.75rem; margin-top:10px; }
-.note [title]{ cursor:help; border-bottom:1px dotted #b9c6bf; padding-bottom:1px; }
-/* When the phone is set to dark: the same dashboard at night. Near-black green panels, light
-   ink, and the status colours lifted a shade so they read on dark. The service hues and the
-   charts' series colours are mid-tones that work on both, so they stay. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme:dark;
-    --bg:#0e1411; --bg-2:#131b17; --panel:#161e1a; --panel-2:#1c2621; --panel2:#1c2621;
-    --line:#26312b; --line-soft:#1f2924;
-    --ink:#e4ede7; --ink-soft:#a2b1a8; --soft:#a2b1a8; --ink-faint:#85948b; --faint:#85948b;
-    --green:var(--brand-ink); --green-bg:rgba(52,199,89,.15);
-    --amber:#f2b04f; --amber-bg:rgba(245,165,36,.15);
-    --red:#ff7a6e; --red-bg:rgba(240,68,56,.15);
-    --blue:#7aa7ff; --blue-bg:rgba(59,130,246,.16);
-    --pink:#e67fc0; --cyan:#3cc4b6; --signal:#30d158;
-    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
-    --shadow-lift:0 2px 6px rgba(0,0,0,.35), 0 16px 32px -14px rgba(0,0,0,.7);
-  }
-  body { background:
-      radial-gradient(900px 380px at 88% -120px, rgba(52,199,89,.10), transparent 70%),
-      radial-gradient(760px 320px at 6% -80px, rgba(59,130,246,.08), transparent 70%),
-      var(--bg); }
-  header.console { background:#0e1411; }
-  .note [title] { border-bottom-color:#4a5850; }
-}
   /* ---------- Hetzner's servers as islands (drawn by /islands.js) ---------- */
-  .isl { margin-top:18px; border:1px solid var(--line); border-radius:16px; background:var(--panel); overflow:hidden; }
+  .isl { border:1px solid var(--line); border-radius:var(--r3); background:var(--panel); box-shadow:var(--shadow); overflow:hidden; }
   .h3d { position:relative; width:100%; aspect-ratio:4/3; max-height:calc(72vh / var(--z, 1)); touch-action:none; cursor:grab; overflow:hidden;
     background:radial-gradient(120% 90% at 50% 25%, var(--panel) 0%, var(--panel2) 100%); }
   .h3d.grabbing { cursor:grabbing; }
@@ -316,46 +52,45 @@ h2 .hcount{ font-family:var(--sans); font-size:.72rem; font-weight:600; color:va
      on every frame that is drawn. A hidden copy is used to measure them before the first framing. */
   .h3d .labels { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
   .h3d .labels.measure { visibility:hidden; }
-  .h3d .labels span { position:absolute; left:0; top:0; transform:translate(-50%,-50%); white-space:nowrap; font-size:11px; font-weight:600;
+  .h3d .labels span { position:absolute; left:0; top:0; transform:translate(-50%,-50%); white-space:nowrap; font-size:var(--t1); font-weight:600;
     color:var(--faint); text-shadow:0 0 3px var(--panel), 0 0 3px var(--panel), 0 0 8px var(--panel); will-change:transform; }
-  .h3d .labels span.city { color:var(--soft); font-size:11px; opacity:.9; }
-  .h3d .labels span.city small { display:block; font-weight:500; color:var(--faint); font-size:11px; }
-  .h3d .labels span.ours { color:var(--green); font-weight:700; font-size:12px; }
-  .h3d .labels span.city.ours { font-size:11px; }   /* our city: green and bold, but no bigger than the rest */
+  .h3d .labels span.city { color:var(--soft); font-size:var(--t1); opacity:.9; }
+  .h3d .labels span.city small { display:block; font-weight:600; color:var(--faint); font-size:var(--t1); }
+  .h3d .labels span.ours { color:var(--green); font-weight:700; font-size:var(--t2); }
+  .h3d .labels span.city.ours { font-size:var(--t1); }   /* our city: green and bold, but no bigger than the rest */
   .h3d .labels span.hide { display:none; }
   .h3d .tip { position:absolute; left:0; top:0; pointer-events:none; display:none; max-width:calc(100% - 16px);
-    padding:7px 11px; border-radius:12px; font-size:12px; line-height:1.4; color:var(--ink);
+    padding:7px 11px; border-radius:var(--r2); font-size:var(--t2); line-height:1.4; color:var(--ink);
     background:color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
     border:1px solid var(--line); box-shadow:0 6px 18px rgba(0,0,0,.18); }
-  .h3d .tip b { font-weight:650; }
+  .h3d .tip b { font-weight:600; }
   .h3d .tip .row { display:flex; flex-wrap:wrap; column-gap:.85em; color:var(--soft); }   /* facts spaced apart, no separator glyph */
   .h3d .note { position:absolute; inset:0; display:none; place-items:center; padding:20px; text-align:center;
-    background:var(--panel); color:var(--soft); font-size:14px; }
+    background:var(--panel); color:var(--soft); font-size:var(--t3); }
   .h3d .note.on { display:grid; }
   /* ---------- the islands through time ---------- */
   .hist { display:flex; align-items:center; gap:6px; padding:4px 14px 4px 6px; border-top:1px solid var(--line); }
   .hplay { flex:none; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:none; color:var(--green);
     display:grid; place-items:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .hplay svg { width:34px; height:34px; padding:8px; border-radius:50%; background:var(--green-bg); fill:currentColor;
-    transition:transform .15s ease, background-color .15s ease; }
+    transition:transform var(--ms-quick) var(--ease), background-color var(--ms-quick) var(--ease); }
   .hplay path { display:none; }
   .hplay[data-mode="play"] .i-play, .hplay[data-mode="pause"] .i-pause, .hplay[data-mode="replay"] .i-replay { display:block; }
-  .hplay:active svg { transform:scale(.9); transition-duration:60ms; }
+  .hplay:active svg { transform:scale(.9); transition-duration:var(--ms-press); }
   @media (hover: hover) and (pointer: fine) { .hplay:hover svg { background:color-mix(in srgb, var(--green-bg) 70%, var(--green) 14%); } }
-  .htrack { position:relative; flex:1; min-width:0; height:44px; touch-action:none; cursor:pointer; outline:none; border-radius:10px; }
+  .htrack { position:relative; flex:1; min-width:0; height:44px; touch-action:none; cursor:pointer; outline:none; border-radius:var(--r2); }
   .htrack:focus-visible { box-shadow:0 0 0 2px var(--green); }
-  .hrail { position:absolute; left:14px; right:14px; top:50%; height:4px; margin-top:-2px; border-radius:2px; background:var(--line); overflow:hidden; }
+  .hrail { position:absolute; left:14px; right:14px; top:50%; height:4px; margin-top:-2px; border-radius:2px; background:var(--track); overflow:hidden; }
   .hrail i { position:absolute; inset:0; background:var(--green-solid); transform-origin:left center; transform:scaleX(1); }
   .hticks i { position:absolute; top:50%; width:4px; height:4px; margin:-2px 0 0 -2px; border-radius:50%; background:var(--panel); opacity:.85; pointer-events:none; }
   .hthumb { position:absolute; left:3px; top:50%; width:22px; height:22px; margin-top:-11px; border-radius:50%; background:#fff;
-    box-shadow:0 0 0 .5px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.28); transition:width .15s ease, height .15s ease, margin .15s ease; }
+    box-shadow:0 0 0 .5px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.28); transition:width var(--ms-quick) var(--ease), height var(--ms-quick) var(--ease), margin var(--ms-quick) var(--ease); }
   .hist.drag .hthumb { width:26px; height:26px; margin:-13px 0 0 -2px; }
   .hwhen { flex:none; display:flex; align-items:center; justify-content:flex-end; gap:5px; width:114px;
-    font-size:12px; font-weight:600; color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
+    font-size:var(--t2); font-weight:600; color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
   .hwhen svg { width:14px; height:14px; fill:none; stroke:var(--faint); stroke-width:2; stroke-linecap:round; }
   .hist.one .hplay, .hist.one .htrack { opacity:.4; pointer-events:none; }
   @media (prefers-reduced-motion: reduce) { .hthumb, .hplay svg { transition:none; } }
-/* Six tabs fit on one line on a phone only with tighter spacing. */
 /* The tabs are icons (nav.js draws them). Builds and configs live in Deploy. */
 .wordmark { position:relative; }
 .wordmark::before { content:''; position:absolute; inset:-9px 0; } /* 44pt tall to a finger */
@@ -376,7 +111,6 @@ body { height:calc(100vh / var(--z, 1)); height:calc(100dvh / var(--z, 1)); over
    scroll bar runs beside the content, not the whole dashboard. #page spans the full window width
    (negative margins, matching padding) so it scrolls from anywhere across the screen; its scroll
    bar is hidden, and swiping or the wheel still scrolls it. */
-header.console { flex:none; position:relative; margin-bottom:0; }
 /* As an iPhone home-screen app, iOS 27 blurs the top ~98pt of the screen on its own; start the
    header lower so the name and tabs sit below that band, as Transport does. */
 @media (display-mode:standalone) and (orientation:portrait) {
@@ -384,7 +118,7 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 }
 #page {
   flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;
-  margin:0 calc(50% - 50vw / var(--z, 1)); padding:22px calc(50vw / var(--z, 1) - 50%) calc(72px + env(safe-area-inset-bottom));
+  margin:0 calc(50% - 50vw / var(--z, 1)); padding:16px calc(50vw / var(--z, 1) - 50%) calc(72px + env(safe-area-inset-bottom));
   /* Rows fade out under the header instead of being cut off at a hard line. */
   -webkit-mask-image:linear-gradient(to bottom, transparent, #000 14px);
   mask-image:linear-gradient(to bottom, transparent, #000 14px);
@@ -392,10 +126,10 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 #page::-webkit-scrollbar{display:none}
 
 /* ---- the deal card: the islands' answer in words, for the check on show ---- */
-.deal { margin-top:10px; border:1px solid var(--line); border-radius:16px; background:var(--panel); padding:12px 14px 4px; }
+.deal { margin-top:var(--gap); border:1px solid var(--line); border-radius:var(--r3); background:var(--panel); box-shadow:var(--shadow); padding:12px 14px 4px; }
 .deal[hidden] { display:none; }
 .dv { display:flex; }
-.dst { display:inline-flex; align-items:center; gap:6px; padding:5px 11px 5px 8px; border-radius:999px; font-size:.84rem; font-weight:700; }
+.dst { display:inline-flex; align-items:center; gap:6px; padding:5px 11px 5px 8px; border-radius:999px; font-size:var(--t2); font-weight:700; }
 .dst svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
 .dst.ok { color:var(--green); background:var(--green-bg); }
 .dst.warn { color:var(--amber); background:var(--amber-bg); }
@@ -405,24 +139,24 @@ header.console { flex:none; position:relative; margin-bottom:0; }
 .drow > .dp { padding-left:4px; grid-column:5; grid-row:1 / span 2; }
 .drow > .dw { grid-column:1 / span 4; grid-row:2; }
 .drow + .drow { border-top:1px solid var(--line-soft); }
-.dn { display:block; min-width:0; font-family:var(--display); font-size:1rem; font-weight:720; color:var(--ink); letter-spacing:-.01em; }
-.dw { display:flex; align-items:center; gap:5px; margin-top:1px; font-size:.75rem; font-weight:600; color:var(--faint);
+.dn { display:block; min-width:0; font-family:var(--display); font-size:var(--t3); font-weight:700; color:var(--ink); letter-spacing:-.01em; }
+.dw { display:flex; align-items:center; gap:5px; margin-top:1px; font-size:var(--t2); font-weight:600; color:var(--faint);
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .dw i { width:8px; height:8px; border-radius:50%; flex:none; background:var(--faint); }
 .drow.ours .dw { color:var(--green); } .drow.ours .dw i { background:var(--green-solid); }
-.drow > span { display:inline-flex; align-items:center; gap:4px; font-size:.8rem; font-weight:600; color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.drow > span { display:inline-flex; align-items:center; gap:4px; font-size:var(--t2); font-weight:600; color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .drow > span svg { width:13px; height:13px; flex:none; fill:none; stroke:var(--faint); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 .dp { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.dp b { font-family:var(--display); font-size:1.05rem; font-weight:750; color:var(--ink); }
-.dp b small { font-size:.7rem; font-weight:650; color:var(--faint); margin-left:1px; }
-.dp > small { display:block; font-size:.75rem; font-weight:650; color:var(--faint); }
+.dp b { font-family:var(--display); font-size:var(--t3); font-weight:700; color:var(--ink); }
+.dp b small { font-size:var(--t1); font-weight:600; color:var(--faint); margin-left:1px; }
+.dp > small { display:block; font-size:var(--t2); font-weight:600; color:var(--faint); }
 .dp > small.save { color:var(--green); }
 @media (max-width:380px) { #deal-rows { grid-template-columns:minmax(0,1fr) auto auto auto; } .drow > span:nth-child(5) { display:none; }
   .drow > .dp { grid-column:4; } .drow > .dw { grid-column:1 / span 3; } }
 /* A phone on its side: the answer to read on the left, the islands to turn on the right, as tall as the screen. */
 @media (orientation: landscape) and (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
   #page { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.08fr); gap:14px; align-items:start; }
-  .isl { margin-top:0; grid-column:2; grid-row:1; }
+  .isl { grid-column:2; grid-row:1; }
   .h3d { aspect-ratio:auto; max-height:none; height:calc(100vh - 44px - 8px - 54px - var(--side-b)); height:calc(100dvh - 44px - 8px - 54px - var(--side-b)); }
   .hwhen { width:auto; min-width:64px; }
   .deal { margin-top:0; grid-column:1; grid-row:1; padding:12px 12px 4px; }

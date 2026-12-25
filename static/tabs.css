@@ -1,17 +1,65 @@
 /* The tab bar, shared by all four pages (main, Claude, Pi, Hetzner). Each page used to carry its own copy; this is the one place to
    change it. Served by main.go under a ?v=<version> address, kept by the phone for that release. */
+/* ---- the look, one copy for every page ----
+   Colours, sizes and timings live here only; a page never writes its own.
+   Surfaces, deepest first, each a visible step from the next: --bg (the page), --panel (a card, 1.2 or more
+   against the page), --raised (what floats: the tab bar, the dock, a sheet's cards), and --panel-2, the well a block sinks
+   into inside a card. --track is an empty bar. --line frames a card, --line-soft divides rows inside it.
+   Type: --t1 11 labels under icons and units, --t2 13, --t3 15, --t4 20, --t5 26; weights 400, 600, 700.
+   Corners: --r1 8, --r2 12, --r3 20, --r4 26 (sheets). A capsule is only a state, a round button or a floating bar.
+   Timings: a press, a small change, a panel or screen, a data bar filling; one curve in, one curve out, and the
+   spring that only the tab bar's highlight has. */
+:root {
+  color-scheme:light;
+  --bg:#dceae0; --bar:#ffffff; --panel:#ffffff; --raised:#ffffff; --panel-2:#edf5ef; --panel2:#edf5ef; --sheet:#dfece3;
+  --line:#c0d0c5; --line-soft:#dfe9e2; --track:#d9e5dd; --ring-track:var(--track);
+  --ink:#12241a; --ink-soft:#43524a; --soft:#43524a; --ink-faint:#56655d; --faint:#56655d;
+  --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */ --green-bg:#def5e4;
+  --amber:#8a5000; --amber-solid:#f5a524; --amber-bg:#fdeccf;
+  --red:#c4271b; --red-solid:#f04438; --red-bg:#fde4e1;
+  --blue:#1d55d3; --blue-solid:#3b82f6; --blue-bg:#e1ecfe;
+  --ground:radial-gradient(900px 380px at 88% -120px, #cbe8d5, transparent 70%),
+    radial-gradient(760px 320px at 6% -80px, #d3e4ef, transparent 70%), var(--bg);
+  --shadow:0 1px 2px rgba(18,52,32,.08), 0 8px 20px -10px rgba(18,52,32,.20);
+  --shadow-raised:0 1px 2px rgba(18,52,32,.10), 0 6px 14px -4px rgba(18,52,32,.16), 0 18px 36px -14px rgba(18,52,32,.30), inset 0 1px 0 #fff;
+  --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --t1:11px; --t2:13px; --t3:15px; --t4:20px; --t5:26px;
+  --r1:8px; --r2:12px; --r3:20px; --r4:26px;
+  --gut:16px; --gap:10px; --gap-sec:20px;
+  --ms-press:100ms; --ms-quick:200ms; --ms-slide:300ms; --ms-fill:600ms;
+  --ease:cubic-bezier(.2,.8,.2,1); --ease-out:cubic-bezier(.4,0,1,1); --spring:340ms cubic-bezier(.3,1.3,.5,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme:dark;
+    --bg:#0e1411; --bar:#0e1411; --panel:#1f2823; --raised:#2a362f; --panel-2:#161d19; --panel2:#161d19; --sheet:#19211d;
+    --line:#33403a; --line-soft:#2d3832; --track:#37443c;
+    --ink:#e4ede7; --ink-soft:#b0beb5; --soft:#b0beb5; --ink-faint:#93a299; --faint:#93a299;
+    --green-bg:rgba(52,199,89,.17);
+    --amber:#f2b04f; --amber-bg:rgba(245,165,36,.17);
+    --red:#ff8a7f; --red-bg:rgba(240,68,56,.19);
+    --blue:#8bb2ff; --blue-bg:rgba(59,130,246,.20);
+    --ground:radial-gradient(900px 380px at 88% -120px, rgba(52,199,89,.10), transparent 70%),
+      radial-gradient(760px 320px at 6% -80px, rgba(59,130,246,.08), transparent 70%), var(--bg);
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 20px -10px rgba(0,0,0,.6);
+    --shadow-raised:0 1px 2px rgba(0,0,0,.35), 0 6px 14px -4px rgba(0,0,0,.4), 0 18px 36px -12px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.09);
+  }
+}
+@media (prefers-reduced-motion: reduce) { :root { --ms-fill:0s; } }   /* bars show their value at once */
 header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; flex:1 1 auto; }
-.navlink { text-decoration:none; color:var(--ink-soft); font-size:.85rem; font-weight:600;
+.navlink { text-decoration:none; color:var(--ink-soft); font-size:var(--t2); font-weight:600;
   padding:7px 14px; border-radius:999px; border:none; box-shadow:none; white-space:nowrap;
   display:inline-flex; align-items:center; justify-content:center;
-  transition:color .15s, background-color .15s, box-shadow .15s; }
+  transition:color var(--ms-quick) var(--ease), background-color var(--ms-quick) var(--ease), box-shadow var(--ms-quick) var(--ease); }
 @media (hover: hover) and (pointer: fine) {
     .navlink:hover { color:var(--ink); background:var(--panel-2); }
 }
-.navlink:active { color:var(--ink); background:var(--panel-2); transition-duration: 60ms; }
+.navlink:active { color:var(--ink); background:var(--panel-2); transition-duration:var(--ms-press); }
 /* The logo goes back to the VPS tab: it answers the finger like every other link. */
-.wordmark { transition:opacity .15s; }
-.wordmark:active { opacity:.55; transition-duration: 60ms; }
+.wordmark { transition:opacity var(--ms-quick) var(--ease); }
+.wordmark:active { opacity:.55; transition-duration:var(--ms-press); }
 .navlink.current { color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); }
 .navlink:focus-visible { outline:2px solid var(--green-solid); outline-offset:2px; }
 .navlink::after { content:''; position:absolute; inset:-5px 0; } /* 44pt tall to a finger, same look */
@@ -41,10 +89,10 @@ header.console .nav { position:relative; }
 .navink, .navink > div { position:absolute; left:0; top:0; color:#fff; }
 .navink svg { display:block; fill:currentColor; }
 .nav.hovering .navink { color:var(--ink); }
-.nav.steer .navink { transition:left .34s cubic-bezier(.3,1.3,.5,1), transform-origin .34s cubic-bezier(.3,1.3,.5,1), color .2s ease; }
-.nav.steer .navink > div { transition:scale .2s ease, transform-origin .34s cubic-bezier(.3,1.3,.5,1); }
-.nav.dragging .navink { transition:color .2s ease; }
-.nav.dragging .navink > div { transition:scale .2s ease; scale:.9346; }
+.nav.steer .navink { transition:left var(--spring), transform-origin var(--spring), color var(--ms-quick) var(--ease); }
+.nav.steer .navink > div { transition:scale var(--ms-quick) var(--ease), transform-origin var(--spring); }
+.nav.dragging .navink { transition:color var(--ms-quick) var(--ease); }
+.nav.dragging .navink > div { transition:scale var(--ms-quick) var(--ease); scale:.9346; }
 .navlink { position:relative; }
 .nav.pilled .navlink.current { color:var(--ink-soft); background:transparent; box-shadow:none; }
 @media (hover: hover) and (pointer: fine) {
@@ -55,20 +103,20 @@ header.console .nav { position:relative; }
    directly, then springs onto the tab it is let go over. A hovering mouse
    steers it the same way, minus the swell. pan-y keeps vertical
    swipes scrolling the page; only sideways ones move the pill. */
-.nav.pilled .navlink.current:active { color:var(--ink-soft); background:transparent; box-shadow:none; transition-duration: 60ms; }
+.nav.pilled .navlink.current:active { color:var(--ink-soft); background:transparent; box-shadow:none; transition-duration:var(--ms-press); }
 header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 .nav.pilled.steer .navlink { color:var(--ink-soft); background:transparent; box-shadow:none; }
 @media (hover: hover) and (pointer: fine) {
     .nav.pilled.steer .navlink:hover { color:var(--ink-soft); background:transparent; box-shadow:none; }
 }
-.nav.pilled.steer .navlink:active { color:var(--ink-soft); background:transparent; box-shadow:none; transition-duration: 60ms; }
+.nav.pilled.steer .navlink:active { color:var(--ink-soft); background:transparent; box-shadow:none; transition-duration:var(--ms-press); }
 /* A hovering mouse only previews a tab: the pill goes pale under it and the
    current tab keeps a green label, so it never looks as if you have moved. */
 .nav.hovering .navpill { background:var(--green-bg); box-shadow:none; }
 .nav.pilled.steer.hovering .navlink.over { color:var(--ink); }
 .nav.pilled.steer.hovering .navlink.current { color:var(--green); }
-.nav.steer .navpill { transition:left .34s cubic-bezier(.3,1.3,.5,1), width .22s ease, scale .2s ease, background .2s ease, box-shadow .2s ease; }
-.nav.dragging .navpill { transition:width .22s ease, scale .2s ease; scale:1.07; }
+.nav.steer .navpill { transition:left var(--spring), width var(--ms-quick) var(--ease), scale var(--ms-quick) var(--ease), background var(--ms-quick) var(--ease), box-shadow var(--ms-quick) var(--ease); }
+.nav.dragging .navpill { transition:width var(--ms-quick) var(--ease), scale var(--ms-quick) var(--ease); scale:1.07; }
 @media (prefers-reduced-motion: reduce) { .nav.steer .navpill, .nav.steer .navink, .nav.steer .navink > div { transition:none; } }
 
 /* On a phone the tabs leave the header for a floating glass bar at the foot of
@@ -83,11 +131,9 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
    shows clear below it rather than under its edge.
    --tabbar-room is how much of the screen's foot the bar takes, with a gap, so
    each page keeps its last row clear of it. */
-:root { --tabbar-room:0px; --tabbar-bg:rgba(255,255,255,.76); --tabbar-edge:rgba(14,24,18,.09);
-  --tabbar-shadow:0 10px 30px -6px rgba(14,24,18,.24), inset 0 1px 0 rgba(255,255,255,.5); }
+:root { --tabbar-room:0px; --tabbar-bg:rgba(255,255,255,.88); --tabbar-edge:rgba(18,52,32,.14); --tabbar-shadow:var(--shadow-raised); }
 @media (prefers-color-scheme: dark) {
-  :root { --tabbar-bg:rgba(22,30,26,.74); --tabbar-edge:rgba(255,255,255,.08);
-    --tabbar-shadow:0 10px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06); }
+  :root { --tabbar-bg:rgba(42,54,47,.88); --tabbar-edge:rgba(255,255,255,.11); }
 }
 @media (max-width:560px) {
   :root { --tabbar-gap:max(calc(env(safe-area-inset-bottom) - 10px), 24px); --tabbar-room:calc(var(--tabbar-gap) + 72px); }
@@ -104,7 +150,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   .navlink::after { inset:0; }
   .navlink.current, .navink, .navink > div { color:var(--brand-deep, #0B4A1C); }
   .navlink svg, .navink svg { width:22px; height:22px; }
-  .navlab, .navink .navlab { display:block; font-size:11px; font-weight:600; line-height:13px;
+  .navlab, .navink .navlab { display:block; font-size:var(--t1); font-weight:600; line-height:13px;
     white-space:nowrap; text-align:center; }
   /* Room under each page's last row. Rows also fade out as they slide under the bar (iOS's soft scroll
      edge), so the bar reads as floating above the page rather than as one more row on it. The fade runs
@@ -124,13 +170,13 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 6px 6px 14px;
   border-radius:999px; background:var(--tabbar-bg); border:1px solid var(--tabbar-edge); box-shadow:var(--tabbar-shadow);
   -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%);
-  color:var(--ink); font-size:14px; line-height:1.25; animation:reach-in .22s ease-out both; }
+  color:var(--ink); font-size:var(--t3); line-height:1.25; animation:reach-in var(--ms-quick) var(--ease) both; }
 .reach[hidden] { display:none; }
 .reach-lamp { flex:none; width:9px; height:9px; border-radius:50%; background:var(--amber-solid, #ff9f0a); }
 .reach[data-kind="signedout"] .reach-lamp, .reach[data-kind="noaccess"] .reach-lamp { background:var(--red-solid, #ff3b30); }
 .reach-t { display:flex; flex-direction:column; min-width:0; padding-right:8px; }
-.reach-t small { color:var(--ink-soft); font-size:12px; }
-.reach button { flex:none; min-height:36px; padding:0 16px; border:0; border-radius:999px; font:inherit; font-weight:700; font-size:16px;
+.reach-t small { color:var(--ink-soft); font-size:var(--t2); }
+.reach button { flex:none; min-height:36px; padding:0 16px; border:0; border-radius:999px; font:inherit; font-weight:700; font-size:var(--t3);
   background:var(--green-solid, #34c759); color:var(--brand-deep, #0B4A1C); cursor:pointer; position:relative; }
 .reach button::after { content:''; position:absolute; inset:-6px -4px; } /* 44pt to a finger */
 .reach button[hidden] { display:none; }
@@ -175,7 +221,7 @@ html { --z: 1; }
   .navlink::after { inset:0; }
   .navlink.current, .navink, .navink > div { color:var(--brand-deep, #0B4A1C); }
   .navlink svg, .navink svg { width:22px; height:22px; }
-  .navlab, .navink .navlab { display:block; font-size:11px; font-weight:600; line-height:13px; white-space:nowrap; text-align:center; }
+  .navlab, .navink .navlab { display:block; font-size:var(--t1); font-weight:600; line-height:13px; white-space:nowrap; text-align:center; }
   html #page { margin-inline:calc(50% - 50vw); padding:8px var(--side-r) calc(var(--side-b) + 20px) var(--side-l);
     -webkit-mask-image:linear-gradient(to bottom, transparent, #000 8px); mask-image:linear-gradient(to bottom, transparent, #000 8px); }
   .reach { left:var(--side-l); right:var(--side-r); bottom:var(--side-b); }

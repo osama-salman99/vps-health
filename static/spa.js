@@ -339,8 +339,8 @@
       // The new page's picture starts its slide here too, so it comes in only once
       // ready. Pictures, not the live page: a live page moved sideways made the
       // phone's page wider for a moment and the tab bar jumped.
-      txRules.textContent += `::view-transition-old(tx-page) { --dx:${-dir * 24}px; animation: spa-tx-out 170ms cubic-bezier(.4,0,1,1) both; }
-        ::view-transition-new(tx-page) { --dx:${dir * 24}px; animation: spa-tx-in 280ms cubic-bezier(.2,.8,.2,1) both; }`;
+      txRules.textContent += `::view-transition-old(tx-page) { --dx:${-dir * 24}px; animation: spa-tx-out 180ms cubic-bezier(.4,0,1,1) both; }
+        ::view-transition-new(tx-page) { --dx:${dir * 24}px; animation: spa-tx-in 300ms cubic-bezier(.2,.8,.2,1) both; }`;
     };
     const tick = () => {
       if (document.getElementById('page') !== page) return; // already left again

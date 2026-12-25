@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light dark">
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank frame in the wrong colour while it opens. -->
-<style>html{background:#0e1411}@media (prefers-color-scheme: light){html{background:#f3f7f4}}</style>
+<style>html{background:#0e1411}@media (prefers-color-scheme: light){html{background:#dceae0}}</style>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
 <!-- The shared scripts come from the site's main domain: this page's address without its first part
      (app.example.org loads them from example.org). The page works without them. -->
@@ -16,81 +16,40 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <title>No access – Health</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
 <link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="/tabs.css">
 <style>
-  :root {
-    --bg:#f3f7f4; --panel:#ffffff; --line:#e6ede8;
-    --ink:#12241a; --ink-soft:#53625a; --ink-faint:#61706a;
-    --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */
-    --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
-    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-    --shadow:0 1px 2px rgba(18,40,28,.05), 0 8px 24px -12px rgba(18,40,28,.14);
-  }
   *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
   body {
-    background:
-      radial-gradient(900px 380px at 88% -120px,#e3f3ea,transparent 70%),
-      radial-gradient(760px 320px at 6% -80px,#eaf2fb,transparent 70%),
-      var(--bg);
+    background:var(--ground);
     color:var(--ink); min-height:calc(100vh / var(--z, 1)); display:flex; flex-direction:column;
-    font-family:var(--sans); font-size:16px;
+    font-family:var(--sans); font-size:var(--t3);
   }
-  header.console { display:flex; align-items:center; gap:14px; padding:14px 20px;
-    border-bottom:1px solid var(--line); background:#ffffff;
+  header.console { display:flex; align-items:center; gap:14px; padding:14px var(--gut);
+    border-bottom:1px solid var(--line); background:var(--bar);
     -webkit-backdrop-filter:none; backdrop-filter:none; }
   .wordmark { display:flex; align-items:center; gap:9px; text-decoration:none;
-    font-family:var(--display); font-size:1.06rem; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
+    font-family:var(--display); font-size:var(--t3); font-weight:700; letter-spacing:-.01em; color:var(--ink); }
   .wordmark .mk { width:34px; height:34px; margin:-4px -2px -4px -4px; flex:none; background:var(--brand-ink, #187C32);
   -webkit-mask:url(/favicon.svg) center / contain no-repeat; mask:url(/favicon.svg) center / contain no-repeat; }
-.wordmark { font-size:1.2rem; line-height:26px; letter-spacing:-.015em; }   /* Health's own logo (the one favicon.svg) and its name */
+.wordmark { font-size:var(--t4); line-height:26px; letter-spacing:-.015em; }   /* Health's own logo (the one favicon.svg) and its name */
 
   main { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:16px; text-align:center; padding:40px 20px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:22px;
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--r3);
     box-shadow:var(--shadow); padding:40px 44px; display:flex; flex-direction:column; align-items:center; gap:14px; }
-  .lock { width:64px; height:64px; border-radius:20px; display:grid; place-items:center;
+  .lock { width:64px; height:64px; border-radius:var(--r3); display:grid; place-items:center;
     background:var(--green-solid); box-shadow:0 6px 18px -6px rgba(52,199,89,.6); }
   .lock svg { width:28px; height:28px; }
-  .app { font-size:1rem; font-weight:700; color:var(--ink-faint); letter-spacing:.02em; }
-  h2 { font-family:var(--display); font-size:1.5rem; font-weight:800; letter-spacing:-.01em; }
-  p { font-size:1rem; color:var(--ink-soft); max-width:40ch; line-height:1.5; }
-  a.signout { margin-top:6px; padding:11px 22px; font-size:1rem; font-weight:700;
-    color:#fff; background:var(--green-solid); border-radius:999px; text-decoration:none;
-    box-shadow:0 3px 11px -2px rgba(52,199,89,.55); transition:background .15s; }
+  .app { font-size:var(--t3); font-weight:700; color:var(--ink-faint); letter-spacing:.02em; }
+  h2 { font-family:var(--display); font-size:var(--t4); font-weight:700; letter-spacing:-.01em; }
+  p { font-size:var(--t3); color:var(--ink-soft); max-width:40ch; line-height:1.5; }
+  a.signout { margin-top:6px; padding:11px 22px; font-size:var(--t3); font-weight:700;
+    color:var(--brand-deep); background:var(--green-solid); border-radius:var(--r2); text-decoration:none;
+    transition:background var(--ms-quick) var(--ease); }
   @media (hover: hover) and (pointer: fine) {
-      a.signout:hover { background:#0fa862; }
+      a.signout:hover { background:color-mix(in srgb, var(--green-solid) 86%, #000); }
   }
-  a.signout:active { background:#0fa862; transition-duration: 60ms; }
-/* When the phone is set to dark: the same dashboard at night. Near-black green panels, light
-   ink, and the status colours lifted a shade so they read on dark. The service hues and the
-   charts' series colours are mid-tones that work on both, so they stay. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme:dark;
-    --bg:#0e1411; --bg-2:#131b17; --panel:#161e1a; --panel-2:#1c2621; --panel2:#1c2621;
-    --line:#26312b; --line-soft:#1f2924;
-    --ink:#e4ede7; --ink-soft:#a2b1a8; --soft:#a2b1a8; --ink-faint:#85948b; --faint:#85948b;
-    --green:var(--brand-ink); --green-bg:rgba(52,199,89,.15);
-    --amber:#f2b04f; --amber-bg:rgba(245,165,36,.15);
-    --red:#ff7a6e; --red-bg:rgba(240,68,56,.15);
-    --blue:#7aa7ff; --blue-bg:rgba(59,130,246,.16);
-    --pink:#e67fc0; --cyan:#3cc4b6; --signal:#30d158;
-    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
-    --shadow-lift:0 2px 6px rgba(0,0,0,.35), 0 16px 32px -14px rgba(0,0,0,.7);
-  }
-  body { background:
-      radial-gradient(900px 380px at 88% -120px, rgba(52,199,89,.10), transparent 70%),
-      radial-gradient(760px 320px at 6% -80px, rgba(59,130,246,.08), transparent 70%),
-      var(--bg); }
-  header.console { background:#0e1411; }
-}
-  /* Big monitors and TVs: the page grows as a whole to fill the screen . Under zoom,
-     vw and vh still measure the real screen, so any size taken straight from them is divided by --z. */
-  html { --z: 1; }
-  @media (min-width: 1800px) and (min-height: 1000px) { html { zoom: 1.25; --z: 1.25; } }
-  @media (min-width: 2160px) and (min-height: 1200px) { html { zoom: 1.5; --z: 1.5; } }
-  @media (min-width: 2520px) and (min-height: 1400px) { html { zoom: 1.75; --z: 1.75; } }
-  @media (min-width: 2880px) and (min-height: 1600px) { html { zoom: 2; --z: 2; } }
-  @media (min-width: 3600px) and (min-height: 2000px) { html { zoom: 2.5; --z: 2.5; } }
+  a.signout:active { background:color-mix(in srgb, var(--green-solid) 86%, #000); transition-duration:var(--ms-press); }
 </style>
 </head>
 <body>

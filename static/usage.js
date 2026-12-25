@@ -162,7 +162,8 @@
   // (the phone's own time zone) for the rest. A page sets the colours with --ur-ok, --ur-warn,
   // --ur-bad, --ur-track, --ur-tick (the hand), --ur-gap (the card behind, the
   // hand's centre), --ur-ink, --ur-soft, --ur-faint, --ur-ok-ink, --ur-ok-bg, --ur-warn-ink,
-  // --ur-warn-bg, --ur-bad-ink, --ur-bad-bg and the number's face with --ur-font, and hands it
+  // --ur-warn-bg, --ur-bad-ink, --ur-bad-bg, the number's face with --ur-font and size with --ur-v, the
+  // reset time's size with --ur-t, and hands it
   // one window of the quota reading (null: no reading, shown as a dash):
   //
   //   ring.update({utilization: 0.42, reset: 1793000000}, now)
@@ -194,33 +195,33 @@
       .tr{stroke:var(--ur-track,rgba(127,127,127,.2))}
       /* Mirrored, so the arc runs back from the top: it ends at 12 and its start moves clockwise. */
       .fg{stroke:var(--_ok);stroke-linecap:round;transform:scaleY(-1);transform-origin:34px 34px;
-        transition:stroke-dashoffset .8s cubic-bezier(.33,.9,.4,1)}
+        transition:stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)}
       :host(.warn) .fg{stroke:var(--_warn)} :host(.bad) .fg{stroke:var(--_bad)}
       /* The hand: how far through the window the clock is, which is where use would
          have got to at an even pace. */
-      .hd{transform-origin:34px 34px;transition:transform .8s cubic-bezier(.33,.9,.4,1)}
+      .hd{transform-origin:34px 34px;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
       .hd line{stroke:var(--ur-tick,currentColor);stroke-width:2.2;stroke-linecap:round}
       .hd circle{fill:var(--ur-tick,currentColor)} .hd .hc{fill:var(--ur-gap,transparent)}
       /* Where each hour (a 5-hour window) or day (a week) of the window begins: small
          marks just inside the ring, like a clock face's. */
       .hr line{stroke:var(--ur-hour,var(--_faint));stroke-width:1.4;stroke-linecap:round;opacity:.75}
       .v{display:flex;align-items:baseline;justify-content:center;gap:4px;line-height:1.2}
-      .v b{font-family:var(--ur-font,inherit);font-size:1.04rem;font-weight:750;letter-spacing:-.02em;
+      .v b{font-family:var(--ur-font,inherit);font-size:var(--ur-v,17px);font-weight:700;letter-spacing:-.02em;
         color:var(--_ink);font-variant-numeric:tabular-nums}
-      .v small{font-size:.6875rem;font-weight:650;color:var(--_faint)}
+      .v small{font-size:11px;font-weight:600;color:var(--_faint)}
       :host(.warn) .v b{color:var(--ur-warn-ink,var(--_warn))} :host(.bad) .v b{color:var(--ur-bad-ink,var(--_bad))}
       :host(.none) .v b{color:var(--_faint)}
-      .chip{display:inline-flex;align-items:center;gap:4px;padding:0;border-radius:999px;font-size:.76rem;
-        font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--_soft);max-width:100%;flex:none}
+      .chip{display:inline-flex;align-items:center;gap:4px;padding:0;border-radius:999px;font-size:var(--ur-t,12px);
+        font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--_soft);max-width:100%;flex:none}
       .chip[hidden]{display:none}
       .chip svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;
         stroke-linecap:round;stroke-linejoin:round;display:block;color:var(--_faint)}
       .chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
       /* The same height with or without its warning pill, so every ring's name and
          reset time sit on one line. */
-      .rl{font-size:.8rem;line-height:19px;padding-block:3px}
+      .rl{font-size:13px;line-height:19px;padding-block:3px}
       .rl svg{display:none}
-      .rl.good,.rl.warn,.rl.bad{font-size:.78rem;padding:3px 8px 3px 6px}
+      .rl.good,.rl.warn,.rl.bad{padding:3px 8px 3px 6px}
       .rl.good svg,.rl.warn svg,.rl.bad svg{display:block;color:inherit}
       .rl.good{color:var(--ur-ok-ink,var(--_ok));background:var(--ur-ok-bg,rgba(52,199,89,.15))}
       .rl.warn{color:var(--ur-warn-ink,var(--_warn));background:var(--ur-warn-bg,rgba(245,165,36,.15))}

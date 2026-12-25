@@ -145,7 +145,7 @@ function setIcon(img, name) {
   img.onload = () => {
     img.hidden = false;
     iconSeen(name);
-    if (img.animate) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    if (img.animate) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
   };
 }
 
@@ -158,9 +158,9 @@ function setIcon(img, name) {
 // Something that shrinks cannot be clipped larger than it is, so with `undo` the
 // old layout stays up while everything glides to its new place, and the change
 // is made for real as the glide ends. A new glide finishes any still running.
-const GLIDE_EASE = 'cubic-bezier(.4,0,.2,1)';
+const GLIDE_EASE = 'cubic-bezier(.2,.8,.2,1)';
 let glideEnd = null;
-function glide(els, change, { undo = null, ms = 340 } = {}) {
+function glide(els, change, { undo = null, ms = 300 } = {}) {
   if (glideEnd) glideEnd();
   els = els.filter((el) => el && el.isConnected && !el.hidden);
   if (!document.body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
