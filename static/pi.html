@@ -152,8 +152,7 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 .node.sm .o { width:30px; height:30px; margin:6px 0; }
 .node.sm .o svg.i { width:14px; height:14px; }
 .node .o svg.i { width:18px; height:18px; }
-.node .t { font-size:var(--t1); font-weight:600; line-height:1.2; color:var(--ink-soft); max-width:100%;
-  overflow:hidden; text-overflow:ellipsis; }
+.node .t { font-size:var(--t1); font-weight:600; line-height:1.2; color:var(--ink-soft); max-width:100%; text-wrap:balance; }
 #n-tun { position:absolute; top:4px; left:0; width:64px; }
 #n-net .t { max-width:76px; }
 #n-pi { margin-top:30px; }
@@ -247,17 +246,16 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 .about > summary:active { background:var(--panel-2); transition-duration:var(--ms-press); }
 @media (hover: hover) and (pointer: fine) { .about > summary:hover { background:var(--panel-2); } }
 .about > summary svg.f { width:17px; height:17px; color:var(--ink-faint); }
-.about .lbl { flex:1; min-width:0; font-weight:600; font-size:var(--t3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.about .lbl { flex:1; min-width:0; font-weight:600; font-size:var(--t3); line-height:1.25; text-wrap:balance; overflow-wrap:break-word; }
 .about[open]:not([data-shut]) .chev { transform:rotate(90deg); }
 .about .body { padding:4px 14px 14px; border-top:1px solid var(--line-soft); }
 .facts { margin:0; }
 .facts > div { display:grid; grid-template-columns:5.6em minmax(0,1fr); align-items:center; gap:10px; padding:8px 0; min-height:38px; }
 .facts > div + div { border-top:1px solid var(--line-soft); }
 .facts dt { font-size:var(--t2); font-weight:600; color:var(--ink-faint); }
-.facts dd { margin:0; font-size:var(--t2); color:var(--ink); min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+.facts dd { margin:0; font-size:var(--t2); color:var(--ink); min-width:0; line-height:1.35;
   display:flex; column-gap:12px; row-gap:4px; align-items:center; }
-.facts dd .t { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.facts dd:not(.mono) .t { white-space:normal; line-height:1.35; }
+.facts dd .t { min-width:0; overflow-wrap:anywhere; }
 .facts dd.mono { font-family:var(--mono); font-size:var(--t2); }
 .facts dd.chips { flex-wrap:wrap; }
 .ab-h { font-family:var(--display); font-size:var(--t3); font-weight:700; color:var(--ink); margin:16px 0 4px; }
@@ -265,9 +263,9 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
   gap:2px 10px; padding:8px 0; }
 .ctr + .ctr { border-top:1px solid var(--line-soft); }
 .ctr .lamp { grid-area:l; }
-.ctr b { grid-area:n; font-weight:600; font-size:var(--t3); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ctr b { grid-area:n; font-weight:600; font-size:var(--t3); min-width:0; line-height:1.25; text-wrap:balance; overflow-wrap:break-word; }
 .ctr .chip { grid-area:s; }
-.ctr .im { grid-area:im; font-family:var(--mono); font-size:var(--t2); color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.ctr .im { grid-area:im; font-family:var(--mono); font-size:var(--t2); color:var(--ink-faint); line-height:1.35; overflow-wrap:anywhere; min-width:0; }
 .none { color:var(--ink-faint); font-size:var(--t2); padding:6px 0; }
 
 /* A tablet or computer puts the Pi and the internet side by side under the picture. */

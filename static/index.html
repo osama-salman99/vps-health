@@ -195,7 +195,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .issue.bad .ic { background:var(--red-bg); color:var(--red); }
 .issue.warn .ic { background:var(--amber-bg); color:var(--amber); }
 .issue .lbl { flex:1; min-width:0; font-weight:600; font-size:var(--t3); color:var(--ink);
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  line-height:1.25; text-wrap:balance; overflow-wrap:break-word; }
 .issue .chips { display:flex; gap:5px; flex:none; }
 .chev { width:14px; height:14px; color:var(--ink-faint); flex:none; }
 .issue:active { background:var(--panel-2); transform:scale(.98); transition-duration:var(--ms-press); }
@@ -220,8 +220,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .ring .bar i { display:block; height:100%; width:0; min-width:3px; border-radius:3px; background:var(--calm);
   transition:width var(--ms-fill) var(--ease); }
 .ring.warn .bar i { background:var(--amber-solid); } .ring.bad .bar i { background:var(--red-solid); }
-.ring .sub { margin-top:8px; font-size:var(--t2); font-weight:400; color:var(--ink-faint); line-height:1.1; font-variant-numeric:tabular-nums;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ring .sub { margin-top:8px; font-size:var(--t2); font-weight:400; color:var(--ink-faint); line-height:1.1; font-variant-numeric:tabular-nums; }
 .ring .sub:empty::before { content:'\00a0'; }
 body.scrolling .ring .bar i { transition:none; }
 
@@ -245,9 +244,10 @@ body.scrolling .ring .bar i { transition:none; }
 .tile .fallback { font-family:var(--display); font-weight:700; color:var(--ink-faint); }
 .app:active .tile { transform:scale(.92); transition-duration:var(--ms-press); }
 @media (hover: hover) and (pointer: fine) { .app:hover .tile { box-shadow:var(--shadow-raised); } }
-/* A name may reach 6px past its cell on each side, so "Home Control" fits at phone width; narrower screens end it in "…". */
-.app .nm { font-size:var(--t1); font-weight:600; color:var(--ink-soft); max-width:calc(100% + 12px); white-space:nowrap;
-  overflow:hidden; text-overflow:ellipsis; letter-spacing:-.02em; }
+/* A name may reach 6px past its cell on each side, so "Home Control" fits on one line at phone width; where it
+   doesn't, it takes a second line. No name anywhere is cut short. */
+.app .nm { font-size:var(--t1); font-weight:600; color:var(--ink-soft); width:max-content; max-width:calc(100% + 12px); text-align:center;
+  line-height:1.2; text-wrap:balance; letter-spacing:-.02em; }
 /* On the narrowest phones two long names side by side ran into each other: there each keeps to its own cell. */
 @media (max-width:374.98px) { .app .nm { max-width:calc(100% - 3px); } }
 /* state marks: calm says nothing; a problem rings the tile and wears a badge */
@@ -311,7 +311,7 @@ body.scrolling .ring .bar i { transition:none; }
 .s-sec { margin-top:var(--gap); padding:12px 14px 14px; border-radius:var(--r3); background:var(--panel); border:1px solid var(--line); box-shadow:var(--shadow); }
 .s-head + .s-sec { margin-top:16px; }
 .s-sec h4 { font-family:var(--display); font-size:var(--t3); font-weight:700; line-height:20px; color:var(--ink); margin-bottom:10px; }
-.s-acts { display:flex; gap:10px; margin-top:16px; }
+.s-acts { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
 .s-acts a, .s-acts button { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:10px 12px; min-height:44px;
   border-radius:var(--r2); background:var(--panel); box-shadow:inset 0 0 0 1px var(--line); color:var(--ink); text-decoration:none; font-weight:600; font-size:var(--t3);
   transition:opacity var(--ms-press) var(--ease); }
@@ -344,7 +344,7 @@ body.scrolling .ring .bar i { transition:none; }
 .rank { display:grid; grid-template-columns:auto minmax(0,1fr) 28% auto; align-items:center; gap:8px 10px; font-size:var(--t2); }
 .rank .sw { width:10px; height:10px; border-radius:3px; }
 .rank img { width:16px; height:16px; }
-.rank .lb { color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rank .lb { min-width:0; color:var(--ink-soft); line-height:1.25; text-wrap:balance; overflow-wrap:break-word; }
 .rank .rail { height:6px; border-radius:3px; background:var(--track); overflow:hidden; }
 .rank .rail i { display:block; height:100%; border-radius:3px; }
 .rank b { justify-self:end; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -418,21 +418,21 @@ body.scrolling .ring .bar i { transition:none; }
 .pipe .pgh:active { color:var(--ink); }
 .pipe + .pipe { border-top:1px solid var(--line-soft); }
 .pipe .lamp { grid-area:lamp; }
-.pipe .pn { grid-area:name; min-width:0; display:flex; align-items:center; white-space:nowrap; position:relative; }
+.pipe .pn { grid-area:name; min-width:0; display:flex; align-items:center; position:relative; }
 .pipe .pn::after { content:''; position:absolute; inset:-13px 0; } /* 44pt tall to a finger */
-.pipe .pn b { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.pipe .pn b { min-width:0; line-height:1.25; text-wrap:balance; overflow-wrap:break-word; }
 .pipe .pn .ico, .pipe .pch { flex:none; }
 .pipe .pn b { color:var(--ink); font-weight:600; margin-right:8px; }
 .pipe .pn .ico { display:inline-block; width:16px; height:16px; vertical-align:-3px; margin-right:7px; }
 .pipe .pn .ico[hidden] { display:none; }
-.pipe .ps { grid-area:stage; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pipe .ps { grid-area:stage; min-width:0; line-height:1.25; text-wrap:balance; overflow-wrap:break-word; }
 .pipe .pe { grid-area:time; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .pipe .pe b { color:var(--ink); font-weight:600; }
 /* The session and age chips sit in columns of fixed width, so a longer name or
    a two-digit age never pushes one row's bar out of line with the others. */
 .pipe .pt { grid-area:at; display:flex; justify-content:flex-end; min-width:0; white-space:nowrap; }
 .pipe .pt .chip { max-width:100%; }
-.pipe .pt .chip span { overflow:hidden; text-overflow:ellipsis; }
+.pipe .pt .chip span { min-width:0; white-space:normal; line-height:1.25; text-wrap:balance; overflow-wrap:break-word; }
 .pipe .pa { grid-area:age; display:flex; justify-content:flex-end; white-space:nowrap; }
 .pipe .pe { display:inline-flex; align-items:center; justify-content:flex-end; gap:5px; }
 .pipe .pbar { grid-area:bar; display:flex; gap:2px; }
@@ -557,7 +557,7 @@ body.scrolling .c-ring circle { transition:none; }
   .rr { display:grid; grid-template-columns:22px minmax(0,1fr) minmax(0,1.6fr) 4.4em; align-items:center; column-gap:10px; width:100%;
     flex:1 0 44px; max-height:60px; padding:0 6px; border-radius:var(--r2); color:var(--ink); }
   .rr img { width:22px; height:22px; }
-  .rr .nm { font-size:var(--t3); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rr .nm { font-size:var(--t3); font-weight:600; line-height:1.2; text-wrap:balance; overflow-wrap:break-word; }
   .rr .w7 small { display:none; }
   .rr .w7 .d { height:16px; }
   .rr b { justify-self:end; font-size:var(--t2); font-weight:600; font-variant-numeric:tabular-nums; }

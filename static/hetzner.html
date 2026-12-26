@@ -140,8 +140,7 @@ body { height:calc(100vh / var(--z, 1)); height:calc(100dvh / var(--z, 1)); over
 .drow > .dw { grid-column:1 / span 4; grid-row:2; }
 .drow + .drow { border-top:1px solid var(--line-soft); }
 .dn { display:block; min-width:0; font-family:var(--display); font-size:var(--t3); font-weight:700; color:var(--ink); letter-spacing:-.01em; }
-.dw { display:flex; align-items:center; gap:5px; margin-top:1px; font-size:var(--t2); font-weight:600; color:var(--faint);
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dw { display:flex; align-items:center; gap:5px; margin-top:1px; font-size:var(--t2); font-weight:600; color:var(--faint); line-height:1.3; }
 .dw i { width:8px; height:8px; border-radius:50%; flex:none; background:var(--faint); }
 .drow.ours .dw { color:var(--green); } .drow.ours .dw i { background:var(--green-solid); }
 .drow > span { display:inline-flex; align-items:center; gap:4px; font-size:var(--t2); font-weight:600; color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap; }

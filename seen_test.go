@@ -70,3 +70,19 @@ func TestAlertsBannerNeverShowsInsideTheLauncher(t *testing.T) {
 		t.Error("the alerts banner still asks inside the launcher's frame")
 	}
 }
+
+// A name that does not fit takes a second line; it is never cut short with dots. Only a figure's chip may still
+// end that way, and its content is a few characters.
+func TestNamesAreNeverCutShort(t *testing.T) {
+	for _, name := range []string{"index.html", "claude.html", "pi.html", "hetzner.html"} {
+		data, err := staticFS.ReadFile("static/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(data), "\n") {
+			if strings.Contains(line, "text-overflow:ellipsis") && !strings.HasPrefix(line, ".chip > .cx {") {
+				t.Errorf("%s:%d cuts text short: %s", name, i+1, strings.TrimSpace(line))
+			}
+		}
+	}
+}

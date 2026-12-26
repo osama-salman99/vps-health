@@ -168,7 +168,7 @@ summary::-webkit-details-marker { display:none; }
 .sw-h span { font-family:var(--mono); font-size:var(--t2); font-weight:600; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
 .sw-g { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; margin-top:6px; }
 .sw-g b { display:block; font-family:var(--display); font-size:var(--t3); font-weight:700; color:var(--ink);
-  font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  font-variant-numeric:tabular-nums; line-height:1.25; text-wrap:balance; overflow-wrap:break-word; }
 .sw-g small { display:block; font-size:var(--t1); font-weight:600; color:var(--ink-faint); margin-top:1px; }
 .strip > .rlist { padding-top:0; }
 
@@ -190,10 +190,11 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 @media (prefers-color-scheme: dark) { .seg button.on { background:var(--track); } }
 .seg button:active { opacity:.7; }
 .srows { margin-top:11px; display:flex; flex-direction:column; gap:6px; }
-.srow { position:relative; display:grid; grid-template-columns:minmax(0,8.4em) minmax(0,1fr) 2.9em; align-items:center;
+.srow { position:relative; display:grid; grid-template-columns:clamp(8.4em,30%,12em) minmax(0,1fr) 2.9em; align-items:center;
   gap:10px; width:100%; min-height:38px; font-size:var(--t2); border-radius:var(--r2); transition:background-color var(--ms-quick) var(--ease); }
 .srow::after { content:''; position:absolute; inset:-3px 0; }
-.srow .lb { color:var(--ink); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* A name too long for its column takes a second line, inside the row's own height; it is never cut short. */
+.srow .lb { min-width:0; color:var(--ink); font-weight:600; line-height:1.25; text-wrap:balance; overflow-wrap:break-word; }
 .srow .rail { position:relative; height:18px; border-radius:4px; background:var(--panel-2); overflow:hidden; }
 .srow .rail i { position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:var(--green-solid);
   transition:width var(--ms-fill) var(--ease); }
@@ -239,11 +240,11 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .rr { display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; row-gap:4px; min-height:38px; padding:5px 0; }
 .rr + .rr { border-top:1px dashed var(--line-soft); }
 .rr .nm { flex:1 1 7.5em; min-width:0; }
-.rr .nm b { display:block; font-size:var(--t2); font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rr .nm b { display:block; font-size:var(--t2); font-weight:600; color:var(--ink); line-height:1.25; text-wrap:balance; overflow-wrap:break-word; }
 .rr .nm small { display:flex; flex-wrap:wrap; column-gap:9px; font-size:var(--t2); color:var(--ink-faint); line-height:1.35; }
 .rr .nm small:empty { display:none; }
-/* each part whole on its line, a long one (an agent's source) ends in an ellipsis instead of breaking mid-word */
-.rr .nm small > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+/* each part keeps to its own line while it fits; a long one (an agent's source) wraps */
+.rr .nm small > span { max-width:100%; overflow-wrap:anywhere; }
 .rr .chips { display:flex; flex-wrap:wrap; justify-content:flex-end; column-gap:14px; row-gap:3px; margin-left:auto; max-width:100%; }
 .rr .chip { justify-content:flex-end; }
 .rr .c-d { min-width:4.4em; }
