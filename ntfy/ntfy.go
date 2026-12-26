@@ -37,13 +37,7 @@ var Push func(title, message, link string) bool
 // package so an error line is still attributable after unification. Errors are
 // logged, never fatal — a dropped alert must not take down the caller.
 func Send(logPrefix, title, message, tag, priority string) {
-	SendLink(logPrefix, title, message, tag, priority, "/")
-}
-
-// SendLink is Send with the page a tap on the alert opens, for an alert whose
-// fix lives on another page (a Health path, or a full https address).
-func SendLink(logPrefix, title, message, tag, priority, link string) {
-	if Push != nil && Push(title, message, link) {
+	if Push != nil && Push(title, message, "/") {
 		return
 	}
 	if URL == "" {
@@ -57,9 +51,6 @@ func SendLink(logPrefix, title, message, tag, priority, link string) {
 	}
 	req.Header.Set("Title", asciiHeader(title))
 	req.Header.Set("Tags", tag)
-	if strings.HasPrefix(link, "https://") {
-		req.Header.Set("Click", link)
-	}
 	req.Header.Set("Priority", priority)
 	resp, err := client.Do(req)
 	if err != nil {
