@@ -305,3 +305,20 @@ func TestSpendLinesClearOfTheLine(t *testing.T) {
 		t.Error("the spend strip's chips lost their room above and below")
 	}
 }
+
+// During a tab switch the browser gives a tap to the whole page (Chrome) or sends no click at all (iPhone), so a
+// second quick tap was lost. It is matched to a tab by position on pointerup, and the switch it overtakes must not
+// put its own page up afterwards.
+func TestLastTabTappedWins(t *testing.T) {
+	data, err := staticFS.ReadFile("static/spa.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := string(data)
+	for _, want := range []string{"_docAdd('pointerup'", "tabAt(e.clientX, e.clientY)", "sliding.skipTransition()",
+		"if (token !== navToken) return false;", "if (token === navToken) location.replace(url);"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("spa.js lacks %q: a tap during a tab switch can be lost", want)
+		}
+	}
+}

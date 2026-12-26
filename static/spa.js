@@ -174,9 +174,24 @@
   // Switching tabs replaces the current history entry rather than adding one,
   // so Back leaves the dashboard instead of stepping through every tab visited.
   // The fallbacks below replace too, for the same reason.
+  //
+  // The last tab tapped always wins. `asked` is the page last asked for, `shown` the one on screen; a newer tap
+  // raises navToken, and everything an older one still has under way (its fetch, its swap, its slide) stops there.
   let navToken = 0;
+  const here = () => location.pathname + location.search;
+  let asked = here(), shown = asked, leaving = false, sliding = null;
   async function navigate(url, fromClick) {
     const token = ++navToken;
+    asked = url;
+    // Back to the tab still on screen before the other one came: stay, and bring the highlight home.
+    if (url === shown && !leaving) { if (window.pillTo) pillTo(new URL(url, location.href).pathname, false); return; }
+    // A slide is still running: end it here and show this tab at once, with no second slide on top.
+    const cut = !!sliding;
+    if (sliding) {
+      sliding.skipTransition(); sliding = null;
+      const page = document.getElementById('page');   // it may still be hidden, waiting for its data (whenReady)
+      if (page) { page.style.opacity = ''; page.style.viewTransitionName = ''; }
+    }
     const ready = (ahead.get(url) || {}).text;
     // Which way the new tab lies along the tab bar: the pages slide that way.
     const tabs = [...document.querySelectorAll('header.console a.navlink')].map((a) => a.getAttribute('href'));
@@ -199,16 +214,21 @@
       doc = new DOMParser().parseFromString(text, 'text/html');
       fetchAhead(2000);
     } catch (_) {
-      location.replace(url);
+      if (token === navToken) location.replace(url);
       return;
     }
-    if (token !== navToken) return; // superseded by a newer click
+    // Swapping the page from under a finger on the tab bar would lose that tap: let it lift first.
+    if (token === navToken) await lifted();
+    if (token !== navToken) return; // superseded by a newer tap
+    leaving = true;
     // The page is about to be swapped away: a tab holding something live (the Hetzner tab's 3D
     // canvas) can leave a still picture in its place before the transition copies the old page.
     document.dispatchEvent(new Event('spa:leave'));
 
     let wait = false;
     const swap = () => {
+      if (token !== navToken) return false;   // a slide cut short still runs this
+      shown = url; leaving = false; waiting = null;
       try {
         teardown();
         document.title = doc.title;
@@ -237,6 +257,7 @@
         console.error('spa: swap failed', e);
         location.replace(url);
       }
+      return true;
     };
 
     // Switching tabs runs a view transition that keeps the old page up as a
@@ -251,7 +272,7 @@
     // browser keeps drawing the page during such a wait, which showed an empty
     // screen.
     if (fromClick) history.replaceState({ spa: true }, '', url);
-    if (document.startViewTransition && document.querySelector('.navpill') &&
+    if (!cut && document.startViewTransition && document.querySelector('.navpill') &&
         !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       try {
         const page = document.getElementById('page');
@@ -263,8 +284,10 @@
         // already running through it jumped half its way at once.
         let drawn;
         window.spaDrawn = new Promise((res) => { drawn = res; });
-        const vt = document.startViewTransition(() => { swap(); whenReady(dir); });
+        const vt = sliding = document.startViewTransition(() => { if (swap()) whenReady(dir); });
         vt.finished.finally(() => {
+          if (sliding === vt) sliding = null;
+          if (token !== navToken) return;   // cut short: the page now up is a newer tap's
           txRules.textContent = '';
           const now = document.getElementById('page');
           if (now) now.style.viewTransitionName = '';
@@ -273,6 +296,8 @@
         return;
       } catch (_) {}
     }
+    window.spaDrawn = null;
+    txRules.textContent = '';
     swap();
   }
 
@@ -374,18 +399,49 @@
   `;
   document.head.append(txStyle, txRules);
 
+  // Opens a link in place; false when it isn't one of ours to open.
+  function follow(a) {
+    if (!a || a.target === '_blank' || a.hasAttribute('download')) return false;
+    const href = a.getAttribute('href');
+    if (!href || href.startsWith('#')) return false;
+    let url;
+    try { url = new URL(a.href, location.href); } catch (_) { return false; }
+    if (url.origin !== location.origin || url.pathname === '/logout') return false; // external / sign-out → real nav
+    if (url.pathname + url.search !== asked) navigate(url.pathname + url.search, true);
+    return true;
+  }
   _docAdd('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const a = e.target.closest('a');
-    if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
-    const href = a.getAttribute('href');
-    if (!href || href.startsWith('#')) return;
-    let url;
-    try { url = new URL(a.href, location.href); } catch (_) { return; }
-    if (url.origin !== location.origin || url.pathname === '/logout') return; // external / sign-out → real nav
-    e.preventDefault();
-    if (url.href !== location.href) navigate(url.pathname + url.search, true);
+    if (follow(e.target.closest('a'))) e.preventDefault();
   });
 
-  _winAdd('popstate', () => navigate(location.pathname + location.search, false));
+  // ---- a tap while the tabs are switching ----
+  // During a view transition Chrome gives every tap to <html> and the iPhone sends no click at all, so a second
+  // quick tap on the tab bar was lost and the first tab stayed. While a switch is under way the bar is followed
+  // by where the finger is, not by what the event names: down and up on the same tab opens it. A click that
+  // still comes after it asks for the tab already asked for, so it does nothing.
+  const tabAt = (x, y) => [...document.querySelectorAll('header.console a.navlink')].find((a) => {
+    const r = a.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+  let finger = null, onLift = null;
+  const lift = () => { finger = null; if (onLift) { const f = onLift; onLift = null; _setTimeout(f, 30); } };   // the click comes first
+  const lifted = () => (finger ? new Promise((res) => { onLift = res; _setTimeout(res, 600); }) : null);
+  _docAdd('pointerdown', (e) => {
+    if (!e.isPrimary) return;
+    const a = e.button === 0 && tabAt(e.clientX, e.clientY);
+    finger = a ? { id: e.pointerId, x: e.clientX, y: e.clientY, href: a.getAttribute('href'), busy: !!sliding } : null;
+  }, true);
+  _docAdd('pointerup', (e) => {
+    const f = finger;
+    if (!f || e.pointerId !== f.id) return;
+    const a = tabAt(e.clientX, e.clientY);
+    const tap = (f.busy || sliding) && a && a.getAttribute('href') === f.href && Math.hypot(e.clientX - f.x, e.clientY - f.y) < 8 &&
+      !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+    lift();
+    if (tap) follow(a);
+  }, true);
+  _docAdd('pointercancel', (e) => { if (finger && e.pointerId === finger.id) lift(); }, true);
+
+  _winAdd('popstate', () => navigate(here(), false));
 })();

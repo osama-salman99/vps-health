@@ -217,7 +217,20 @@ function pillTo(path, held) {
   pillAt(pill, target.offsetLeft, target.offsetTop, target.offsetWidth, target.offsetHeight);
   pillTrip = { nav, path, t0: performance.now(), dx: x - target.offsetLeft, dy: y - target.offsetTop, w };
   pillGlide(pill, pillTrip);
-  pillLabels(nav, target, pillTrip);
+  const left = pillLabels(nav, target, pillTrip);
+  // Sent back to the tab still open (spa.js: a tap on it while the other tab was coming): no new page follows to
+  // take the slide over, so it ends here and the bar is free again.
+  if (target.classList.contains('current')) {
+    const trip = pillTrip;
+    setTimeout(() => {
+      if (pillTrip !== trip) return;
+      pillTrip = null;
+      nav.classList.remove('steer');
+      target.classList.remove('over');
+      pill.style.transition = '';
+      pill.querySelectorAll('*').forEach(e => { if (e.style) e.style.transition = ''; });
+    }, left + 20);
+  }
 }
 
 function navPill() {
