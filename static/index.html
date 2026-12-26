@@ -1116,7 +1116,7 @@ function renderRings() {
     setText(num, String(pct));
     if (was && was.length !== num.textContent.length && unit.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       if (unit._fade) unit._fade.cancel();
-      unit._fade = unit.animate([{ opacity:0 }, { opacity:1 }], { duration:200, easing:'ease-out' });
+      unit._fade = unit.animate([{ opacity:0 }, { opacity:1 }], { duration:180, easing:'ease-out' });
     }
     setText(el.querySelector('.sub'), v.sub);
   });
@@ -1624,7 +1624,7 @@ function slideHome(render) {
     if (el.hidden || !el.offsetHeight) continue;
     if (!was.has(el)) {
       if (el._slide) el._slide.cancel();
-      el._slide = el.animate([{ opacity:0 }, { opacity:1 }], { duration:200, easing:'ease-out' });
+      el._slide = el.animate([{ opacity:0 }, { opacity:1 }], { duration:180, easing:'ease-out' });
       continue;
     }
     const dy = was.get(el) - el.getBoundingClientRect().top;

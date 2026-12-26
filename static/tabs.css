@@ -28,7 +28,7 @@
   --t1:11px; --t2:13px; --t3:15px; --t4:20px; --t5:26px;
   --r1:8px; --r2:12px; --r3:20px; --r4:26px;
   --gut:16px; --gap:10px; --gap-sec:20px;
-  --ms-press:100ms; --ms-quick:200ms; --ms-slide:300ms; --ms-fill:600ms;
+  --ms-press:100ms; --ms-quick:180ms; --ms-slide:300ms; --ms-fill:600ms;
   --ease:cubic-bezier(.2,.8,.2,1); --ease-out:cubic-bezier(.4,0,1,1); --spring:340ms cubic-bezier(.3,1.3,.5,1);
 }
 @media (prefers-color-scheme: dark) {

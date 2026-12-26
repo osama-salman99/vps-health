@@ -86,3 +86,15 @@ func TestNamesAreNeverCutShort(t *testing.T) {
 		}
 	}
 }
+
+// Picking 5h fades the "since" note out with its room kept; hiding the chip made it vanish in one frame.
+func TestSinceNoteFades(t *testing.T) {
+	data, err := staticFS.ReadFile("static/claude.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(data)
+	if !strings.Contains(page, "#s-since.off { opacity:0; visibility:hidden; }") || strings.Contains(page, "setHidden(since, !(young && sessWin") {
+		t.Error("the since note is hidden at once instead of fading")
+	}
+}

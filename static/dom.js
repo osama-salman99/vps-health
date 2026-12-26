@@ -161,7 +161,7 @@ function setIcon(img, name) {
   img.onload = () => {
     img.hidden = false;
     iconSeen(name);
-    if (img.animate) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+    if (img.animate) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
   };
 }
 

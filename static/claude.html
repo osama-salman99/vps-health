@@ -181,7 +181,10 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 
 /* ---- sessions: a ranked bar list ---- */
 .sess { padding:12px 14px 2px; }
-#s-since { display:flex; }   /* its chip centres on the heading, not on a line of its own */
+/* Its chip centres on the heading, not on a line of its own. It only means something for the week, so on 5h it
+   fades out and back in, its room kept: nothing beside it moves. */
+#s-since { display:flex; transition:opacity var(--ms-quick) var(--ease), visibility var(--ms-quick); }
+#s-since.off { opacity:0; visibility:hidden; }
 .seg { display:inline-flex; gap:2px; padding:4px; border-radius:var(--r2); background:var(--panel-2); flex:none; }
 .seg button { position:relative; min-width:44px; height:26px; padding:0 11px; border-radius:var(--r1); font-size:var(--t2); font-weight:600;
   color:var(--ink-faint); text-align:center; font-variant-numeric:tabular-nums; }
@@ -322,7 +325,7 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
   transition:height var(--ms-fill) var(--ease); }
 .wk-days small { font-size:var(--t1); font-weight:600; color:var(--ink-faint); }
 .wk-days .top small { color:var(--ink); }
-@media (prefers-reduced-motion: reduce) { .wk-bar i, .wk-days .d i { transition:none; } }
+@media (prefers-reduced-motion: reduce) { .wk-bar i, .wk-days .d i, #s-since { transition:none; } }
 
 @media (hover: hover) and (pointer: fine) {
   .wk-bar:hover { background:var(--panel-2); }
@@ -672,7 +675,8 @@ function renderSessions(d) {
   // Usage is only counted back to when it started; say so while that is under a week.
   const since = $('s-since').firstChild || $('s-since').appendChild(mkChip());
   const young = d.usage_since_ts > now() - 7 * 86400 + 3600;
-  setHidden(since, !(young && sessWin === '7d'));
+  setHidden(since, !young);
+  setClass($('s-since'), sessWin === '7d' ? '' : 'off');
   if (young) fillChip(since, 'clock', 'since ' + dayTime(d.usage_since_ts), '', 'Usage counted since ' + stamp(d.usage_since_ts));
   const span = sessWin === '7d' ? 'the week' : 'the 5 hours';
   syncList($('srows'), shown.map(s => ({ key: s.session, s })), ({ s }) => {
