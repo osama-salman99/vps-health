@@ -859,7 +859,6 @@ const gb = mb => mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + 
 const GB = b => b < 1e9 ? Math.max(b > 0 ? 1 : 0, Math.round(b / 1e6)) + ' MB' : (b / 1e9).toFixed(b >= 1e10 ? 0 : 1) + ' GB';
 const level = (pct, warn = 75, bad = 90) => pct >= bad ? 'bad' : pct >= warn ? 'warn' : '';
 const iconImg = (name, cls = '') => `<img class="${cls}" src="${iconSrc(name)}" alt="" onerror="this.hidden=true">`;
-const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
 // How full a bar is, as the --p the CSS slides it by (the releases strip uses it).
 function setPct(el, v) { if (el.style.getPropertyValue('--p') !== v) el.style.setProperty('--p', v); }
 
@@ -918,6 +917,9 @@ const isDown      = s => !!s.unit && !isOff(s) && !isDeploying(s) && (s.state ==
 const isSick      = s => !isDeploying(s) && s.state === 'active' && s.has_health && !s.http_ok;
 const isStatic    = s => !s.unit;
 const stateOf = s => isOff(s) ? 'off' : isDeploying(s) ? 'busy' : isDown(s) ? 'down' : isSick(s) ? 'sick' : 'up';
+
+// When it last ran out of memory, never how many processes that stopped: one bad quarter of an hour stopped 624.
+const oomAgo = s => short(Math.max(0, nowS() - s.oom_at)) + ' ago';
 
 // What was just tapped away, held for a few seconds so a frame already on its
 // way, sent before the server heard, does not bring the chip back.
@@ -978,7 +980,8 @@ function issues() {
     if (st === 'down') out.push({ key:'down:' + s.name, sev:'bad', img:s.name, lbl:`${label(s.name)} is down`, open:s.name,
       chips: downSince[s.name] ? [chip('clock', short(NOW - downSince[s.name]), 'bad', 'Down this long')] : [] });
     if (st === 'sick') out.push({ key:'sick:' + s.name, sev:'bad', img:s.name, lbl:`${label(s.name)} not answering`, open:s.name, chips:[] });
-    if (w.oom) out.push({ key:'oom:' + s.name, sev:'bad', icon:'oom', lbl:`${label(s.name)} ran out of memory`, open:s.name, chips:[chip('', '×' + w.oom, 'bad')] });
+    if (w.oom) out.push({ key:'oom:' + s.name, sev:'bad', icon:'oom', lbl:`${label(s.name)} ran out of memory`, open:s.name,
+      chips: s.oom_at ? [chip('clock', oomAgo(s), 'bad', 'When it last happened')] : [] });
     // No item for a restart: systemd brings the thing back by itself, and one that does not come back is down above.
     const p = s.mem_pressure && s.mem_pressure.level;
     if (p === 'heavy' || p === 'medium') {
@@ -1187,7 +1190,7 @@ function syncTiles(host, list) {
     let badge = '', bcls = '';
     if (st === 'down' || st === 'sick') badge = ico('bang');
     else if (st === 'busy') { badge = ico('sync'); bcls = ' busy'; }
-    else if (w.oom) { badge = String(w.oom); cls = 'warn'; }
+    else if (w.oom) { badge = ico('bang'); cls = 'warn'; }
     setClass(b, 'app ' + cls);
     if (b.dataset.open !== s.name) b.dataset.open = s.name;
     setAttr(b, 'aria-label', longLabel(s.name));
@@ -1268,7 +1271,7 @@ function sheetApp(s) {
       ${gauge('cpu', s.cpu_pct, 'dim', `<b>${s.cpu_pct < 1 ? s.cpu_pct.toFixed(1) : Math.round(s.cpu_pct)}%</b> of VPS`, 'Share of the whole VPS')}</div>`;
   }
   const warn = [];
-  if (w.oom) warn.push(`<span class="chip bad seen-able" data-seen="${esc(s.unit)}" title="Ran out of memory ${times(w.oom)}; tap to clear">${ico('oom')}×${w.oom}</span>`);
+  if (w.oom) warn.push(`<span class="chip bad seen-able" data-seen="${esc(s.unit)}" title="Processes stopped for memory: ${w.oom}; tap to clear">${ico('oom')}Ran out of memory${s.oom_at ? ' ' + oomAgo(s) : ''}</span>`);
   const pr = s.mem_pressure;
   if (pr && (pr.level === 'medium' || pr.level === 'heavy')) warn.push(chip('wait', pr.some.toFixed(0) + '%', pr.level === 'heavy' ? 'bad' : 'warn', `Waited on memory ${pr.some.toFixed(0)}% of the last minute${nearOwnLimit(s) ? ', near its own limit' : '; the VPS is full, not its own limit'}`));
   const say = seenSay[s.unit] && seenSay[s.unit].until > Date.now() ? seenSay[s.unit].text : '';

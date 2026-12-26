@@ -35,7 +35,7 @@ phone when something goes down. It is one Go binary with no database, served at
 ## How it works
 
 - Go standard library only; the pages and scripts in `static/` are built into the binary. Data that
-  must survive restarts (outages, seen warnings, opening times, cached app icons, optional
+  must survive restarts (outages, seen warnings, when a service ran out of memory, opening times, cached app icons, optional
   archives) is kept as small JSON and JSON-lines files in its data folder; the phones signed up for
   alerts and Health's own push key sit in `push.json` in the folder Health is started from.
 - It reads systemd, `/proc` and cgroup files for the numbers, and Docker's unix socket for a

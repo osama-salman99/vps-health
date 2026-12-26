@@ -27,6 +27,7 @@ func poll(oom int) {
 func TestWarningsSeen(t *testing.T) {
 	seenPath = filepath.Join(t.TempDir(), "seen.json")
 	seen = nil
+	oomPath, oomTimes = filepath.Join(t.TempDir(), "oom.json"), nil
 
 	poll(2)
 	if o := shown(t, "a.service"); o != 2 {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/osama-salman99/vps-health/deploys"
 	"github.com/osama-salman99/vps-health/metrics"
@@ -64,6 +65,7 @@ func saveSeenLocked() {
 func publishServices(statuses []metrics.ServiceStatus) {
 	seenMu.Lock()
 	defer seenMu.Unlock()
+	noteOOMTimes(statuses, time.Now().Unix())
 	rawStatus = statuses
 	latestRaw = make(map[string]seenCounts, len(statuses))
 	for _, s := range statuses {
@@ -91,7 +93,9 @@ func storeSeenLocked() {
 			continue
 		}
 		seen[s.Unit] = a
-		s.OOMKills -= a.OOMKills
+		if s.OOMKills -= a.OOMKills; s.OOMKills == 0 {
+			s.OOMAt = 0
+		}
 	}
 	if changed {
 		saveSeenLocked()

@@ -98,3 +98,19 @@ func TestSinceNoteFades(t *testing.T) {
 		t.Error("the since note is hidden at once instead of fading")
 	}
 }
+
+// A service that ran out of memory says when, not how many processes that stopped: "x624" was one bad quarter of an
+// hour, and it read as 624 problems.
+func TestOutOfMemorySaysWhenNotHowMany(t *testing.T) {
+	data, err := staticFS.ReadFile("static/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(data)
+	if strings.Contains(page, "'×' + w.oom") || strings.Contains(page, "×${w.oom}") || strings.Contains(page, "String(w.oom)") {
+		t.Error("the page still shows the number of processes stopped as if it were a number of problems")
+	}
+	if !strings.Contains(page, "chip('clock', oomAgo(s)") {
+		t.Error("the problem row does not say when it happened")
+	}
+}

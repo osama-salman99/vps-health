@@ -64,6 +64,8 @@ type ServiceStatus struct {
 	// Processes the kernel has killed in here for running out of memory, since it
 	// started. Zero for everything, until the day it is not.
 	OOMKills int `json:"oom_kills"`
+	// When the latest of those kills was seen, in Unix seconds; 0 when none, or not known.
+	OOMAt int64 `json:"oom_at,omitempty"`
 	// How hard this thing is stalling on memory right now, graded calm/light/
 	// medium/heavy. Memory used says how close to the edge it is; this says whether
 	// it is already going over — the workspace read "slow" here while its memory
