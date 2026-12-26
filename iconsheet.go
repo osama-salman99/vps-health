@@ -194,6 +194,7 @@ func iconSheet() ([]byte, []string, string) {
 
 func serveIconSheet(w http.ResponseWriter, r *http.Request) {
 	data, _, v := iconSheet()
+	data = inLook(data, r.URL.Query().Get("look"))
 	sum := sha256.Sum256(data)
 	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
 	w.Header().Set("Content-Type", "image/svg+xml")

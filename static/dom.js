@@ -108,9 +108,25 @@ const ICON_SET = ICON_Q.get('icons') || '';
 const ICON_V = ICON_SET || ICON_Q.get('v') || '';
 const ICON_SOLO = new Set((ICON_Q.get('solo') || '').split(',').filter(Boolean));
 
+// Each address also says which look the page is in, and the server sends the icon in that one (icons.go, inLook):
+// left to pick for itself, an icon was sometimes drawn in its light-page colour on a dark page on the iPhone.
+const darkPage = matchMedia('(prefers-color-scheme: dark)');
+const iconLook = () => (darkPage.matches ? 'dark' : 'light');
 const iconSrc = (name) => ICON_SET && !ICON_SOLO.has(name)
-  ? `/icons/_all.svg?v=${ICON_SET}#${name}`
-  : `/icons/${name}.svg` + (ICON_V ? `?v=${ICON_V}` : '');
+  ? `/icons/_all.svg?v=${ICON_SET}&look=${iconLook()}#${name}`
+  : `/icons/${name}.svg?look=${iconLook()}` + (ICON_V ? `&v=${ICON_V}` : '');
+
+// The phone changed its look while the page is open: every icon on it is asked for again in the new one.
+function iconsFollowLook() {
+  document.querySelectorAll('img[src^="/icons/"]').forEach((img) => {
+    const was = img.getAttribute('src'), now = was.replace(/([?&]look=)[a-z]+/, '$1' + iconLook());
+    if (now === was) return;
+    if (!img.hidden) img.onload = null;   // already on screen: it changes colour, it doesn't fade in again
+    img.setAttribute('src', now);
+  });
+}
+darkPage.addEventListener('change', iconsFollowLook);
+addEventListener('pageshow', iconsFollowLook);
 
 // The icons shown last time are fetched and decoded as this script loads, before
 // the first reading arrives, so the first tiles are drawn with their icons

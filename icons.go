@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -42,9 +43,18 @@ var (
 func startIconSync() {
 	loadSavedIcons()
 	for {
-		syncIcons(deploys.Get().Services)
+		syncIcons(append(deploys.Get().Services, alsoKept()...))
 		time.Sleep(iconInterval)
 	}
+}
+
+// alsoKept is Admin: a page of the login service with a logo of its own. No unit stands behind it, so it is not
+// among the services, but the launcher shows it beside them and takes every icon from here.
+func alsoKept() []deploys.Service {
+	if site.Domain() == "" {
+		return nil
+	}
+	return []deploys.Service{{Name: "admin", Enabled: true, PublicURL: site.URL("admin", "")}}
 }
 
 func loadSavedIcons() {
@@ -158,6 +168,26 @@ func iconData(name string) ([]byte, bool) {
 	return data, err == nil
 }
 
+// An icon picks its colour itself, by the phone's look (a prefers-color-scheme block in its style). An iPhone
+// sometimes reads a picture before a home-screen app has been told it is dark, and never draws it again: a deep
+// icon on a dark page. So a page can ask for the look it is in (?look=dark, ?look=light) and gets the same icon
+// with that already decided, and no such block left in it.
+var lookBlock = regexp.MustCompile(`@media\s*\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)\s*\{((?:[^{}]*\{[^{}]*\})*[^{}]*)\}`)
+
+// inLook is an icon (or the sheet) in the look asked for; any other look leaves it as it is.
+func inLook(data []byte, look string) []byte {
+	if look != "dark" && look != "light" {
+		return data
+	}
+	return lookBlock.ReplaceAllFunc(data, func(block []byte) []byte {
+		m := lookBlock.FindSubmatch(block)
+		if string(m[1]) == look {
+			return m[2] // in its place, so it still overrides the rules before it
+		}
+		return nil
+	})
+}
+
 // The icon set's version: a short hash of every icon as it is served right now.
 // Each page carries it (withIconVersion tags dom.js's address with it), dom.js puts
 // it on every icon address, and an icon asked for under the current version may be
@@ -263,13 +293,14 @@ func serveIcon(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	data = inLook(data, r.URL.Query().Get("look"))
 	sum := sha256.Sum256(data)
 	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
 	w.Header().Set("Content-Type", "image/svg+xml")
 	if v := r.URL.Query().Get("v"); v != "" && v == iconSetVersion() {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
-		// The launcher's tiles ask for the bare address on every open: shown at once, checked behind.
+		// The launcher's tiles ask without a version on every open: shown at once, checked behind.
 		w.Header().Set("Cache-Control", shownThenChecked)
 	}
 	w.Header().Set("ETag", etag)

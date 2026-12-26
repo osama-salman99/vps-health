@@ -80,7 +80,7 @@ func TestCardIconRejectsNonSVG(t *testing.T) {
 // An app that serves its own favicon must not also keep a frozen copy here, or
 // the card shows the old logo whenever the live one has not been fetched yet.
 func TestNoFrozenAppIcons(t *testing.T) {
-	for _, name := range []string{"care", "cart", "closet", "gold", "home-app", "home-control", "mail", "media-app",
+	for _, name := range []string{"admin", "care", "cart", "closet", "gold", "home-app", "home-control", "mail", "media-app",
 		"milestones", "orders-app", "osmosis-index", "session-controller", "stream", "transport-service", "vps-health"} {
 		if _, err := staticFS.ReadFile("static/icons/" + name + ".svg"); err == nil {
 			t.Errorf("static/icons/%s.svg is a copy of an app's own favicon; delete it", name)
@@ -136,5 +136,86 @@ func TestIconsKeptUnderTheSetVersion(t *testing.T) {
 	}
 	if cc := keep(v1); cc != shownThenChecked {
 		t.Fatalf("the old version's address is still kept after a redraw: Cache-Control %q", cc)
+	}
+}
+
+// A page asks for the look it is in and gets an icon with nothing left to decide, so the
+// phone can't draw the other one; asked for without a look, an icon still decides by itself.
+func TestIconInThePagesLook(t *testing.T) {
+	iconDir = t.TempDir()
+	const (
+		head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><style>`
+		tail = `</style><path class="i" d="M0 0h1"/></svg>`
+		care = head + `.i{color:#123}@media (prefers-color-scheme:dark){.i{color:#456}.j{color:#457}}.k{color:#458}` + tail
+		cart = head + `.i{color:#abc}@media (prefers-color-scheme: light) { .i{color:#def} }` + tail
+		gold = head + `.i{color:#789}` + tail
+	)
+	fetchedIcons = map[string][]byte{"care": []byte(care), "cart": []byte(cart), "gold": []byte(gold)}
+	iconSetChanged()
+	ask := func(address string) *httptest.ResponseRecorder {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		serveIcon(rec, httptest.NewRequest("GET", address, nil))
+		if rec.Code != 200 {
+			t.Fatalf("%s: %d", address, rec.Code)
+		}
+		return rec
+	}
+
+	for address, want := range map[string]string{
+		"/icons/care.svg":             care,
+		"/icons/care.svg?look=":       care,
+		"/icons/care.svg?look=purple": care,
+		"/icons/care.svg?look=dark":   head + `.i{color:#123}.i{color:#456}.j{color:#457}.k{color:#458}` + tail,
+		"/icons/care.svg?look=light":  head + `.i{color:#123}.k{color:#458}` + tail,
+		"/icons/cart.svg?look=dark":   head + `.i{color:#abc}` + tail,
+		"/icons/cart.svg?look=light":  head + `.i{color:#abc} .i{color:#def} ` + tail,
+		"/icons/gold.svg?look=dark":   gold,
+		"/icons/gold.svg?look=light":  gold,
+	} {
+		if got := ask(address).Body.String(); got != want {
+			t.Errorf("%s\n got %s\nwant %s", address, got, want)
+		}
+	}
+
+	for _, file := range []string{"care", "_all"} {
+		tags := map[string]bool{}
+		for _, look := range []string{"", "dark", "light"} {
+			address := "/icons/" + file + ".svg?look=" + look
+			rec := ask(address)
+			tag := rec.Header().Get("ETag")
+			if tags[tag] {
+				t.Errorf("%s carries another look's ETag", address)
+			}
+			tags[tag] = true
+			if rec.Header().Get("Cache-Control") != shownThenChecked || rec.Header().Get("Content-Security-Policy") == "" {
+				t.Errorf("%s lost its cache or security headers: %v", address, rec.Header())
+			}
+			if cc := ask(address + "&v=" + iconSetVersion()).Header().Get("Cache-Control"); !strings.Contains(cc, "immutable") {
+				t.Errorf("%s under the current set version is not kept: %q", address, cc)
+			}
+			if decided := !strings.Contains(rec.Body.String(), "prefers-color-scheme"); decided != (look != "") {
+				t.Errorf("%s: colour already decided = %v", address, decided)
+			}
+		}
+	}
+	if s := ask("/icons/_all.svg?look=dark").Body.String(); !strings.Contains(s, `.care--i{color:#123}.care--i{color:#456}`) || strings.Contains(s, "#def") {
+		t.Errorf("the sheet in the dark look: %s", s)
+	}
+	if s := ask("/icons/_all.svg?look=light").Body.String(); strings.Contains(s, "#456") || !strings.Contains(s, `.cart--i{color:#def}`) {
+		t.Errorf("the sheet in the light look: %s", s)
+	}
+}
+
+// Admin has no unit of its own, so Deploy's list lacks it; its icon is kept like the others for the launcher.
+func TestAdminsIconIsKept(t *testing.T) {
+	t.Setenv("BASE_DOMAIN", "example.org")
+	also := alsoKept()
+	if len(also) != 1 || also[0].Name != "admin" || faviconURL(also[0]) != "https://admin.example.org/favicon.svg" {
+		t.Fatalf("Admin's icon is not fetched from its own page: %+v", also)
+	}
+	t.Setenv("BASE_DOMAIN", "")
+	if len(alsoKept()) != 0 {
+		t.Fatal("without a site there is no Admin to ask")
 	}
 }
