@@ -11,7 +11,7 @@
      (app.example.org loads them from example.org). The page works without them. -->
 <script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
 document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#dceae0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
 <title>Hetzner – Health</title>
 <link rel="manifest" href="/manifest.json">
@@ -27,7 +27,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <link rel="stylesheet" href="/tabs.css">
 <style>
 * { box-sizing:border-box; }
-body { margin:0 auto; max-width:1160px; padding:0 var(--gut); color:var(--ink); background:var(--ground);
+body { margin:0 auto; max-width:1160px; padding:0 var(--gut); color:var(--ink); background:var(--bg);
   font:15px/1.5 var(--sans); -webkit-font-smoothing:antialiased; }
 @media (min-width:1120px) { body { max-width:none; } }   /* the page fills the width, up to the sides the header keeps */
 
@@ -36,15 +36,15 @@ header.console {
   position:relative; z-index:30; flex:none;
   margin:0 calc(50% - 50vw / var(--z, 1)); padding:12px max(var(--gut), calc(50vw / var(--z, 1) - 560px));
   display:flex; align-items:center; gap:14px; flex-wrap:wrap;
-  background:var(--bar); border-bottom:1px solid var(--line);
+  background:var(--bg);
 }
 .wordmark { display:flex; align-items:center; gap:9px; text-decoration:none; font-family:var(--display); font-size:var(--t4); font-weight:700; line-height:26px; letter-spacing:-.015em; color:var(--ink); }
 .wordmark .mk { width:34px; height:34px; margin:-4px -2px -4px -4px; flex:none; background:var(--brand-ink, #187C32);
   -webkit-mask:url(/favicon.svg) center / contain no-repeat; mask:url(/favicon.svg) center / contain no-repeat; }
   /* ---------- Hetzner's servers as islands (drawn by /islands.js) ---------- */
-  .isl { border:1px solid var(--line); border-radius:var(--r3); background:var(--panel); box-shadow:var(--shadow); overflow:hidden; }
+  .isl { border-radius:var(--r3); background:var(--panel); box-shadow:var(--shadow); overflow:hidden; }
   .h3d { position:relative; width:100%; aspect-ratio:4/3; max-height:calc(72vh / var(--z, 1)); touch-action:none; cursor:grab; overflow:hidden;
-    background:radial-gradient(120% 90% at 50% 25%, var(--panel) 0%, var(--panel2) 100%); }
+    background:var(--panel); }
   .h3d.grabbing { cursor:grabbing; }
   @media (max-width:560px){ .h3d { aspect-ratio:1/1.1; } }
   .h3d canvas { display:block; width:100%; height:100%; }
@@ -62,14 +62,14 @@ header.console {
   .h3d .tip { position:absolute; left:0; top:0; pointer-events:none; display:none; max-width:calc(100% - 16px);
     padding:7px 11px; border-radius:var(--r2); font-size:var(--t2); line-height:1.4; color:var(--ink);
     background:color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-    border:1px solid var(--line); box-shadow:0 6px 18px rgba(0,0,0,.18); }
+    box-shadow:var(--shadow-raised); }
   .h3d .tip b { font-weight:600; }
   .h3d .tip .row { display:flex; flex-wrap:wrap; column-gap:.85em; color:var(--soft); }   /* facts spaced apart, no separator glyph */
   .h3d .note { position:absolute; inset:0; display:none; place-items:center; padding:20px; text-align:center;
     background:var(--panel); color:var(--soft); font-size:var(--t3); }
   .h3d .note.on { display:grid; }
   /* ---------- the islands through time ---------- */
-  .hist { display:flex; align-items:center; gap:6px; padding:4px 14px 4px 6px; border-top:1px solid var(--line); }
+  .hist { display:flex; align-items:center; gap:6px; padding:4px 16px 8px 8px; }
   .hplay { flex:none; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:none; color:var(--green);
     display:grid; place-items:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .hplay svg { width:34px; height:34px; padding:8px; border-radius:50%; background:var(--green-bg); fill:currentColor;
@@ -84,7 +84,7 @@ header.console {
   .hrail i { position:absolute; inset:0; background:var(--green-solid); transform-origin:left center; transform:scaleX(1); }
   .hticks i { position:absolute; top:50%; width:4px; height:4px; margin:-2px 0 0 -2px; border-radius:50%; background:var(--panel); opacity:.85; pointer-events:none; }
   .hthumb { position:absolute; left:3px; top:50%; width:22px; height:22px; margin-top:-11px; border-radius:50%; background:#fff;
-    box-shadow:0 0 0 .5px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.28); transition:width var(--ms-quick) var(--ease), height var(--ms-quick) var(--ease), margin var(--ms-quick) var(--ease); }
+    box-shadow:0 1px 2px rgba(0,0,0,.14), 0 2px 6px rgba(0,0,0,.26); transition:width var(--ms-quick) var(--ease), height var(--ms-quick) var(--ease), margin var(--ms-quick) var(--ease); }
   .hist.drag .hthumb { width:26px; height:26px; margin:-13px 0 0 -2px; }
   .hwhen { flex:none; display:flex; align-items:center; justify-content:flex-end; gap:5px; width:114px;
     font-size:var(--t2); font-weight:600; color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -120,13 +120,13 @@ body { height:calc(100vh / var(--z, 1)); height:calc(100dvh / var(--z, 1)); over
   flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;
   margin:0 calc(50% - 50vw / var(--z, 1)); padding:16px calc(50vw / var(--z, 1) - 50%) calc(72px + env(safe-area-inset-bottom));
   /* Rows fade out under the header instead of being cut off at a hard line. */
-  -webkit-mask-image:linear-gradient(to bottom, transparent, #000 14px);
-  mask-image:linear-gradient(to bottom, transparent, #000 14px);
+  -webkit-mask-image:linear-gradient(to bottom, transparent, #000 16px);
+  mask-image:linear-gradient(to bottom, transparent, #000 16px);
 }
 #page::-webkit-scrollbar{display:none}
 
 /* ---- the deal card: the islands' answer in words, for the check on show ---- */
-.deal { margin-top:var(--gap); border:1px solid var(--line); border-radius:var(--r3); background:var(--panel); box-shadow:var(--shadow); padding:12px 14px 4px; }
+.deal { margin-top:var(--gap); border-radius:var(--r3); background:var(--panel); box-shadow:var(--shadow); padding:14px 16px 4px; }
 .deal[hidden] { display:none; }
 .dv { display:flex; }
 .dst { display:inline-flex; align-items:center; gap:6px; padding:5px 11px 5px 8px; border-radius:999px; font-size:var(--t2); font-weight:700; }

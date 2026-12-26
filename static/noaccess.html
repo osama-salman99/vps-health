@@ -11,7 +11,7 @@
      (app.example.org loads them from example.org). The page works without them. -->
 <script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
 document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#dceae0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
 <title>No access – Health</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
@@ -20,13 +20,11 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <style>
   *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
   body {
-    background:var(--ground);
+    background:var(--bg);
     color:var(--ink); min-height:calc(100vh / var(--z, 1)); display:flex; flex-direction:column;
     font-family:var(--sans); font-size:var(--t3);
   }
-  header.console { display:flex; align-items:center; gap:14px; padding:14px var(--gut);
-    border-bottom:1px solid var(--line); background:var(--bar);
-    -webkit-backdrop-filter:none; backdrop-filter:none; }
+  header.console { display:flex; align-items:center; gap:14px; padding:14px var(--gut); }
   .wordmark { display:flex; align-items:center; gap:9px; text-decoration:none;
     font-family:var(--display); font-size:var(--t3); font-weight:700; letter-spacing:-.01em; color:var(--ink); }
   .wordmark .mk { width:34px; height:34px; margin:-4px -2px -4px -4px; flex:none; background:var(--brand-ink, #187C32);
@@ -35,16 +33,16 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 
   main { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:16px; text-align:center; padding:40px 20px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--r3);
+  .card { background:var(--panel); border-radius:var(--r3);
     box-shadow:var(--shadow); padding:40px 44px; display:flex; flex-direction:column; align-items:center; gap:14px; }
-  .lock { width:64px; height:64px; border-radius:var(--r3); display:grid; place-items:center;
-    background:var(--green-solid); box-shadow:0 6px 18px -6px rgba(52,199,89,.6); }
+  .lock { width:64px; height:64px; border-radius:var(--tile); display:grid; place-items:center;
+    background:var(--green-solid); }
   .lock svg { width:28px; height:28px; }
   .app { font-size:var(--t3); font-weight:700; color:var(--ink-faint); letter-spacing:.02em; }
   h2 { font-family:var(--display); font-size:var(--t4); font-weight:700; letter-spacing:-.01em; }
   p { font-size:var(--t3); color:var(--ink-soft); max-width:40ch; line-height:1.5; }
-  a.signout { margin-top:6px; padding:11px 22px; font-size:var(--t3); font-weight:700;
-    color:var(--brand-deep); background:var(--green-solid); border-radius:var(--r2); text-decoration:none;
+  a.signout { margin-top:6px; padding:0 24px; font-size:var(--t3); font-weight:600; line-height:44px;
+    color:var(--brand-deep); background:var(--green-solid); border-radius:999px; text-decoration:none;
     transition:background var(--ms-quick) var(--ease); }
   @media (hover: hover) and (pointer: fine) {
       a.signout:hover { background:color-mix(in srgb, var(--green-solid) 86%, #000); }

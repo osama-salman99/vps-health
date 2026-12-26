@@ -4,47 +4,47 @@
    Colours, sizes and timings live here only; a page never writes its own.
    Surfaces, deepest first, each a visible step from the next: --bg (the page), --panel (a card, 1.2 or more
    against the page), --raised (what floats: the tab bar, the dock, a sheet's cards), and --panel-2, the well a block sinks
-   into inside a card. --track is an empty bar. --line frames a card, --line-soft divides rows inside it.
+   into inside a card. --track is an empty bar. A card has no outline: its fill sets it apart, with a wide soft shadow in
+   light and none in dark. --line-soft is the hairline between rows of one card, from the text to 16 short of the edge.
+   A button is a capsule: --green-solid for the one main action, --tint for the others, --red-bg for a red one.
    Type: --t1 11 labels under icons and units, --t2 13, --t3 15, --t4 20, --t5 26; weights 400, 600, 700.
-   Corners: --r1 8, --r2 12, --r3 20, --r4 26 (sheets). A capsule is only a state, a round button or a floating bar.
+   Corners: --r1 8 (small marks), --r2 16 (a block inside a card), --r3 24 (a card), --r4 32 (a sheet), and --tile, an icon
+   square's share of its own size. The rest is a capsule or a circle.
    Timings: a press, a small change, a panel or screen, a data bar filling; one curve in, one curve out, and the
    spring that only the tab bar's highlight has. */
 :root {
   color-scheme:light;
-  --bg:#dceae0; --bar:#ffffff; --panel:#ffffff; --raised:#ffffff; --panel-2:#edf5ef; --panel2:#edf5ef; --sheet:#dfece3;
+  --bg:#dceae0; --panel:#ffffff; --raised:#ffffff; --panel-2:#edf5ef; --panel2:#edf5ef; --sheet:#dfece3;
   --line:#c0d0c5; --line-soft:#dfe9e2; --track:#d9e5dd; --ring-track:var(--track);
   --ink:#12241a; --ink-soft:#43524a; --soft:#43524a; --ink-faint:#56655d; --faint:#56655d;
   --green:var(--brand-ink); --green-solid:var(--brand);   /* Health's colour, from /brand.css */ --green-bg:#def5e4;
+  --tint:color-mix(in srgb, var(--green-solid) 14%, var(--panel));
   --amber:#8a5000; --amber-solid:#f5a524; --amber-bg:#fdeccf;
   --red:#c4271b; --red-solid:#f04438; --red-bg:#fde4e1;
   --blue:#1d55d3; --blue-solid:#3b82f6; --blue-bg:#e1ecfe;
-  --ground:radial-gradient(900px 380px at 88% -120px, #cbe8d5, transparent 70%),
-    radial-gradient(760px 320px at 6% -80px, #d3e4ef, transparent 70%), var(--bg);
-  --shadow:0 1px 2px rgba(18,52,32,.08), 0 8px 20px -10px rgba(18,52,32,.20);
-  --shadow-raised:0 1px 2px rgba(18,52,32,.10), 0 6px 14px -4px rgba(18,52,32,.16), 0 18px 36px -14px rgba(18,52,32,.30), inset 0 1px 0 #fff;
+  --shadow:0 1px 2px rgba(18,52,32,.05), 0 8px 24px rgba(18,52,32,.07);
+  --shadow-raised:0 2px 6px rgba(18,52,32,.07), 0 12px 32px -4px rgba(18,52,32,.20), inset 0 1px 0 #fff;
   --display:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",system-ui,sans-serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
   --t1:11px; --t2:13px; --t3:15px; --t4:20px; --t5:26px;
-  --r1:8px; --r2:12px; --r3:20px; --r4:26px;
-  --gut:16px; --gap:10px; --gap-sec:20px;
+  --r1:8px; --r2:16px; --r3:24px; --r4:32px; --tile:28%;
+  --gut:16px; --gap:12px; --gap-sec:28px;
   --ms-press:100ms; --ms-quick:180ms; --ms-slide:300ms; --ms-fill:600ms;
   --ease:cubic-bezier(.2,.8,.2,1); --ease-out:cubic-bezier(.4,0,1,1); --spring:340ms cubic-bezier(.3,1.3,.5,1);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme:dark;
-    --bg:#0e1411; --bar:#0e1411; --panel:#1f2823; --raised:#2a362f; --panel-2:#161d19; --panel2:#161d19; --sheet:#19211d;
+    --bg:#0e1411; --panel:#1f2823; --raised:#2a362f; --panel-2:#161d19; --panel2:#161d19; --sheet:#19211d;
     --line:#33403a; --line-soft:#2d3832; --track:#37443c;
     --ink:#e4ede7; --ink-soft:#b0beb5; --soft:#b0beb5; --ink-faint:#93a299; --faint:#93a299;
     --green-bg:rgba(52,199,89,.17);
     --amber:#f2b04f; --amber-bg:rgba(245,165,36,.17);
     --red:#ff8a7f; --red-bg:rgba(240,68,56,.19);
     --blue:#8bb2ff; --blue-bg:rgba(59,130,246,.20);
-    --ground:radial-gradient(900px 380px at 88% -120px, rgba(52,199,89,.10), transparent 70%),
-      radial-gradient(760px 320px at 6% -80px, rgba(59,130,246,.08), transparent 70%), var(--bg);
-    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 20px -10px rgba(0,0,0,.6);
-    --shadow-raised:0 1px 2px rgba(0,0,0,.35), 0 6px 14px -4px rgba(0,0,0,.4), 0 18px 36px -12px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.09);
+    --shadow:none;
+    --shadow-raised:0 2px 6px rgba(0,0,0,.25), 0 12px 32px -4px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.14);
   }
 }
 @media (prefers-reduced-motion: reduce) { :root { --ms-fill:0s; } }   /* bars show their value at once */
@@ -131,9 +131,10 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
    shows clear below it rather than under its edge.
    --tabbar-room is how much of the screen's foot the bar takes, with a gap, so
    each page keeps its last row clear of it. */
-:root { --tabbar-room:0px; --tabbar-bg:rgba(255,255,255,.88); --tabbar-edge:rgba(18,52,32,.14); --tabbar-shadow:var(--shadow-raised); }
+/* Glass without an outline: nearly solid, a thin light on its top edge and a soft shadow under it. */
+:root { --tabbar-room:0px; --tabbar-bg:rgba(255,255,255,.94); --tabbar-shadow:var(--shadow-raised); }
 @media (prefers-color-scheme: dark) {
-  :root { --tabbar-bg:rgba(42,54,47,.88); --tabbar-edge:rgba(255,255,255,.11); }
+  :root { --tabbar-bg:rgba(42,54,47,.94); }
 }
 @media (max-width:560px) {
   :root { --tabbar-gap:max(calc(env(safe-area-inset-bottom) - 10px), 24px); --tabbar-room:calc(var(--tabbar-gap) + 72px); }
@@ -141,8 +142,8 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   html header.console { position:sticky; top:0; }
   header.console .nav {
     position:fixed; z-index:40; left:68px; right:12px; bottom:var(--tabbar-gap);
-    width:auto; margin:0; flex:none; flex-wrap:nowrap; gap:0; padding:3px;
-    border-radius:999px; background:var(--tabbar-bg); border:1px solid var(--tabbar-edge); box-shadow:var(--tabbar-shadow);
+    width:auto; margin:0; flex:none; flex-wrap:nowrap; gap:0; padding:4px;
+    border-radius:999px; background:var(--tabbar-bg); box-shadow:var(--tabbar-shadow);
     -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%);
   }
   .navlink { flex:1 1 auto; min-width:44px; height:52px; margin:0; padding:0 4px;
@@ -156,8 +157,8 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
      edge), so the bar reads as floating above the page rather than as one more row on it. The fade runs
      from 24px above the bar's top to 12px inside it; a page scrolled to its end stays fully clear. */
   html #page { padding-bottom:calc(var(--tabbar-room) + 12px);
-    -webkit-mask-image:linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - var(--tabbar-room) - 12px), transparent calc(100% - var(--tabbar-room) + 24px));
-    mask-image:linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - var(--tabbar-room) - 12px), transparent calc(100% - var(--tabbar-room) + 24px)); }
+    -webkit-mask-image:linear-gradient(to bottom, transparent, #000 16px, #000 calc(100% - var(--tabbar-room) - 12px), transparent calc(100% - var(--tabbar-room) + 24px));
+    mask-image:linear-gradient(to bottom, transparent, #000 16px, #000 calc(100% - var(--tabbar-room) - 12px), transparent calc(100% - var(--tabbar-room) + 24px)); }
 }
 /* A home-screen app on iOS cuts off anything fixed below 812 of its 874pt, so there the bar is
    placed from the header (top 0) down to the real foot of the screen (100vh), as the badge is. */
@@ -167,8 +168,8 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 
 /* Why the figures stopped (reach() in dom.js): a glass pill above the tab bar, so nothing on the page moves. */
 .reach { position:fixed; z-index:45; left:16px; right:16px; margin-inline:auto; width:fit-content; bottom:calc(var(--tabbar-room, 0px) + 12px);
-  display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 6px 6px 14px;
-  border-radius:999px; background:var(--tabbar-bg); border:1px solid var(--tabbar-edge); box-shadow:var(--tabbar-shadow);
+  display:flex; align-items:center; gap:10px; min-height:46px; padding:6px 6px 6px 16px;
+  border-radius:999px; background:var(--tabbar-bg); box-shadow:var(--tabbar-shadow);
   -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%);
   color:var(--ink); font-size:var(--t3); line-height:1.25; animation:reach-in var(--ms-quick) var(--ease) both; }
 .reach[hidden] { display:none; }
@@ -210,11 +211,10 @@ html { --z: 1; }
 @media (orientation: landscape) and (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
   :root { --side-l:max(16px, env(safe-area-inset-left)); --side-e:max(12px, env(safe-area-inset-right));
     --side-r:calc(var(--side-e) + 80px); --side-b:max(12px, env(safe-area-inset-bottom)); }
-  html header.console { position:sticky; top:0; flex-wrap:nowrap; height:44px; padding:0 var(--side-r) 0 var(--side-l); border-bottom-color:transparent;
-    background:transparent; }   /* the page ends at the notch: a white bar would stop short of both screen edges */
+  html header.console { position:sticky; top:0; flex-wrap:nowrap; height:44px; padding:0 var(--side-r) 0 var(--side-l); }
   header.console .nav { position:fixed; z-index:40; right:var(--side-e); bottom:var(--side-b); width:66px; margin:0; flex:none;
-    flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:0; padding:3px; touch-action:none;
-    border-radius:23px; background:var(--tabbar-bg); border:1px solid var(--tabbar-edge); box-shadow:var(--tabbar-shadow);
+    flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:0; padding:4px; touch-action:none;
+    border-radius:24px; background:var(--tabbar-bg); box-shadow:var(--tabbar-shadow);
     -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%); }
   .navpill { border-radius:20px; }
   .navlink { flex:none; height:54px; margin:0; padding:0; flex-direction:column; gap:3px; border-radius:20px; }
