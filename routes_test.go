@@ -38,7 +38,8 @@ var wantRoutes = map[string]string{
 	"/manifest.json": "public", "/icon-192.png": "public", "/icon-512.png": "public",
 	"/icon-maskable-512.png": "public", "/icons/": "public", "/spa.js": "public", "/dom.js": "public",
 	"/nav.js": "public", "/usage.js": "public", "/sw.js": "public", "/islands.js": "public",
-	"/logout": "public", "/api/fleet": "public", "/api/services": "public",
+	"/vendor/three-0.160.0.module.min.js": "public",
+	"/logout":                             "public", "/api/fleet": "public", "/api/services": "public",
 }
 
 func kind(r authz.RouteInfo) string {

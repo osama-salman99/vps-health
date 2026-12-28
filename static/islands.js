@@ -17,7 +17,7 @@
 // Light on a phone: fewer terrain vertices and a smaller shadow map, the pixel
 // ratio capped at 2, and a frame is drawn only when the camera moved or something
 // changed - a still view costs nothing, and an unmounted one has no frame loop.
-import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
+import * as THREE from '/vendor/three-0.160.0.module.min.js';
 
 const PHONE = matchMedia('(max-width: 600px)').matches;
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;

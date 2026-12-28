@@ -52,6 +52,8 @@ var viewScripts = []string{"pi-rules.js"}
 // data, so it is public, and kept by the phone under each deploy's address (releaseCache).
 const tabsCSS = "tabs.css"
 
+const threeJS = "/vendor/three-0.160.0.module.min.js"
+
 // Build version, set at link time via -ldflags "-X main.version=v<run>".
 // Served uncached at /version and baked into every HTML page's bottom-left
 // badge, so a stale cached tab shows red against the running build.
@@ -262,6 +264,18 @@ func newMux(telemetry telemetrySource) *authz.Mux {
 	for _, name := range viewScripts {
 		view("/"+name, serveScript("static/"+name))
 	}
+	// The 3D library of the Hetzner tab, from the app itself (npm three@0.160.0, build/three.module.min.js): a page
+	// here runs no script from another company's server. Its name carries its version, so it is kept for good.
+	mux.Public(threeJS, func(w http.ResponseWriter, r *http.Request) {
+		data, err := staticFS.ReadFile("static" + threeJS)
+		if err != nil {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		w.Write(data)
+	})
 	mux.Public("/"+tabsCSS, serveShared("static/"+tabsCSS, "text/css; charset=utf-8"))
 	view("/events", serveSSE)
 
@@ -413,6 +427,8 @@ func writePage(w http.ResponseWriter, r *http.Request, data []byte) {
 	sum := sha256.Sum256(data)
 	tag := `"` + hex.EncodeToString(sum[:8]) + `"`
 	at := pageChanged(r.URL.Path, tag)
+	// Said with a "not modified" too: the browser replaces what it knew of the page with this answer's headers.
+	setPagePolicy(w)
 	w.Header().Set("ETag", tag)
 	w.Header().Set("Last-Modified", at.UTC().Format(http.TimeFormat))
 	if inm := r.Header.Get("If-None-Match"); inm != "" {
@@ -465,6 +481,7 @@ func serve404(w http.ResponseWriter) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	setPagePolicy(w)
 	w.WriteHeader(http.StatusNotFound)
 	w.Write(withBadge(data))
 }
@@ -479,6 +496,7 @@ func serveNoAccess(w http.ResponseWriter, r *http.Request, signOutURL string) {
 		return
 	}
 	data = bytes.Replace(data, []byte("{{SIGN_OUT}}"), []byte(html.EscapeString(signOutURL)), 1)
+	setPagePolicy(w)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusForbidden)
 	w.Write(withBadge(data))

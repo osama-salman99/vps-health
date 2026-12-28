@@ -178,6 +178,7 @@
   // The last tab tapped always wins. `asked` is the page last asked for, `shown` the one on screen; a newer tap
   // raises navToken, and everything an older one still has under way (its fetch, its swap, its slide) stops there.
   let navToken = 0;
+  const releaseOf = (d) => { const s = d.querySelector('script[src^="/spa.js"]'); return s && s.getAttribute('src'); };
   const here = () => location.pathname + location.search;
   let asked = here(), shown = asked, leaving = false, sliding = null;
   async function navigate(url, fromClick) {
@@ -212,6 +213,9 @@
         ahead.set(url, { text, at: performance.now() });
       }
       doc = new DOMParser().parseFromString(text, 'text/html');
+      // A page of a newer release: the policy this document came with doesn't name its scripts, so none would run.
+      // Open it afresh instead.
+      if (releaseOf(doc) !== releaseOf(document)) throw 0;
       fetchAhead(2000);
     } catch (_) {
       if (token === navToken) location.replace(url);

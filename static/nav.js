@@ -57,7 +57,7 @@ function navIcons(nav) {
 // is retried on each tab until it has run, since a tab switch clears a pending timer (spa.js).
 // Nothing here touches the page.
 const ISLANDS_MODULE = '/islands.js' + ((document.currentScript && new URL(document.currentScript.src, location.href).search) || '');
-const THREE_MODULE = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';   // the URL islands.js imports
+const THREE_MODULE = '/vendor/three-0.160.0.module.min.js';   // the URL islands.js imports
 function loadIslands() { return import(ISLANDS_MODULE); }
 // Opened straight on the Hetzner tab (a reload, or iOS bringing back a page it had dropped), nothing
 // was warmed. Each step waited for the one before: the page, then islands.js, then three.js it
