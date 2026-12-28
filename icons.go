@@ -79,6 +79,10 @@ func syncIcons(services []deploys.Service) {
 			continue
 		}
 		data, err := fetchIcon(u)
+		if _, have := fetchedIcon(s.Name); err != nil && !have && s.PublicURL != "" {
+			// A new app: the local address is its first copy's, which is not running while the second serves.
+			data, err = fetchIcon(strings.TrimSuffix(s.PublicURL, "/") + "/favicon.svg")
+		}
 		if err != nil {
 			continue // keep whatever we had; a down service is the normal case here
 		}

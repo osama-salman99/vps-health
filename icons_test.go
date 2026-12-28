@@ -219,3 +219,26 @@ func TestAdminsIconIsKept(t *testing.T) {
 		t.Fatal("without a site there is no Admin to ask")
 	}
 }
+
+// A new app's first release may be served by its second copy, while the address Health knows is the first's: its
+// icon then comes from its public address. An app whose icon is known keeps it instead.
+func TestANewAppsIconComesFromItsPublicAddress(t *testing.T) {
+	iconDir = t.TempDir()
+	fetchedIcons = map[string][]byte{}
+	icon := `<svg xmlns="http://www.w3.org/2000/svg" id="public"/>`
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		_, _ = w.Write([]byte(icon))
+	}))
+	defer app.Close()
+	off := []deploys.Service{{Name: "newapp", Enabled: true, HealthURL: "http://127.0.0.1:1/actuator/health", PublicURL: app.URL}}
+	syncIcons(off)
+	if _, body := getIcon(t, "newapp"); !strings.Contains(body, `id="public"`) {
+		t.Fatalf("no icon from the public address: %q", body)
+	}
+	icon = `<svg xmlns="http://www.w3.org/2000/svg" id="newer"/>`
+	syncIcons(off)
+	if _, body := getIcon(t, "newapp"); !strings.Contains(body, `id="public"`) {
+		t.Fatalf("a kept icon was replaced from the public address: %q", body)
+	}
+}
