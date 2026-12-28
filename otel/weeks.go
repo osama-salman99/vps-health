@@ -46,6 +46,9 @@ type Week struct {
 	Used *float64 `json:"used,omitempty"`
 	// From is set when the record starts inside the week, so it is only part of it.
 	From int64 `json:"from,omitempty"`
+	// Est marks a saved week whose record was lost and whose figures were worked out
+	// afterwards from the conversations themselves.
+	Est bool `json:"est,omitempty"`
 }
 
 // histSlot is everything in one 10-minute slot that a week's summary needs.

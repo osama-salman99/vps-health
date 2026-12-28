@@ -757,7 +757,7 @@ function renderWeeks(d) {
   setAttr($('wk-bars'), 'aria-valuetext', `${sel === cur ? 'This week' : span(sel)}: ${M.txt(sel)}`);
   setText($('wk-a0'), dayMon(W[0].start));
   setText($('wk-range'), sel === cur ? 'This week' : span(sel));
-  setText($('wk-note'), sel === cur ? 'resets ' + dayTime(cur.end) : sel.from ? 'counted from ' + dayMon(sel.from) : '');
+  setText($('wk-note'), sel === cur ? 'resets ' + dayTime(cur.end) : sel.est ? 'estimated' : sel.from ? 'counted from ' + dayMon(sel.from) : '');
   const tiles = [
     [sel.used == null ? '–' : pct(sel.used), 'of the limit', sel.used == null ? 'No limit reading kept for this week' : 'The weekly limit as last read in this week'],
     [usd0(sel.cost), 'at API prices', 'What these replies would cost on the pay-as-you-go API'],

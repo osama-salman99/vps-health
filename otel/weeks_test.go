@@ -153,10 +153,10 @@ func TestASavedDuplicateWeekIsMerged(t *testing.T) {
 	s.book.Weeks = []Week{
 		{Start: e - 2 - weekLen, End: e - 2},
 		{Start: e - 1 - weekLen, End: e - 1, Replies: 5},
-		{Start: e - weekLen, End: e, Replies: 7},
+		{Start: e - weekLen, End: e, Replies: 7, Est: true},
 	}
 	ws := s.weeksLocked(testReset - 60)
-	if len(ws) != 2 || ws[0].End != e || ws[0].Replies != 7 || ws[1].End != testReset {
+	if len(ws) != 2 || ws[0].End != e || ws[0].Replies != 7 || !ws[0].Est || ws[1].End != testReset {
 		t.Fatalf("want last week once and this week: %+v", ws)
 	}
 }
