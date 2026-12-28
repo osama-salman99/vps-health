@@ -121,9 +121,10 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 
 /* On a phone the tabs leave the header for a floating glass bar at the foot of
    the screen, in reach of the thumb, each an icon with its name under it (as
-   iPhone apps have them). A computer keeps the tabs at the top. The bar starts
-   68px in from the left so the version badge keeps the bottom-left corner (its
-   tap area is the 62pt corner square), and ends 12px from the right edge. Each
+   iPhone apps have them). A computer keeps the tabs at the top. The bar sits
+   in the middle, 68px in from both sides: the version badge keeps the bottom-left
+   corner (its tap area is the 62pt corner square). Under 360px
+   wide it may reach further right, so the names still fit. Each
    tab is as wide as its name needs (44px at least), so a long name never runs
    into the next one. Names on the green pill are dark green: white on that
    green is too faint to read as text.
@@ -141,7 +142,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
   /* Sticky rather than relative: the shared fit script then counts the bar as covering the page. */
   html header.console { position:sticky; top:0; }
   header.console .nav {
-    position:fixed; z-index:40; left:68px; right:12px; bottom:var(--tabbar-gap);
+    position:fixed; z-index:40; left:68px; right:clamp(12px, 100vw - 292px, 68px); bottom:var(--tabbar-gap);
     width:auto; margin:0; flex:none; flex-wrap:nowrap; gap:0; padding:4px;
     border-radius:999px; background:var(--tabbar-bg); box-shadow:var(--tabbar-shadow);
     -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%);
