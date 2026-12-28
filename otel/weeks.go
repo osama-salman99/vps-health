@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"sort"
 	"strconv"
 
 	"github.com/osama-salman99/vps-health/site"
@@ -97,11 +96,15 @@ func weekEnd(ts, anchor int64) int64 {
 	return anchor + q*weekLen + weekLen
 }
 
+// wholeMinute drops the second or two by which readings of the same reset differ
+// (04:59:59 and 05:00:00), so one week never gets two ends.
+func wholeMinute(ts int64) int64 { return (ts + 30) / 60 * 60 }
+
 func (s *Store) anchor() int64 {
 	if r := s.limits.SevenD.Reset; r > 0 {
-		return r
+		return wholeMinute(r)
 	}
-	return s.book.Anchor // 0 when nothing is known: weeks then end on Thursday 00:00 UTC
+	return wholeMinute(s.book.Anchor) // 0 when nothing is known: weeks then end on Thursday 00:00 UTC
 }
 
 // noteWeekUse keeps the latest weekly-limit reading against its week. Callers hold s.mu.
@@ -113,7 +116,7 @@ func (s *Store) noteWeekUse() {
 	if s.book.Used == nil {
 		s.book.Used = map[string]float64{}
 	}
-	s.book.Anchor = w.Reset
+	s.book.Anchor = wholeMinute(w.Reset)
 	s.book.Used[hourKey(w.Reset)] = w.Utilization
 	s.weeksAt = 0
 }
@@ -164,31 +167,32 @@ func (s *Store) weeksLocked(now int64) []Week {
 		}
 	}
 
-	// Saved weeks fill in what the slots no longer hold whole.
+	// Saved weeks fill in what the slots no longer hold whole. Each belongs to the one
+	// week that holds its middle: weeks that only touch at an edge are different weeks,
+	// and of two saved copies of the same week the fuller one stays.
 	for _, sw := range s.book.Weeks {
-		if sw.End <= oldest || sw.End > cur {
+		e := weekEnd(sw.Start+(sw.End-sw.Start)/2, a)
+		if e <= oldest || e > cur {
 			continue
 		}
-		overlaps := false
-		for e, w := range built {
-			if sw.Start < w.End && w.Start < sw.End {
-				overlaps = true
-				if w.From > 0 && sw.Replies > w.Replies {
-					c := sw
-					built[e] = &c
-				}
+		if w := built[e]; w != nil {
+			wholeInSlots := sess[e] != nil && w.From == 0
+			if wholeInSlots || sw.Replies <= w.Replies {
+				continue
 			}
 		}
-		if !overlaps {
-			c := sw
-			built[sw.End] = &c
+		c := sw
+		if hourKey(c.End) == hourKey(e) {
+			c.Start, c.End = e-weekLen, e
 		}
+		built[e] = &c
+		delete(sess, e) // no longer the slots' own count
 	}
 
 	// Every week from the first with anything in it up to now, empty ones included.
 	first := cur
-	for _, w := range built {
-		first = min(first, w.End)
+	for e := range built {
+		first = min(first, e)
 	}
 	var out []Week
 	for e := first; e <= cur; e += weekLen {
@@ -202,13 +206,6 @@ func (s *Store) weeksLocked(now int64) []Week {
 		}
 		out = append(out, *w)
 	}
-	// A saved week on an old anchor may not sit on this grid; keep it in order anyway.
-	for e, w := range built {
-		if (e-first)%weekLen != 0 {
-			out = append(out, *w)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].End < out[j].End })
 	if len(out) > weeksShown {
 		out = out[len(out)-weeksShown:]
 	}

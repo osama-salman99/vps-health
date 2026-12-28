@@ -106,3 +106,57 @@ func TestWeeksCapAtTwelve(t *testing.T) {
 		t.Fatalf("got %d weeks ending %d", len(ws), ws[len(ws)-1].End-testReset)
 	}
 }
+
+// The limit's reset is read as 04:59:59 one time and 05:00:00 the next. Weeks saved on
+// either reading must stay one entry each, and none may take its neighbour's place.
+func TestAResetReadASecondOffKeepsEachWeekOnce(t *testing.T) {
+	old := weeksFile
+	weeksFile = filepath.Join(t.TempDir(), "weeks.json")
+	defer func() { weeksFile = old }()
+
+	const n = 4
+	replies := func(week int) int { return 10 * (week + 1) }
+	// The archive starts inside the week `from`, so older weeks live only in the saved file.
+	run := func(reset int64, from int) []Week {
+		s := newStore()
+		s.loadWeeks()
+		s.limits.SevenD = LimitWindow{Reset: reset, Utilization: 0.5}
+		for wk := from; wk < n; wk++ {
+			for i := 0; i < replies(wk); i++ {
+				ts := testReset - int64(n-wk)*weekLen + 7200 + int64(i)*3600
+				s.addTurn(Turn{TS: ts, Session: "s", CostUSD: 1})
+			}
+		}
+		s.noteWeekUse()
+		s.saveWeeks(testReset - 3600)
+		return s.weeksList
+	}
+	run(testReset, 0)
+	for i, reset := range []int64{testReset - 1, testReset, testReset + 1, testReset} {
+		ws := run(reset, 1+i/2)
+		if len(ws) != n {
+			t.Fatalf("run %d: got %d weeks, want %d: %+v", i, len(ws), n, ws)
+		}
+		for wk, w := range ws {
+			if w.End != testReset-int64(n-1-wk)*weekLen || w.Replies != replies(wk) {
+				t.Errorf("run %d, week %d: end %d replies %d, want replies %d", i, wk, w.End-testReset, w.Replies, replies(wk))
+			}
+		}
+	}
+}
+
+// A file that already holds the same week twice, a second apart, reads back as one.
+func TestASavedDuplicateWeekIsMerged(t *testing.T) {
+	s := newStore()
+	s.limits.SevenD = LimitWindow{Reset: testReset}
+	e := testReset - weekLen
+	s.book.Weeks = []Week{
+		{Start: e - 2 - weekLen, End: e - 2},
+		{Start: e - 1 - weekLen, End: e - 1, Replies: 5},
+		{Start: e - weekLen, End: e, Replies: 7},
+	}
+	ws := s.weeksLocked(testReset - 60)
+	if len(ws) != 2 || ws[0].End != e || ws[0].Replies != 7 || ws[1].End != testReset {
+		t.Fatalf("want last week once and this week: %+v", ws)
+	}
+}
