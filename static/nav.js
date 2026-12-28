@@ -184,6 +184,8 @@ function pillInk(nav, pill) {
 // Puts the pill at x, y (within the nav) with its copy of the icons held in place.
 function pillAt(pill, x, y, w, h) {
   Object.assign(pill.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  const bar = pill.parentElement;   // at an end of the bar it takes the bar's own curve (tabs.css)
+  pill.dataset.end = x < 14 ? 'first' : bar && x + w > bar.clientWidth - 14 ? 'last' : '';
   const ink = pill.querySelector('.navink');
   if (!ink) return;
   ink.style.left = -x + 'px';

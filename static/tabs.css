@@ -115,44 +115,45 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 .nav.hovering .navpill { background:var(--green-bg); box-shadow:none; }
 .nav.pilled.steer.hovering .navlink.over { color:var(--ink); }
 .nav.pilled.steer.hovering .navlink.current { color:var(--green); }
-.nav.steer .navpill { transition:left var(--spring), width var(--ms-quick) var(--ease), scale var(--ms-quick) var(--ease), background var(--ms-quick) var(--ease), box-shadow var(--ms-quick) var(--ease); }
-.nav.dragging .navpill { transition:width var(--ms-quick) var(--ease), scale var(--ms-quick) var(--ease); scale:1.07; }
+.nav.steer .navpill { transition:border-radius var(--ms-quick) var(--ease), left var(--spring), width var(--ms-quick) var(--ease), scale var(--ms-quick) var(--ease), background var(--ms-quick) var(--ease), box-shadow var(--ms-quick) var(--ease); }
+.nav.dragging .navpill { transition:border-radius var(--ms-quick) var(--ease), width var(--ms-quick) var(--ease), scale var(--ms-quick) var(--ease); scale:1.07; }
 @media (prefers-reduced-motion: reduce) { .nav.steer .navpill, .nav.steer .navink, .nav.steer .navink > div { transition:none; } }
 
 /* On a phone the tabs leave the header for a floating glass bar at the foot of
    the screen, in reach of the thumb, each an icon with its name under it (as
-   iPhone apps have them). A computer keeps the tabs at the top. The bar sits
-   in the middle, 68px in from both sides: the version badge keeps the bottom-left
-   corner (its tap area is the 62pt corner square). Under 360px
-   wide it may reach further right, so the names still fit. Each
+   iPhone apps have them). A computer keeps the tabs at the top. The bar stands
+   where every app's does (Cart's is the model): in a browser just past the version tag, as far in on the
+   right. On an iPhone's home screen the tag is a band round the screen's corner, turning about a point 62px
+   in from both edges; there the bar is 26px in and 26px up with lower corners of 36px, so they turn about that
+   same point and the gap to the tag is even all along the curve. Under 360px wide the bar
+   may reach further right, so the names still fit. Each
    tab is as wide as its name needs (44px at least), so a long name never runs
    into the next one. Names on the green pill are dark green: white on that
    green is too faint to read as text.
-   It floats 24px up, so iOS's home bar (the white line 8-13px from the foot)
-   shows clear below it rather than under its edge.
+   iOS's home bar (the white line 8-13px from the foot) shows clear below it.
    --tabbar-room is how much of the screen's foot the bar takes, with a gap, so
    each page keeps its last row clear of it. */
-/* Glass without an outline: nearly solid, a thin light on its top edge and a soft shadow under it. */
-:root { --tabbar-room:0px; --tabbar-bg:rgba(255,255,255,.94); --tabbar-shadow:var(--shadow-raised); }
+/* No outline: a level above the cards, a thin light on its top edge and three shadows under it. */
+:root { --tabbar-room:0px; --tabbar-bg:var(--raised);
+  --tabbar-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 1px 2px rgba(18,52,32,.14), 0 6px 14px rgba(18,52,32,.13), 0 16px 36px rgba(18,52,32,.13); }
 @media (prefers-color-scheme: dark) {
-  :root { --tabbar-bg:rgba(42,54,47,.94); }
+  :root { --tabbar-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 1px 2px rgba(0,0,0,.4), 0 6px 14px rgba(0,0,0,.34), 0 16px 36px rgba(0,0,0,.3); }
 }
 @media (max-width:560px) {
-  :root { --tabbar-gap:max(calc(env(safe-area-inset-bottom) - 10px), 24px); --tabbar-room:calc(var(--tabbar-gap) + 72px); }
+  :root { --tabbar-gap:max(12px, calc(env(safe-area-inset-bottom) - 13px)); --tabbar-in:40px; --tabbar-round:999px; --tabbar-room:calc(var(--tabbar-gap) + 70px); }
   /* Sticky rather than relative: the shared fit script then counts the bar as covering the page. */
   html header.console { position:sticky; top:0; }
   header.console .nav {
-    position:fixed; z-index:40; left:68px; right:clamp(12px, 100vw - 292px, 68px); bottom:var(--tabbar-gap);
-    width:auto; margin:0; flex:none; flex-wrap:nowrap; gap:0; padding:4px;
-    border-radius:999px; background:var(--tabbar-bg); box-shadow:var(--tabbar-shadow);
-    -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%);
+    position:fixed; z-index:40; left:var(--tabbar-in); right:clamp(12px, 100vw - var(--tabbar-in) - 280px, var(--tabbar-in)); bottom:var(--tabbar-gap);
+    width:auto; margin:0; flex:none; flex-wrap:nowrap; gap:0; padding:6px;
+    border-radius:var(--tabbar-round); background:var(--tabbar-bg); box-shadow:var(--tabbar-shadow);
   }
-  .navlink { flex:1 1 auto; min-width:44px; height:52px; margin:0; padding:0 4px;
+  .navlink { flex:1 1 auto; min-width:44px; height:46px; margin:0; padding:0 4px;
     flex-direction:column; gap:3px; }
   .navlink::after { inset:0; }
   .navlink.current, .navink, .navink > div { color:var(--brand-deep, #0B4A1C); }
-  .navlink svg, .navink svg { width:22px; height:22px; }
-  .navlab, .navink .navlab { display:block; font-size:var(--t1); font-weight:600; line-height:13px;
+  .navlink svg, .navink svg { width:20px; height:20px; }
+  .navlab, .navink .navlab { display:block; font-size:var(--t1); font-weight:600; line-height:12px;
     white-space:nowrap; text-align:center; }
   /* Room under each page's last row. Rows also fade out as they slide under the bar (iOS's soft scroll
      edge), so the bar reads as floating above the page rather than as one more row on it. The fade runs
@@ -164,14 +165,19 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 /* A home-screen app on iOS cuts off anything fixed below 812 of its 874pt, so there the bar is
    placed from the header (top 0) down to the real foot of the screen (100vh), as the badge is. */
 @media (display-mode: standalone) and (max-width:560px) {
+  :root { --tabbar-gap:26px; --tabbar-in:26px; --tabbar-round:22px 22px 36px 36px; }
+  /* The pill keeps the bar's own curve: at an end of the bar its outer corners are the bar's, less the padding. */
+  .navpill[data-end="first"] { border-radius:16px 23px 23px 30px; }
+  .navpill[data-end="last"] { border-radius:23px 16px 30px 23px; }
   header.console .nav { position:absolute; bottom:calc(var(--tabbar-gap) + 100% - 100vh / var(--z, 1)); }
 }
 
+/* A tap on the bar is the bar's: the version tag's tap area, the whole corner, stops short of it (osmosis-badge.js). */
+@media (display-mode: standalone) and (orientation: portrait) and (max-width: 560px) { #osmosis-ver { --tag-area: var(--tag-ring); } }
 /* Why the figures stopped (reach() in dom.js): a glass pill above the tab bar, so nothing on the page moves. */
 .reach { position:fixed; z-index:45; left:16px; right:16px; margin-inline:auto; width:fit-content; bottom:calc(var(--tabbar-room, 0px) + 12px);
   display:flex; align-items:center; gap:10px; min-height:46px; padding:6px 6px 6px 16px;
   border-radius:999px; background:var(--tabbar-bg); box-shadow:var(--tabbar-shadow);
-  -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%);
   color:var(--ink); font-size:var(--t3); line-height:1.25; animation:reach-in var(--ms-quick) var(--ease) both; }
 .reach[hidden] { display:none; }
 .reach-lamp { flex:none; width:9px; height:9px; border-radius:50%; background:var(--amber-solid, #ff9f0a); }
