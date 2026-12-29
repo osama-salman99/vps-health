@@ -166,6 +166,11 @@ type Store struct {
 	bookSaved []byte
 	weeksList []Week
 	weeksAt   int64
+	// pace is the work and tasks per hour, talks the sessions that hold a conversation (pace.go).
+	pace     paceBook
+	talks    map[string]bool
+	keepPace bool // write paceFile; off in tests
+	paceDue  bool // a write is already on its way
 }
 
 // slotUse is one session's replies within one slot. Replies with no session id
@@ -192,6 +197,8 @@ func newStore() *Store {
 func NewStore() *Store {
 	s := newStore()
 	s.loadWeeks()
+	s.keepPace = true
+	s.LoadPace()
 	// The archive keeps the full text of every prompt, so it is off until CLAUDE_PROMPT_ARCHIVE=on;
 	// without it the page's windows start empty after each restart.
 	if site.On("CLAUDE_PROMPT_ARCHIVE") {
@@ -209,20 +216,23 @@ func attrMap(rec otlpRecord) map[string]otlpAnyV {
 	return m
 }
 
-// recordTS prefers the event's own timestamp; falls back to now if absent.
-func recordTS(rec otlpRecord) int64 {
+// recordTime prefers the event's own timestamp; falls back to now if absent. Unix seconds.
+func recordTime(rec otlpRecord) float64 {
 	if rec.TimeUnixNano != "" {
 		if n, err := strconv.ParseInt(rec.TimeUnixNano, 10, 64); err == nil && n > 0 {
-			return n / 1e9
+			return float64(n) / 1e9
 		}
 	}
-	return time.Now().Unix()
+	return float64(time.Now().UnixNano()) / 1e9
 }
+
+func recordTS(rec otlpRecord) int64 { return int64(recordTime(rec)) }
 
 // ingestLogs walks an OTLP logs payload and files each event we care about.
 func (s *Store) ingestLogs(p otlpLogs) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := time.Now().Unix()
 	for _, rl := range p.ResourceLogs {
 		for _, sl := range rl.ScopeLogs {
 			for _, rec := range sl.LogRecords {
@@ -245,6 +255,8 @@ func (s *Store) ingestLogs(p otlpLogs) {
 					}
 					s.addTurn(t)
 					s.archive(t)
+					s.paceTurn(t.Session, t.Source, recordTime(rec), t.DurSec, now)
+					s.savePaceSoon()
 				case "tool_result":
 					s.tools = appendCapped(s.tools, ToolCall{
 						TS:     recordTS(rec),
@@ -252,6 +264,8 @@ func (s *Store) ingestLogs(p otlpLogs) {
 						DurSec: a["duration_ms"].f64() / 1000,
 						OK:     a["success"].str() == "true",
 					}, toolWindow)
+					s.paceTool(a["session.id"].str(), a["tool_name"].str(), recordTime(rec), a["duration_ms"].f64()/1000, now)
+					s.savePaceSoon()
 				}
 			}
 		}
@@ -261,6 +275,9 @@ func (s *Store) ingestLogs(p otlpLogs) {
 func (s *Store) addTurn(t Turn) {
 	s.turns = appendCapped(s.turns, t, turnWindow)
 	s.addHist(t)
+	if t.Source == "repl_main_thread" {
+		s.talk(t.Session)
+	}
 	if s.usage == nil {
 		s.usage = map[int64]map[string]*slotUse{}
 	}

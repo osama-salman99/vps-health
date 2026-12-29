@@ -23,7 +23,7 @@ phone when something goes down. It is one Go binary with no database, served at
   only shows this; it cannot deploy anything.
 - **Optional tabs**, each off until set up:
   - **Claude:** per-turn time, tokens and cost from Claude Code sessions (OpenTelemetry) and the
-    account's usage limits.
+    account's usage limits, and the tasks finished per minute of work, day by day.
   - **Pi:** the health of a Raspberry Pi at home reached over a WireGuard tunnel, plus a home internet
     speed test every 3 hours.
   - **Deals:** offers from a separate cheaper-server watcher, with a history of what changed.

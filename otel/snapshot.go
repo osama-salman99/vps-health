@@ -24,10 +24,11 @@ type Snapshot struct {
 	UsageBySession []SessionUsage `json:"usage_by_session"`
 	// UsageSinceTS is the oldest reply those totals include — a week ago, or
 	// later when the archive does not reach back that far.
-	UsageSinceTS int64  `json:"usage_since_ts"`
-	Limits       Limits `json:"limits"` // real remaining quota from the rate-limit headers
-	Weeks        []Week `json:"weeks"`  // use per allowance week, oldest first, the current one last
-	Updated      int64  `json:"updated"`
+	UsageSinceTS int64      `json:"usage_since_ts"`
+	Limits       Limits     `json:"limits"` // real remaining quota from the rate-limit headers
+	Weeks        []Week     `json:"weeks"`  // use per allowance week, oldest first, the current one last
+	Pace         []PaceHour `json:"pace"`   // tasks and time worked per hour, oldest first
+	Updated      int64      `json:"updated"`
 	// SinceTS is when the oldest call we still hold happened. Turns, Sessions,
 	// TotalCost and TotalOut are all sums over that retained window rather than
 	// over all time, so the page has to be able to say how far back it reaches.
@@ -192,6 +193,7 @@ func (s *Store) Snapshot() Snapshot {
 	snap.Sessions = len(seen)
 	snap.UsageBySession, snap.Windows, snap.UsageSinceTS = s.usageBySession(now)
 	snap.Weeks = s.weeksLocked(now)
+	snap.Pace = s.paceHours(now)
 
 	for _, name := range []string{"low", "medium", "high"} {
 		d := byBucket[name]

@@ -219,13 +219,20 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .sp-line { display:flex; align-items:center; gap:10px; min-height:30px; }
 .sp-line h3 { font-family:var(--display); font-size:var(--t3); font-weight:700; letter-spacing:-.01em; white-space:nowrap; color:var(--ink); }
 /* A chip in a plain span sits on the text baseline with room below it; as a flex box it centres. */
-#sp-med, #l-fresh { display:flex; }
+#sp-med, #pc-now, #l-fresh { display:flex; }
 .spark { flex:1; min-width:0; height:28px; display:block; }
 .spark .ln { fill:none; stroke:var(--green-solid); stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
 .spark .ar { fill:var(--green-solid); opacity:.13; }
 .spark .bl { stroke:var(--ink-faint); stroke-width:1; stroke-dasharray:2 3; opacity:.7; }
 .speed.slow .spark .ln { stroke:var(--amber-solid); }
 .speed.slow .spark .ar { fill:var(--amber-solid); }
+/* Tasks per minute: a bar a day, the last one still running. */
+.pc-bars { flex:1; min-width:0; height:28px; display:flex; align-items:flex-end; justify-content:flex-end; gap:2px; }
+.pc-bars > span { flex:0 1 10px; min-width:0; height:100%; display:flex; align-items:flex-end; }
+.pc-bars i { display:block; width:100%; border-radius:2px 2px 0 0; background:var(--green-solid); opacity:.4; transition:height var(--ms-fill) var(--ease); }
+.pc-bars > :last-child i { opacity:1; }
+.speed.slow .pc-bars > :last-child i { background:var(--amber-solid); }
+@media (prefers-reduced-motion: reduce) { .pc-bars i { transition:none; } }
 .sp-warn { margin-top:4px; }
 .sp-warn[hidden] { display:none; }
 .speed > .rlist { border-top:1px solid var(--line-soft); }
@@ -527,6 +534,14 @@ const SKELETON = `
     </div>
   </section>
 
+  <details class="card speed" id="pace"><summary>
+      <div class="sp-line"><h3>Tasks per minute</h3>
+        <span class="pc-bars" id="pc-bars" aria-hidden="true"></span>
+        <span id="pc-now"></span>${ico('chev', 'i chev')}</div>
+      <div class="sp-warn" id="pc-warn" hidden></div></summary>
+    <div class="rlist"><div class="lg"><span><i class="key k-w"></i>writing</span><span><i class="key k-t"></i>running commands</span></div><div id="pc-days"></div></div>
+  </details>
+
   <details class="card speed" id="speed"><summary>
       <div class="sp-line"><h3>Speed</h3>
         <svg class="spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true">
@@ -778,6 +793,43 @@ function renderWeeks(d) {
   });
 }
 
+/* Tasks per minute: finished commands, reads and edits per minute a session was at work, by day on this phone's
+   clock. A day needs ten minutes of work before its figure means anything. */
+const PACE_MIN = 600, PACE_BARS = 14, PACE_ROWS = 7;
+function paceDays(hours) {
+  const by = new Map();
+  for (const x of hours) {
+    const k = new Date(x.ts * 1000).toDateString(), g = by.get(k) || { ts: x.ts, key: k, tasks: 0, work: 0, write: 0 };
+    g.tasks += x.tasks; g.work += x.work; g.write += x.write;
+    by.set(k, g);
+  }
+  return [...by.values()].filter(g => g.work >= PACE_MIN).map(g => ({ ...g, rate: g.tasks / (g.work / 60) }));
+}
+function renderPace(d) {
+  const D = paceDays(d.pace || []).slice(-PACE_BARS);
+  setHidden($('pace'), !D.length);
+  if (!D.length) return;
+  const cur = D[D.length - 1], before = D.slice(0, -1), today = new Date(now() * 1000).toDateString();
+  const usual = median(before.map(g => g.rate)), slow = before.length >= 5 && cur.rate < usual * 2 / 3;
+  const max = Math.max(...D.map(g => g.rate)), one = v => v.toFixed(1);
+  const name = g => g.key === today ? 'Today' : new Date(g.ts * 1000).toLocaleString('en-GB', { weekday:'short', day:'numeric', month:'short' });
+  setClass($('pace'), 'card speed' + (slow ? ' slow' : ''));
+  syncList($('pc-bars'), D.map(g => ({ key: g.key, g })), () => { const b = h('span'); b.appendChild(h('i')); return b; },
+    (b, { g }) => { setStyle(b.firstChild, 'height', Math.max(6, 100 * g.rate / max).toFixed(1) + '%'); });
+  const nc = $('pc-now').firstChild || $('pc-now').appendChild(mkChip());
+  fillChip(nc, 'load', one(cur.rate), slow ? 'warn' : '', `${name(cur)}: ${num(cur.tasks)} tasks in ${dur(cur.work)} of work` + (before.length ? `; usually ${one(usual)} a minute` : ''));
+  const wc = $('pc-warn').firstChild || $('pc-warn').appendChild(mkChip());
+  setHidden($('pc-warn'), !slow);
+  fillChip(wc, 'wait', 'Slower than usual', 'warn', `Usually ${one(usual)} a minute`);
+  // Opened: the last days, newest first; each day's pace, then what its working time went on.
+  syncList($('pc-days'), D.slice(-PACE_ROWS).reverse().map(g => ({ key: g.key, g })), () => mkVRow(['b', 'b']), (el, { g }) => {
+    const [a, b] = el.lastChild.children, w = g.write / g.work;
+    fillVName(el, name(g), [num(g.tasks) + ' tasks', dur(g.work) + ' of work']);
+    fillBar(a, 'load', [[g.rate / max, 'k-w']], one(g.rate), before.length ? `Tasks per minute; the mark is the usual ${one(usual)}` : 'Tasks per minute', before.length ? usual / max : null);
+    fillBar(b, 'clock', [[w, 'k-w'], [1 - w, 'k-t']], Math.round(100 * w) + '%', `${Math.round(100 * w)}% of the time writing, the rest running commands`);
+  });
+}
+
 function renderSpeed(d) {
   const recent = d.recent || [], B = d.buckets || [];
   // The usual speed: all held replies' output over their time, from the size buckets (the last 30 hours).
@@ -938,6 +990,7 @@ function render(d) {
   renderLimits(d);
   renderSessions(d);
   renderWeeks(d);
+  renderPace(d);
   renderSpeed(d);
   renderDetails(d);
 }

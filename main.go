@@ -397,7 +397,9 @@ func startOTLP(store *otel.Store) {
 	srv.ReadTimeout = 30 * time.Second
 	srv.WriteTimeout = 30 * time.Second
 	srv.IdleTimeout = 60 * time.Second
-	if err := srv.Serve(listenWhenFree(addr, "otel ingest")); err != nil {
+	ln := listenWhenFree(addr, "otel ingest")
+	store.LoadPace() // what the copy before this one counted until it let go of the port
+	if err := srv.Serve(ln); err != nil {
 		log.Printf("otel ingest stopped: %v", err)
 	}
 }
