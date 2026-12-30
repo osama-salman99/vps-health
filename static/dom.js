@@ -174,7 +174,7 @@ const SMOOTH = CSS.supports('-webkit-touch-callout', 'none');
 const PAINT = { x: ['--slide-x', 'px'], y: ['--slide-y', 'px'], show: ['--show', ''], cutX: ['--cut-x', 'px'], cutY: ['--cut-y', 'px'] };
 function paintMove(el, frames, opts, corner) {
   if (!el.animate) return null;
-  if (el._paint) el._paint.cancel();
+  if (el._paint) { const old = el._paint; el._paint = null; old.cancel(); old.unset(); }   // another kind of move would leave its styles on
   const has = (k) => frames.some((f) => k in f);
   const set = (k, v) => { el.style[k] = v; };
   const used = [];
@@ -194,7 +194,8 @@ function paintMove(el, frames, opts, corner) {
     return out;
   }), opts);
   el._paint = a;
-  const clear = () => { if (el._paint === a) { el._paint = null; if (!SMOOTH) for (const [k] of used) set(k, ''); } };
+  a.unset = () => { if (!SMOOTH) for (const [k] of used) set(k, ''); };
+  const clear = () => { if (el._paint === a) { el._paint = null; a.unset(); } };
   a.oncancel = clear;
   if (opts.fill !== 'forwards') a.onfinish = clear;
   return a;
