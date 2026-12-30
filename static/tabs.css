@@ -48,6 +48,18 @@
   }
 }
 @media (prefers-reduced-motion: reduce) { :root { --ms-fill:0s; } }   /* bars show their value at once */
+/* What moves or fades does it by one of these numbers, never by transform or opacity itself. For as long as one of those
+   runs, the browser lifts the part out of the page onto a drawing of its own, with whatever lies over it on another, and puts
+   it all back at the end; on a tablet each new drawing is missing for a frame or more, and whole cards blinked as a fold
+   opened. A registered number only paints. Large parts that slide (the sheet, the tab pill) keep a drawing of their own for
+   good instead (will-change), and what never ends (a breathing lamp, a spinner) stays on transform. layers_test.go checks. */
+@property --press { syntax:'<number>'; inherits:false; initial-value:1; }
+@property --show { syntax:'<number>'; inherits:false; initial-value:1; }
+@property --turn { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+@property --slide-x { syntax:'<length>'; inherits:false; initial-value:0px; }
+@property --slide-y { syntax:'<length>'; inherits:false; initial-value:0px; }
+@property --cut-x { syntax:'<length>'; inherits:false; initial-value:0px; }
+@property --cut-y { syntax:'<length>'; inherits:false; initial-value:0px; }
 header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; flex:1 1 auto; }
 .navlink { text-decoration:none; color:var(--ink-soft); font-size:var(--t2); font-weight:600;
   padding:7px 14px; border-radius:999px; border:none; box-shadow:none; white-space:nowrap;
@@ -58,8 +70,8 @@ header.console .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
 }
 .navlink:active { color:var(--ink); background:var(--panel-2); transition-duration:var(--ms-press); }
 /* The logo goes back to the VPS tab: it answers the finger like every other link. */
-.wordmark { transition:opacity var(--ms-quick) var(--ease); }
-.wordmark:active { opacity:.55; transition-duration:var(--ms-press); }
+.wordmark { opacity:var(--show); transition:--show var(--ms-quick) var(--ease); }
+.wordmark:active { --show:.55; transition-duration:var(--ms-press); }
 .navlink.current { color:#fff; background:var(--green-solid); box-shadow:0 3px 11px -2px rgba(52,199,89,.55); }
 .navlink:focus-visible { outline:2px solid var(--green-solid); outline-offset:2px; }
 .navlink::after { content:''; position:absolute; inset:-5px 0; } /* 44pt tall to a finger, same look */
@@ -86,7 +98,7 @@ header.console .nav { position:relative; }
 /* The white icons on the pill (nav.js): a copy of the tab icons inside it, held still while the pill moves
    over them, so an icon turns white exactly as far as the pill covers it. The pill sits above the tabs, so the
    tabs' own icons stay plain throughout. Each transition below is the pill's own, run the opposite way. */
-.navink, .navink > div { position:absolute; left:0; top:0; color:#fff; }
+.navink, .navink > div { position:absolute; left:0; top:0; color:#fff; will-change:transform; }
 .navink svg { display:block; fill:currentColor; }
 .nav.hovering .navink { color:var(--ink); }
 .nav.steer .navink { transition:left var(--spring), transform-origin var(--spring), color var(--ms-quick) var(--ease); }
@@ -178,7 +190,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 .reach { position:fixed; z-index:45; left:16px; right:16px; margin-inline:auto; width:fit-content; bottom:calc(var(--tabbar-room, 0px) + 12px);
   display:flex; align-items:center; gap:10px; min-height:46px; padding:6px 6px 6px 16px;
   border-radius:999px; background:var(--tabbar-bg); box-shadow:var(--tabbar-shadow);
-  color:var(--ink); font-size:var(--t3); line-height:1.25; animation:reach-in var(--ms-quick) var(--ease) both; }
+  color:var(--ink); font-size:var(--t3); line-height:1.25; opacity:var(--show); transform:translateY(var(--slide-y)); animation:reach-in var(--ms-quick) var(--ease) both; }
 .reach[hidden] { display:none; }
 .reach-lamp { flex:none; width:9px; height:9px; border-radius:50%; background:var(--amber-solid, #ff9f0a); }
 .reach[data-kind="signedout"] .reach-lamp, .reach[data-kind="noaccess"] .reach-lamp { background:var(--red-solid, #ff3b30); }
@@ -189,7 +201,7 @@ header.console .nav { touch-action:pan-y; -webkit-user-select:none; user-select:
 .reach button::after { content:''; position:absolute; inset:-6px -4px; } /* 44pt to a finger */
 .reach button[hidden] { display:none; }
 .reach button:active { filter:brightness(.92); }
-@keyframes reach-in { from { opacity:0; transform:translateY(8px); } }
+@keyframes reach-in { from { --show:0; --slide-y:8px; } }
 @media (prefers-reduced-motion: reduce) { .reach { animation:none; } }
 /* The home-screen app cuts off what is fixed from the bottom (see the tab bar above), so there the pill is
    placed from the top: its foot at the real foot of the screen (100vh) less the bar's room. */

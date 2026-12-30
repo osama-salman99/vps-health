@@ -185,6 +185,9 @@
     const short = s => s >= 86400 ? Math.floor(s / 86400) + 'd' : s >= 3600 ? Math.floor(s / 3600) + 'h' : Math.max(1, Math.floor(s / 60)) + 'm';
     const dayTime = ts => new Date(ts * 1000).toLocaleString('en-GB',
       {weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false}).replace(',', '');
+    // The hand turns by a number that only paints. Turned by transform, the browser gives it (and what lies over it) a
+    // drawing of its own while it runs and throws that away after, and a tablet shows the ring without it for a frame.
+    try { window.CSS.registerProperty({name: '--ur-turn', syntax: '<angle>', inherits: false, initialValue: '0deg'}); } catch (e) { /* known already */ }
     const CSS = `
       :host{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;
         --_ok:var(--ur-ok,#34c759);--_warn:var(--ur-warn,#f5a524);--_bad:var(--ur-bad,#f04438);
@@ -199,7 +202,7 @@
       :host(.warn) .fg{stroke:var(--_warn)} :host(.bad) .fg{stroke:var(--_bad)}
       /* The hand: how far through the window the clock is, which is where use would
          have got to at an even pace. */
-      .hd{transform-origin:34px 34px;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+      .hd{transform-origin:34px 34px;transform:rotate(var(--ur-turn));transition:--ur-turn .6s cubic-bezier(.2,.8,.2,1)}
       .hd line{stroke:var(--ur-tick,currentColor);stroke-width:2.2;stroke-linecap:round}
       .hd circle{fill:var(--ur-tick,currentColor)} .hd .hc{fill:var(--ur-gap,transparent)}
       /* Where each hour (a 5-hour window) or day (a week) of the window begins: small
@@ -299,7 +302,7 @@
         this._fg.style.opacity = left > 0.5 ? '' : '0';
         const hand = ok && w.reset && p.elapsed !== null;
         // The hand points elapsed of the way round, clockwise from the top.
-        if (hand) this._hd.style.transform = `rotate(${(p.elapsed * 360).toFixed(2)}deg)`;
+        if (hand) this._hd.style.setProperty('--ur-turn', (p.elapsed * 360).toFixed(2) + 'deg');
         this._hd.style.display = hand ? '' : 'none';
         // The name is a pill in the ring's colour: green on pace, amber tight, red
         // running out. With no reading it stays plain.

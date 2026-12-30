@@ -134,7 +134,7 @@ summary::-webkit-details-marker { display:none; }
 .chip.bad { color:var(--red); background:var(--red-bg); }
 .chip:is(.warn, .bad) svg.i { color:inherit; }
 .chip.mono { font-family:var(--mono); font-weight:600; font-size:var(--t1); }
-.chev { width:14px; height:14px; color:var(--ink-faint); flex:none; transition:transform var(--ms-quick) var(--ease); }
+.chev { width:14px; height:14px; color:var(--ink-faint); flex:none; rotate:var(--turn); transition:--turn var(--ms-quick) var(--ease); }
 
 /* ---- the rings: no written verdict, the rings and the card's tint say it ---- */
 .hero { padding:12px 16px 4px; }
@@ -157,8 +157,8 @@ summary::-webkit-details-marker { display:none; }
 .strip > summary .chips { display:flex; column-gap:16px; row-gap:4px; flex-wrap:wrap; margin-right:auto; min-width:0;
   padding:12px 0; } /* clear of the line above when the chips wrap to two lines */
 .strip > summary .chip { font-size:var(--t2); color:var(--ink); }
-.strip > summary, .speed > summary { transition:opacity var(--ms-quick) var(--ease); }
-.strip > summary:active, .speed > summary:active { opacity:.6; transition-duration:var(--ms-press); }
+.strip > summary, .speed > summary { opacity:var(--show); transition:--show var(--ms-quick) var(--ease); }
+.strip > summary:active, .speed > summary:active { --show:.6; transition-duration:var(--ms-press); }
 /* opened: each window's figures in a row of four, the number big and its name under it */
 .sw { padding:8px 0 10px; }
 .sw + .sw { border-top:1px solid var(--line-soft); }
@@ -171,7 +171,7 @@ summary::-webkit-details-marker { display:none; }
 .sw-g small { display:block; font-size:var(--t1); font-weight:600; color:var(--ink-faint); margin-top:1px; }
 .strip > .rlist { padding-top:0; }
 
-details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
+details[open]:not([data-shut]) > summary .chev { --turn:90deg; }
 
 /* ---- card head: a title and its chips on one line ---- */
 .ch { display:flex; align-items:center; gap:8px; min-height:28px; }
@@ -182,8 +182,8 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .sess { padding:14px 16px 2px; }
 /* Its chip centres on the heading, not on a line of its own. It only means something for the week, so on 5h it
    fades out and back in, its room kept: nothing beside it moves. */
-#s-since { display:flex; transition:opacity var(--ms-quick) var(--ease), visibility var(--ms-quick); }
-#s-since.off { opacity:0; visibility:hidden; }
+#s-since { display:flex; opacity:var(--show); transition:--show var(--ms-quick) var(--ease), visibility var(--ms-quick); }
+#s-since.off { --show:0; visibility:hidden; }
 .seg { display:inline-flex; gap:2px; padding:4px; border-radius:999px; background:var(--panel-2); flex:none; }
 .seg button { position:relative; min-width:44px; height:28px; padding:0 12px; border-radius:999px; font-size:var(--t2); font-weight:600;
   color:var(--ink-faint); text-align:center; font-variant-numeric:tabular-nums; }
@@ -210,7 +210,7 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
   border-top:1px solid var(--line-soft); font-size:var(--t2); font-weight:600; color:var(--ink-soft); }
 .more[hidden] { display:none; }
 .more .chev { margin-left:auto; }
-.more.open .chev { transform:rotate(-90deg); }
+.more.open .chev { --turn:-90deg; }
 .more:active { opacity:.6; }
 
 /* ---- speed ---- */
@@ -317,12 +317,12 @@ details[open]:not([data-shut]) > summary .chev { transform:rotate(90deg); }
 .wk-bars::before { content:''; position:absolute; left:0; right:0; bottom:0; border-top:1px solid var(--line-soft); }
 .wk-bar { position:relative; flex:1 1 0; min-width:0; height:100%; display:flex; align-items:flex-end; justify-content:center;
   border-radius:var(--r1); transition:background-color var(--ms-quick) var(--ease); }
-.wk-bar i { display:block; width:min(100%, 26px); border-radius:var(--r1) var(--r1) 0 0; background:var(--green-solid); opacity:.4;
-  transition:height var(--ms-fill) var(--ease), opacity var(--ms-quick) var(--ease); }
-.wk-bar.on i { opacity:1; }
+.wk-bar i { display:block; width:min(100%, 26px); border-radius:var(--r1) var(--r1) 0 0; background:var(--green-solid); --show:.4; opacity:var(--show);
+  transition:height var(--ms-fill) var(--ease), --show var(--ms-quick) var(--ease); }
+.wk-bar.on i { --show:1; }
 .wk-bar.cur i { background:repeating-linear-gradient(135deg, var(--green-solid) 0 3px,
   color-mix(in srgb, var(--green-solid) 55%, transparent) 3px 6px); }
-.wk-bar.none i { background:var(--ring-track); opacity:1; }
+.wk-bar.none i { background:var(--ring-track); --show:1; }
 .wk-ax { display:flex; justify-content:space-between; gap:8px; margin-top:5px; font-size:var(--t1); font-weight:600;
   color:var(--ink-faint); font-variant-numeric:tabular-nums; }
 .wk-sel { margin-top:12px; padding-top:10px; border-top:1px solid var(--line-soft); }

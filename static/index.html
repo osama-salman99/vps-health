@@ -172,7 +172,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 @media (hover: hover) and (pointer: fine) { .pill:hover { filter:brightness(.97); } }
 .pill.live .lamp { background:var(--green-solid); box-shadow:0 0 0 3px rgba(52,199,89,.2); animation:breathe 2.4s ease-in-out infinite; }
 .pill.stale { color:var(--amber); background:var(--amber-bg); } .pill.stale .lamp { background:var(--amber-solid); }
-@keyframes breathe { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(.78);opacity:.55} }
+@keyframes breathe { 50% { opacity:.4; } }   /* no scale: beside a part that moves, the browser lifts everything after it out of the page too */
 
 /* the problems, one tappable row each, only while they apply */
 .issues { display:flex; flex-direction:column; }
@@ -199,8 +199,8 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 /* ---- server meters: three tiles, grey while fine, amber or red only when high ---- */
 .rings { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; padding:8px; }
 .ring { display:flex; flex-direction:column; align-items:stretch; min-width:0; padding:8px;
-  border-radius:var(--r2); text-align:left; transition:transform var(--ms-press) var(--ease), background-color var(--ms-quick) var(--ease); }
-.ring:active { transform:scale(.98); background:var(--panel-2); transition-duration:var(--ms-press); }
+  border-radius:var(--r2); text-align:left; scale:var(--press); transition:--press var(--ms-press) var(--ease), background-color var(--ms-quick) var(--ease); }
+.ring:active { --press:.98; background:var(--panel-2); transition-duration:var(--ms-press); }
 @media (hover: hover) and (pointer: fine) { .ring:hover { background:var(--panel-2); } }
 .ring .rl { display:flex; align-items:center; gap:5px; font-size:var(--t2); font-weight:600; color:var(--ink-soft); line-height:1; }
 .ring .rl svg.i { width:13px; height:13px; color:var(--ink-faint); }
@@ -230,12 +230,12 @@ body.scrolling .ring .bar i { transition:none; }
 .dock { padding:10px 6px 12px; border-radius:var(--r3); background:var(--panel); box-shadow:var(--shadow); }
 .app { display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0; padding:0; }
 .tile { width:52px; height:52px; border-radius:var(--tile); display:grid; place-items:center; position:relative;
-  background:var(--panel); box-shadow:var(--shadow);
-  transition:transform var(--ms-press) var(--ease), box-shadow var(--ms-quick) var(--ease); }
+  background:var(--panel); box-shadow:var(--shadow); scale:var(--press);
+  transition:--press var(--ms-press) var(--ease), box-shadow var(--ms-quick) var(--ease); }
 .tile img { width:30px; height:30px; display:block; }
 .tile img[hidden] { display:none; }
 .tile .fallback { font-family:var(--display); font-weight:700; color:var(--ink-faint); }
-.app:active .tile { transform:scale(.92); transition-duration:var(--ms-press); }
+.app:active .tile { --press:.92; transition-duration:var(--ms-press); }
 @media (hover: hover) and (pointer: fine) { .app:hover .tile { box-shadow:var(--shadow-raised); } }
 /* A name may reach 6px past its cell on each side, so "Home Control" fits on one line at phone width; where it
    doesn't, it takes a second line. No name anywhere is cut short. */
@@ -260,18 +260,19 @@ body.scrolling .ring .bar i { transition:none; }
 .badge svg.i { width:12px; height:12px; stroke-width:2.4; }
 .badge.busy { background:var(--blue-solid); }
 .badge.busy svg { animation:spin 1.6s linear infinite; }
-.badge:not([hidden]) { animation:badge-in var(--ms-quick) var(--ease); }
-@keyframes badge-in { from { opacity:0; transform:scale(.5); } }
+.badge:not([hidden]) { opacity:var(--show); scale:var(--press); animation:badge-in var(--ms-quick) var(--ease); }
+@keyframes badge-in { from { --show:0; --press:.5; } }
 @keyframes spin { to { transform:rotate(360deg); } }
 
 /* ---- the sheet ----
    It lives inside .wrap (absolute, the full 100vh), not position:fixed, because a home-screen app
    cuts fixed layers off at 812 of 874. It slides on transform only and drops the transform once it
-   has landed, so the live figures inside it sit on no layer of their own while you read them. */
+   has landed, so on an iPhone the live figures inside it sit on no layer of their own while you read them
+   (elsewhere it keeps its layer for good: osmosis-sheet.js). */
 /* Above the shared version badge (2147483000), so an open sheet covers it instead of the badge covering the sheet. */
 .layer { position:absolute; inset:0; z-index:2147483100; visibility:hidden; pointer-events:none; }
 .layer.on { visibility:visible; pointer-events:auto; }
-.scrim { position:absolute; inset:0; background:var(--scrim); opacity:0; transition:opacity var(--ms-quick) var(--ease-out); }
+.scrim { position:absolute; inset:0; background:var(--scrim); opacity:0; will-change:opacity; transition:opacity var(--ms-quick) var(--ease-out); }
 .layer.open .scrim { opacity:1; transition:opacity var(--ms-slide) var(--ease); }
 .sheet { position:absolute; left:0; right:0; bottom:0; max-width:620px; margin:0 auto;
   max-height:calc(100% - 64px - env(safe-area-inset-top)); display:flex; flex-direction:column;
@@ -286,8 +287,8 @@ body.scrolling .ring .bar i { transition:none; }
 .grab::before { content:""; display:block; width:38px; height:5px; border-radius:3px; margin:0 auto; background:color-mix(in srgb, var(--ink) 28%, var(--sheet)); }
 .sheet-in { overflow-y:auto; overscroll-behavior:contain; padding:6px var(--gut) calc(26px + env(safe-area-inset-bottom)); }
 .sx { position:absolute; top:12px; right:14px; width:32px; height:32px; border-radius:50%; display:grid; place-items:center;
-  background:var(--panel); color:var(--ink-soft); box-shadow:var(--shadow); transition:transform var(--ms-press) var(--ease); }
-.sx:active { transform:scale(.92); }
+  background:var(--panel); color:var(--ink-soft); box-shadow:var(--shadow); scale:var(--press); transition:--press var(--ms-press) var(--ease); }
+.sx:active { --press:.92; }
 /* Finger-sized tap areas (44pt) around controls drawn smaller: an invisible margin, same look. */
 .sx::after { content:''; position:absolute; inset:-6px; border-radius:50%; }
 .pill { position:relative; }
@@ -307,13 +308,13 @@ body.scrolling .ring .bar i { transition:none; }
 .s-acts { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
 .s-acts a, .s-acts button { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:0 16px; min-height:44px;
   border-radius:999px; background:var(--tint); color:var(--green); text-decoration:none; font-weight:600; font-size:var(--t3);
-  transition:opacity var(--ms-press) var(--ease); }
+  opacity:var(--show); transition:--show var(--ms-press) var(--ease); }
 .s-acts button { border:0; font-family:inherit; cursor:pointer; }
 .s-acts > * { white-space:nowrap; }
 .s-acts .primary { background:var(--green-solid); color:var(--brand-deep, #0B4A1C); }
 .s-acts .retry { color:var(--red); background:var(--red-bg); }
-.s-acts button:disabled { opacity:.6; cursor:default; }
-.s-acts a:active, .s-acts button:active { opacity:.75; }
+.s-acts button:disabled { --show:.6; cursor:default; }
+.s-acts a:active, .s-acts button:active { --show:.75; }
 .callout { display:flex; align-items:center; gap:10px; margin-top:16px; padding:12px 16px; border-radius:var(--r2); font-size:var(--t2); font-weight:600; }
 .callout.bad { background:var(--red-bg); color:var(--red); }
 .callout.warn { background:var(--amber-bg); color:var(--amber); }
@@ -359,17 +360,17 @@ body.scrolling .ring .bar i { transition:none; }
 .stat .k { font-size:var(--t2); font-weight:400; color:var(--ink-faint); }
 .stat .v { font-family:var(--display); font-weight:700; line-height:26px; font-size:var(--t4); color:var(--ink); font-variant-numeric:tabular-nums; }
 .legend { display:flex; flex-wrap:wrap; gap:6px; margin-top:9px; }
-.seen-able { cursor:pointer; transition:transform var(--ms-press) var(--ease), opacity var(--ms-quick) var(--ease); position:relative; }
+.seen-able { cursor:pointer; opacity:var(--show); scale:var(--press); transition:--press var(--ms-press) var(--ease), --show var(--ms-quick) var(--ease); position:relative; }
 .seen-able::after { content:''; position:absolute; inset:-12px -3px; } /* 44pt to a finger */
 .seen-say { margin-top:12px; font-size:var(--t2); color:var(--ink-soft); }
 .seen-say.bad { color:var(--red); font-weight:600; }
-.seen-able.going { opacity:0; transform:scale(.6); }
+.seen-able.going { --show:0; --press:.6; }
 .note { font-size:var(--t2); color:var(--ink-soft); line-height:1.45; }
 @media (prefers-reduced-motion: reduce) {
   .sheet, .scrim, .layer.open .sheet, .layer.open .scrim, .ring .bar i { transition:none; }
   .badge.busy svg, .pill.live .lamp { animation:none; }
   .badge:not([hidden]) { animation-name:badge-fade; }
-  @keyframes badge-fade { from { opacity:0; } }
+  @keyframes badge-fade { from { --show:0; } }
 }
 
 /* ---- Releases strip ----
@@ -389,8 +390,8 @@ body.scrolling .ring .bar i { transition:none; }
    sits after the name, so it takes no column from the figures; it turns at once
    and the message slides open by easing the row's height from zero. */
 .pipe .pch { display:inline-block; margin-left:-2px; color:var(--ink-faint); font-size:var(--t3); line-height:1;
-  font-weight:700; transition:transform var(--ms-quick) var(--ease), color var(--ms-quick) var(--ease); }
-.pipe.open .pch { transform:rotate(90deg); color:var(--ink-soft); }
+  font-weight:700; rotate:var(--turn); transition:--turn var(--ms-quick) var(--ease), color var(--ms-quick) var(--ease); }
+.pipe.open .pch { --turn:90deg; color:var(--ink-soft); }
 @media (hover: hover) and (pointer: fine) { .pipe:hover .pch { color:var(--ink); } }
 .pipe:active .pch { color:var(--ink); transition-duration:var(--ms-press); }
 /* Collapsed it is zero high; the negative margin takes back the grid's row gap
@@ -470,12 +471,12 @@ body.scrolling .ring .bar i { transition:none; }
 
 /* ---- the Claude card ---- */
 .c-claude { display:flex; align-items:center; gap:14px; width:100%; padding:14px 16px 14px 14px; color:var(--ink);
-  transition:background-color var(--ms-quick) var(--ease), transform var(--ms-press) var(--ease); }
+  scale:var(--press); transition:background-color var(--ms-quick) var(--ease), --press var(--ms-press) var(--ease); }
 .c-claude[hidden] { display:none; }
 /* Remembered numbers, drawn before the fresh ones come: faded until then. */
-.c-claude .c-ring, .c-claude .c-q b { transition:opacity var(--ms-quick) var(--ease); }
-.c-claude.stale .c-ring, .c-claude.stale .c-q b { opacity:.5; }
-.c-claude:active { transform:scale(.98); background:var(--panel-2); transition-duration:var(--ms-press); }
+.c-claude .c-ring, .c-claude .c-q b { opacity:var(--show); transition:--show var(--ms-quick) var(--ease); }
+.c-claude.stale .c-ring, .c-claude.stale .c-q b { --show:.5; }
+.c-claude:active { --press:.98; background:var(--panel-2); transition-duration:var(--ms-press); }
 @media (hover: hover) and (pointer: fine) { .c-claude:hover { background:var(--panel-2); } }
 .c-ring { width:58px; height:58px; flex:none; display:grid; }
 .c-ring > * { grid-area:1 / 1; }
@@ -1117,8 +1118,7 @@ function renderRings() {
     const num = el.querySelector('.val').firstChild, unit = num.nextElementSibling, was = num.textContent;
     setText(num, String(pct));
     if (was && was.length !== num.textContent.length && unit.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      if (unit._fade) unit._fade.cancel();
-      unit._fade = unit.animate([{ opacity:0 }, { opacity:1 }], { duration:180, easing:'ease-out' });
+      paintMove(unit, [{ show:0 }, { show:1 }], { duration:180, easing:'ease-out' });
     }
     setText(el.querySelector('.sub'), v.sub);
   });
@@ -1625,15 +1625,12 @@ function slideHome(render) {
   for (const el of kids) {
     if (el.hidden || !el.offsetHeight) continue;
     if (!was.has(el)) {
-      if (el._slide) el._slide.cancel();
-      el._slide = el.animate([{ opacity:0 }, { opacity:1 }], { duration:180, easing:'ease-out' });
+      paintMove(el, [{ show:0 }, { show:1 }], { duration:180, easing:'ease-out' });
       continue;
     }
     const dy = was.get(el) - el.getBoundingClientRect().top;
     if (Math.abs(dy) < 1 || calm) continue;
-    if (el._slide) el._slide.cancel();
-    el._slide = el.animate([{ transform:`translateY(${dy}px)` }, { transform:'none' }],
-      { duration:300, easing:'cubic-bezier(.2,.8,.2,1)' });
+    paintMove(el, [{ y:dy }, { y:0 }], { duration:300, easing:'cubic-bezier(.2,.8,.2,1)' });
   }
 }
 

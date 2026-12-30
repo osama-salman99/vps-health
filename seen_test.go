@@ -94,7 +94,7 @@ func TestSinceNoteFades(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := string(data)
-	if !strings.Contains(page, "#s-since.off { opacity:0; visibility:hidden; }") || strings.Contains(page, "setHidden(since, !(young && sessWin") {
+	if !strings.Contains(page, "#s-since.off { --show:0; visibility:hidden; }") || strings.Contains(page, "setHidden(since, !(young && sessWin") {
 		t.Error("the since note is hidden at once instead of fading")
 	}
 }

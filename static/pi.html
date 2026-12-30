@@ -115,8 +115,8 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
   font-weight:600; white-space:nowrap; }
 .pill.live { color:var(--green); background:var(--green-bg); }
 .pill.live .lamp { background:var(--green-solid); box-shadow:0 0 0 3px rgba(52,199,89,.2); animation:breathe 2.4s ease-in-out infinite; }
-@keyframes breathe { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(.78);opacity:.55} }
-.chev { width:14px; height:14px; color:var(--ink-faint); flex:none; transition:transform var(--ms-quick) var(--ease); }
+@keyframes breathe { 50% { opacity:.4; } }   /* no scale: beside a part that moves, the browser lifts everything after it out of the page too */
+.chev { width:14px; height:14px; color:var(--ink-faint); flex:none; rotate:var(--turn); transition:--turn var(--ms-quick) var(--ease); }
 @media (prefers-reduced-motion: reduce) { .pill.live .lamp { animation:none; } .chev { transition:none; } }
 /* While the Pi is away, its last reading stays on screen, faded, so it is never mistaken for a live one. */
 .stale { opacity:.55; }
@@ -191,16 +191,16 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 .net { position:relative; }
 .tbtn { display:inline-flex; align-items:center; gap:5px; position:relative; flex:none; min-height:36px; padding:0 16px 0 13px; border-radius:999px;
   color:var(--green); font-size:var(--t2); font-weight:600;
-  background:var(--tint); transition:filter var(--ms-quick) var(--ease); }
+  background:var(--tint); transition:background-color var(--ms-quick) var(--ease); }
 .tbtn svg.i { width:12px; height:12px; fill:currentColor; stroke-width:1.2; }
 .tbtn::after { content:''; position:absolute; inset:-5px -4px; }
 .tbtn.bad { color:var(--red); background:var(--red-bg); }
-.tbtn:active:not(:disabled) { filter:brightness(.92); transition-duration:var(--ms-press); }
-@media (hover: hover) and (pointer: fine) { .tbtn:hover:not(:disabled) { filter:brightness(.96); } }
+.tbtn:active:not(:disabled) { background:color-mix(in srgb, var(--tint), #000 10%); transition-duration:var(--ms-press); }
+@media (hover: hover) and (pointer: fine) { .tbtn:hover:not(:disabled):not(:active) { background:color-mix(in srgb, var(--tint), #000 5%); } }
 .tbtn:disabled { color:var(--ink-faint); background:var(--panel-2); cursor:default; }
 .figs { position:relative; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
-.fig { display:block; min-width:0; min-height:44px; border-radius:var(--r2); transition:opacity var(--ms-quick) var(--ease); }
-.fig:active { opacity:.6; transition-duration:var(--ms-press); }
+.fig { display:block; min-width:0; min-height:44px; border-radius:var(--r2); opacity:var(--show); transition:--show var(--ms-quick) var(--ease); }
+.fig:active { --show:.6; transition-duration:var(--ms-press); }
 .fig .l { display:flex; align-items:center; gap:4px; font-size:var(--t1); font-weight:600; color:var(--ink-faint); }
 .fig .l svg.i { width:12px; height:12px; stroke-width:2; }
 .fig .v { font-family:var(--display); font-size:var(--t4); font-weight:700; letter-spacing:-.02em; line-height:1.15;
@@ -213,9 +213,9 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 .tip b { font-weight:700; }
 .ftip { top:calc(100% + 2px); transition:left var(--ms-quick) var(--ease); }
 /* A figure's 7-day line fades in under it and slides to the next figure tapped, instead of popping. */
-.ftip:not([hidden]) { animation:ftip-in var(--ms-quick) var(--ease); }
-@keyframes ftip-in { from { opacity:0; transform:translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { .ftip { transition:none; } @keyframes ftip-in { from { opacity:0; } } }
+.ftip:not([hidden]) { opacity:var(--show); translate:0 var(--slide-y); animation:ftip-in var(--ms-quick) var(--ease); }
+@keyframes ftip-in { from { --show:0; --slide-y:-3px; } }
+@media (prefers-reduced-motion: reduce) { .ftip { transition:none; } @keyframes ftip-in { from { --show:0; } } }
 .stripw { position:relative; margin-top:14px; touch-action:pan-y; cursor:default; }
 .strip { display:flex; align-items:flex-end; gap:2px; height:44px; border-bottom:1px solid var(--line-soft); }
 .strip i { flex:1 1 0; min-width:0; border-radius:2px 2px 0 0; min-height:4px; }
@@ -246,7 +246,7 @@ svg.f { width:15px; height:15px; flex:none; fill:currentColor; display:block; }
 @media (hover: hover) and (pointer: fine) { .about > summary:hover { background:var(--panel-2); } }
 .about > summary svg.f { width:17px; height:17px; color:var(--ink-faint); }
 .about .lbl { flex:1; min-width:0; font-weight:600; font-size:var(--t3); line-height:1.25; text-wrap:balance; overflow-wrap:break-word; }
-.about[open]:not([data-shut]) .chev { transform:rotate(90deg); }
+.about[open]:not([data-shut]) .chev { --turn:90deg; }
 .about .body { padding:0 16px 16px; }
 .facts { margin:0; }
 .facts > div { display:grid; grid-template-columns:5.6em minmax(0,1fr); align-items:center; gap:10px; padding:8px 0; min-height:38px; }

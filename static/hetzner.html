@@ -72,11 +72,11 @@ header.console {
   .hist { display:flex; align-items:center; gap:6px; padding:4px 16px 8px 8px; }
   .hplay { flex:none; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:none; color:var(--green);
     display:grid; place-items:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-  .hplay svg { width:34px; height:34px; padding:8px; border-radius:50%; background:var(--green-bg); fill:currentColor;
-    transition:transform var(--ms-quick) var(--ease), background-color var(--ms-quick) var(--ease); }
+  .hplay svg { width:34px; height:34px; padding:8px; border-radius:50%; background:var(--green-bg); fill:currentColor; scale:var(--press);
+    transition:--press var(--ms-quick) var(--ease), background-color var(--ms-quick) var(--ease); }
   .hplay path { display:none; }
   .hplay[data-mode="play"] .i-play, .hplay[data-mode="pause"] .i-pause, .hplay[data-mode="replay"] .i-replay { display:block; }
-  .hplay:active svg { transform:scale(.9); transition-duration:var(--ms-press); }
+  .hplay:active svg { --press:.9; transition-duration:var(--ms-press); }
   @media (hover: hover) and (pointer: fine) { .hplay:hover svg { background:color-mix(in srgb, var(--green-bg) 70%, var(--green) 14%); } }
   .htrack { position:relative; flex:1; min-width:0; height:44px; touch-action:none; cursor:pointer; outline:none; border-radius:var(--r2); }
   .htrack:focus-visible { box-shadow:0 0 0 2px var(--green); }

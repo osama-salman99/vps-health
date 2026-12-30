@@ -161,14 +161,49 @@ function setIcon(img, name) {
   img.onload = () => {
     img.hidden = false;
     iconSeen(name);
-    if (img.animate) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    paintMove(img, [{ show: 0 }, { show: 1 }], { duration: 180, easing: 'ease-out' });
   };
+}
+
+// Moves, fades or uncovers one element without lifting it out of the page: the numbers registered in tabs.css (which says
+// why) change, and the element is painted by them. `frames` hold x and y (px), show (0 to 1), and cut: how much of its right
+// and bottom edge is hidden, with the corner to keep; `more` in a frame is plain styles (a height). An element has one move at a
+// time: a new one ends the last. The styles it needs go when it ends. An iPhone moves it by the real thing instead: it
+// never blinks there, and runs smoothly beside a busy page, which a number does not.
+const SMOOTH = CSS.supports('-webkit-touch-callout', 'none');
+const PAINT = { x: ['--slide-x', 'px'], y: ['--slide-y', 'px'], show: ['--show', ''], cutX: ['--cut-x', 'px'], cutY: ['--cut-y', 'px'] };
+function paintMove(el, frames, opts, corner) {
+  if (!el.animate) return null;
+  if (el._paint) el._paint.cancel();
+  const has = (k) => frames.some((f) => k in f);
+  const set = (k, v) => { el.style[k] = v; };
+  const used = [];
+  if (has('x') || has('y')) used.push(['translate', 'var(--slide-x) var(--slide-y)']);
+  if (has('show')) used.push(['opacity', 'var(--show)']);
+  if (has('cutX') || has('cutY')) used.push(['clipPath', `inset(0 var(--cut-x) var(--cut-y) 0 round ${corner || '0px'})`]);
+  if (!SMOOTH) for (const [k, v] of used) set(k, v);
+  const a = el.animate(frames.map((f) => {
+    const out = { ...(f.more || {}) };
+    if (SMOOTH) {
+      if (has('x') || has('y')) out.translate = `${f.x || 0}px ${f.y || 0}px`;
+      if (has('show')) out.opacity = f.show;
+      if (has('cutX') || has('cutY')) out.clipPath = `inset(0 ${f.cutX || 0}px ${f.cutY || 0}px 0 round ${corner || '0px'})`;
+      return out;
+    }
+    for (const k in PAINT) if (k in f) out[PAINT[k][0]] = f[k] + PAINT[k][1];
+    return out;
+  }), opts);
+  el._paint = a;
+  const clear = () => { if (el._paint === a) { el._paint = null; if (!SMOOTH) for (const [k] of used) set(k, ''); } };
+  a.oncancel = clear;
+  if (opts.fill !== 'forwards') a.onfinish = clear;
+  return a;
 }
 
 // Glides a layout change instead of letting it snap. Each element in `els` is
 // measured, the change is made, and each is then moved from where it was to
-// where it now is with a transform: the phone animates that without laying the
-// page out again on every frame. An element that grew is revealed from its old
+// where it now is, painted there (paintMove) without laying the page
+// out again on every frame. An element that grew is revealed from its old
 // size with a clip, so its contents never stretch. An element that sits inside
 // another one in the list moves only by the difference, so the two never fight.
 // Something that shrinks cannot be clipped larger than it is, so with `undo` the
@@ -211,18 +246,16 @@ function glide(els, change, { undo = null, ms = 300 } = {}) {
     const ease = trim[1] < -1 && ![...delta.keys()].some((p) => p !== el && p.contains(el));
     if (Math.abs(dx) < .5 && Math.abs(dy) < .5 && !clip && !ease) continue;
     const rad = clip ? getComputedStyle(el).borderTopLeftRadius : '';
-    const cut = clip ? `inset(0 ${Math.max(0, trim[0])}px ${Math.max(0, trim[1])}px 0 round ${rad})` : null;
-    const full = clip ? `inset(0 0 0 0 round ${rad})` : null;
     // Opening: start at the old place and size, end at home. Closing: start at
     // home, end at the new place and size, where the real change takes over.
     // A matching bottom margin keeps the space it takes as it is, so nothing below shifts.
     const shown = (undo ? r0 : r1).height, mb = ease ? parseFloat(getComputedStyle(el).marginBottom) || 0 : 0;
     const size = (h) => (ease ? { height: h + 'px', marginBottom: mb + shown - h + 'px' } : {});
-    const there = { translate: undo ? `${dx}px ${dy}px` : `${-dx}px ${-dy}px`, ...(clip && { clipPath: cut }),
-      ...size(undo ? r1.height : r0.height) };
-    const home = { translate: '0 0', ...(clip && { clipPath: full }), ...size(shown) };
-    anims.push(el.animate(undo ? [home, there] : [there, home],
-      { duration: ms, easing: GLIDE_EASE, fill: undo ? 'forwards' : 'none' }));
+    const there = { x: undo ? dx : -dx, y: undo ? dy : -dy, ...(clip && { cutX: Math.max(0, trim[0]), cutY: Math.max(0, trim[1]) }),
+      more: size(undo ? r1.height : r0.height) };
+    const home = { x: 0, y: 0, ...(clip && { cutX: 0, cutY: 0 }), more: size(shown) };
+    anims.push(paintMove(el, undo ? [home, there] : [there, home],
+      { duration: ms, easing: GLIDE_EASE, fill: undo ? 'forwards' : 'none' }, rad));
   }
   let ended = false;
   const end = () => {
