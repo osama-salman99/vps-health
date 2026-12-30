@@ -115,3 +115,28 @@ func mustLogs(t *testing.T, body string) (p otlpLogs) {
 	}
 	return p
 }
+
+func TestPaceDoesNotBelieveImpossibleTimes(t *testing.T) {
+	s := newStore()
+	s.talk("a")
+	year := float64(paceT + 365*86400)
+	s.paceTurn("a", "repl_main_thread", year, 365*86400, paceT)
+	s.paceTool("a", "Bash", year, 10, paceT)
+	if n := len(s.pace.Slots); n != 0 {
+		t.Fatalf("a reply that ends next year opened %d slots, want none", n)
+	}
+	s.paceTurn("a", "repl_main_thread", float64(paceT), 1e12, paceT)
+	if got := onePace(t, s, paceT); got.Work != paceMaxOne {
+		t.Fatalf("an endless reply counts for %d s, want %d", got.Work, paceMaxOne)
+	}
+	s.paceTool("a", "Bash", float64(paceT)+5, -10, paceT)
+	if got := onePace(t, s, paceT); got.Work != paceMaxOne || got.Tasks != 1 {
+		t.Fatalf("a tool of less than no time: %+v", got)
+	}
+	for i := range 3 * paceTalks {
+		s.talk(fmt.Sprint(i))
+	}
+	if len(s.talks) > paceTalks {
+		t.Fatalf("%d sessions remembered, want at most %d", len(s.talks), paceTalks)
+	}
+}

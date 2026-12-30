@@ -25,7 +25,9 @@ import (
 // paceFile, as tool calls are not in the archive.
 
 const (
-	paceMaxTool = 3600     // seconds a single tool call may count for
+	paceMaxOne  = 3600     // seconds a single reply or tool call may count for
+	paceAhead   = 300      // an event further ahead of this clock than this is not believed
+	paceTalks   = 2000     // sessions remembered as conversations
 	paceSettle  = 3 * 3600 // a slot this old takes no more marks and joins its hour
 	paceShown   = 15 * 24  // hours sent to the page: two weeks and the day running
 	paceKeep    = 60 * 24  // hours kept in the file
@@ -91,8 +93,15 @@ func (s *Store) paceSlotFor(k int64, session string) *paceSlot {
 	return p
 }
 
-// paceMark marks the seconds from end-dur to end as work. Callers hold s.mu.
+// paceTime says whether an event that ended at end can still be counted: not one whose slot has
+// settled, nor one from the future, whose slots would stay open for as long as that takes to come.
+func paceTime(end float64, now int64) bool {
+	return end >= float64(now-paceSettle+usageSlot) && end <= float64(now+paceAhead)
+}
+
+// paceMark marks the seconds from end-dur to end as work; end has passed paceTime. Callers hold s.mu.
 func (s *Store) paceMark(session string, end, dur float64, write bool, now int64) {
+	dur = min(max(dur, 0), paceMaxOne)
 	from, to := int64(math.Round(end-dur)), int64(math.Round(end))
 	from = max(from, now-paceSettle+usageSlot)
 	for t := from; t < to; t++ {
@@ -107,7 +116,7 @@ func (s *Store) paceMark(session string, end, dur float64, write bool, now int64
 
 // paceTurn counts a reply. Callers hold s.mu.
 func (s *Store) paceTurn(session, source string, end, dur float64, now int64) {
-	if session != "" && writesForOwner(source) {
+	if session != "" && writesForOwner(source) && paceTime(end, now) {
 		s.paceMark(session, end, dur, true, now)
 	}
 }
@@ -115,10 +124,10 @@ func (s *Store) paceTurn(session, source string, end, dur float64, now int64) {
 // paceTool counts a finished tool call. The event does not say what kind of session it
 // came from, so only sessions seen in conversation count. Callers hold s.mu.
 func (s *Store) paceTool(session, tool string, end, dur float64, now int64) {
-	if !s.talks[session] || ownerTool[tool] || int64(end) < now-paceSettle+usageSlot {
+	if !s.talks[session] || ownerTool[tool] || !paceTime(end, now) {
 		return
 	}
-	s.paceMark(session, end, min(dur, paceMaxTool), false, now)
+	s.paceMark(session, end, dur, false, now)
 	t := int64(end)
 	s.paceSlotFor(t-t%usageSlot, session).Tasks++
 }
@@ -208,7 +217,8 @@ func (s *Store) talk(session string) {
 	if session == "" || s.talks[session] {
 		return
 	}
-	if s.talks == nil {
+	// Past the cap start over: a session still going is back with its next reply.
+	if s.talks == nil || len(s.talks) >= paceTalks {
 		s.talks = map[string]bool{}
 	}
 	s.talks[session] = true
