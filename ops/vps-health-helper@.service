@@ -13,6 +13,8 @@ MemoryHigh=96M
 MemoryMax=128M
 # Root with what the jobs take and no more: read every folder (sizes), read another account's process
 # (memory), ask the tunnel. It writes nothing and listens on nothing but its socket.
+# Not ProtectKernelModules: it hides that folder, and the disk chart came out 0.45 GB short. Loading a module
+# is refused anyway, by the capabilities and the system call filter below.
 NoNewPrivileges=yes
 CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_NET_ADMIN
 ProtectSystem=strict
@@ -20,7 +22,6 @@ ProtectHome=read-only
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
-ProtectKernelModules=yes
 ProtectKernelLogs=yes
 ProtectControlGroups=yes
 ProtectClock=yes
