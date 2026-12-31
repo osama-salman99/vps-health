@@ -3,7 +3,8 @@ Description=Health dashboard
 After=network.target
 
 # An example: the live setup runs two copies (vps-health@a and @b, PORT 8200 and 8205) that
-# Deploy switches between. The settings (see the README) come from the env files.
+# Deploy switches between, under an account of their own with the root helper beside them (ops/).
+# This one runs as root and does everything itself. The settings (see the README) come from the env files.
 [Service]
 Type=simple
 WorkingDirectory=/opt/vps-health

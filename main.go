@@ -125,6 +125,11 @@ var logoMark = sync.OnceValue(func() []byte {
 })
 
 func main() {
+	// `vps-health helper` is the other half of Health: the few jobs that need root (see helper.go).
+	if len(os.Args) > 1 && os.Args[1] == "helper" {
+		runHelper()
+		return
+	}
 	// Sign-in is checked by asking osmosis-auth (package authz): Health holds no key.
 	if os.Getenv("BASE_DOMAIN") == "" {
 		log.Fatal("vps-health needs this setting: BASE_DOMAIN")
@@ -132,7 +137,9 @@ func main() {
 	// Load first: the collector reads Deploy's app list, so an empty list here would
 	// mean a dashboard with no services on it. Deploy installs
 	// every release; Health only shows what it does (see package deploys).
-	deploys.Load()
+	for try := 1; !deploys.Load() && try < 5; try++ {
+		time.Sleep(time.Second)
+	}
 	go deploys.Watch(15 * time.Second)
 
 	// Open the dashboard's port before anything polls. The first service check runs

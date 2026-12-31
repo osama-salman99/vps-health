@@ -45,7 +45,7 @@ jobs:
       # them never reaches the deployer. (Only these packages: they touch nothing on the
       # server, which a self-hosted runner is.)
       - name: Test access rules
-        run: go vet ./... && go test -count=1 ./authz/ ./site/ .
+        run: go vet ./... && go test -count=1 ./authz/ ./rootjobs/ ./watchdog/ ./site/ .
 
       # The asset is named per-architecture: Deploy (the deployer repo) installs the one
       # matching its own runtime.GOARCH (deployer/deployer.go), so a binary built for the

@@ -1,0 +1,14 @@
+# The door to Health's root helper, one for each copy (a and b). Only the account the dashboard runs as
+# may open it (SocketUser): put its name here. Copy this and vps-health-helper@.service to
+# /etc/systemd/system/, and vps-health-own-account.conf to vps-health@.service.d/, then:
+#   systemctl daemon-reload && systemctl enable --now vps-health-helper@a.socket vps-health-helper@b.socket
+[Unit]
+Description=Requests from Health's dashboard to its root helper, copy %i
+
+[Socket]
+ListenStream=/run/vps-health-helper/%i.sock
+SocketUser=app-vps-health
+SocketMode=0600
+
+[Install]
+WantedBy=sockets.target

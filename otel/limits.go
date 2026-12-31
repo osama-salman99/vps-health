@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/osama-salman99/vps-health/rootjobs"
 	"github.com/osama-salman99/vps-health/site"
 )
 
@@ -146,9 +147,20 @@ func (s *Store) RunLimits(container string, usageEvery, probeEvery time.Duration
 	}
 }
 
-// probeLimits sends a 1-token request purely to read the rate-limit headers off
-// the response. It costs a token; the numbers it returns are worth far more.
+// probeLimits is FetchProbe, done by the root helper when there is one: the sign-in token
+// it needs is inside the container, and stays with the helper.
 func probeLimits(container string) (Limits, error) {
+	if !rootjobs.On() {
+		return FetchProbe(container)
+	}
+	var l Limits
+	err := rootjobs.Call("probe", "", 35*time.Second, &l)
+	return l, err
+}
+
+// FetchProbe sends a 1-token request purely to read the rate-limit headers off
+// the response. It costs a token; the numbers it returns are worth far more.
+func FetchProbe(container string) (Limits, error) {
 	token, err := readToken(container)
 	if err != nil {
 		return Limits{}, err

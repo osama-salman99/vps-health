@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/osama-salman99/vps-health/rootjobs"
 )
 
 // The Coder workspace container is often the largest single consumer on the server
@@ -70,22 +72,54 @@ func ReadContainer(t ContainerTarget) ServiceStatus {
 		Enabled:   true, // a container is not something systemd switches on and off
 	}
 
-	insp, err := inspect(t.Container)
+	var r ContainerReading
+	var err error
+	if rootjobs.On() {
+		err = rootjobs.Call("container", "", 8*time.Second, &r)
+	} else {
+		r, err = MeasureContainer(t.Container)
+	}
 	if err != nil {
-		log.Printf("metrics: cannot inspect container %s: %v", t.Container, err)
+		log.Printf("metrics: cannot read container %s: %v", t.Container, err)
 		return s
 	}
 
 	s.State = "inactive"
 	s.Sub = "exited"
-	if insp.State.Running {
+	if r.Running {
 		s.State = "active"
 		s.Sub = "running"
 		s.Active = true
 	}
-	if started, err := time.Parse(time.RFC3339Nano, insp.State.StartedAt); err == nil && s.Active {
-		s.UptimeSec = time.Since(started).Seconds()
+	if !r.Started.IsZero() && s.Active {
+		s.UptimeSec = time.Since(r.Started).Seconds()
 	}
+	s.MemMB, s.MemMaxMB, s.OOMKills = r.MemMB, r.MemMaxMB, r.OOMKills
+	s.MemPressure, s.CPUNSec, s.Breakdown = r.MemPressure, r.CPUNSec, r.Breakdown
+	return s
+}
+
+// ContainerReading is what takes root to learn about the container: Docker's word on whether it
+// runs, and what the processes inside hold. No command line is in it, only the kinds of process.
+type ContainerReading struct {
+	Running     bool        `json:"running"`
+	Started     time.Time   `json:"started"`
+	MemMB       float64     `json:"mem_mb"`
+	MemMaxMB    float64     `json:"mem_max_mb"`
+	OOMKills    int         `json:"oom_kills"`
+	MemPressure *Pressure   `json:"mem_pressure,omitempty"`
+	CPUNSec     uint64      `json:"cpu_nsec"`
+	Breakdown   []ProcGroup `json:"breakdown,omitempty"`
+}
+
+// MeasureContainer reads the container docker knows as name.
+func MeasureContainer(name string) (ContainerReading, error) {
+	insp, err := inspect(name)
+	if err != nil {
+		return ContainerReading{}, err
+	}
+	s := ContainerReading{Running: insp.State.Running}
+	s.Started, _ = time.Parse(time.RFC3339Nano, insp.State.StartedAt)
 
 	// The cgroup carries the numbers that matter: what it is using, and how close
 	// that is to the limit it dies at.
@@ -118,7 +152,7 @@ func ReadContainer(t ContainerTarget) ServiceStatus {
 	s.CPUNSec = usec * 1000
 	s.Breakdown = readBreakdown(scope, s.MemMB, usec)
 
-	return s
+	return s, nil
 }
 
 // readBreakdown splits a container's memory across the processes inside it.

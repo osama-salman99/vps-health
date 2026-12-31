@@ -10,6 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/osama-salman99/vps-health/rootjobs"
 )
 
 // StorageCategory is one slice of the root filesystem's used space, grouped by
@@ -51,11 +53,24 @@ var storageCategories = []struct {
 	{"Logs", []string{"/var/log"}},
 }
 
-// ReadStorageBreakdown measures the root filesystem's capacity and du's each
+// ReadStorageBreakdown is MeasureStorage, done by the root helper when there is one: most of
+// these folders are root's.
+func ReadStorageBreakdown() (StorageBreakdown, error) {
+	if !rootjobs.On() {
+		return MeasureStorage()
+	}
+	var b StorageBreakdown
+	err := rootjobs.Call("storage", "", storageTimeout+10*time.Second, &b)
+	return b, err
+}
+
+const storageTimeout = 90 * time.Second
+
+// MeasureStorage measures the root filesystem's capacity and du's each
 // category's paths. It shells out to du rather than walking the tree in Go: du is
 // far faster over the container's overlay storage (millions of small files), and
 // this only runs on a slow timer, never on the per-second path.
-func ReadStorageBreakdown() (StorageBreakdown, error) {
+func MeasureStorage() (StorageBreakdown, error) {
 	var st syscall.Statfs_t
 	if err := syscall.Statfs("/", &st); err != nil {
 		return StorageBreakdown{}, err
@@ -77,7 +92,7 @@ func ReadStorageBreakdown() (StorageBreakdown, error) {
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), storageTimeout)
 	defer cancel()
 	// A missing path (du exits non-zero) still leaves the good lines on stdout, so
 	// ignore the error and parse whatever came back.

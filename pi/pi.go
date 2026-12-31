@@ -23,20 +23,21 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/osama-salman99/vps-health/rootjobs"
 	"github.com/osama-salman99/vps-health/site"
 )
 
 // The hub's settings; HUB_ADDR empty means there is no hub and the tab is off.
 var (
-	keyPath = site.Env("HUB_KEY", "/root/.ssh/hub_status")
-	piUser  = site.Env("HUB_USER", "pi")
-	tunnel  = site.Env("HUB_TUNNEL", "wg0")
+	piUser = site.Env("HUB_USER", "pi")
+	tunnel = site.Env("HUB_TUNNEL", "wg0")
 )
 
 // piAddr is the hub's address on the tunnel (HUB_ADDR).
@@ -354,9 +355,70 @@ func poll() {
 // The two readers, swappable so tests can stand in for wg and ssh.
 var wgReader, piReader = readWG, readPi
 
+// hubKey is the ssh key for the Pi: the one systemd hands the service (LoadCredential=hub-key, so the
+// file itself stays root's), else the file HUB_KEY names.
+func hubKey() string {
+	if d := os.Getenv("CREDENTIALS_DIRECTORY"); d != "" {
+		if p := filepath.Join(d, "hub-key"); readable(p) {
+			return p
+		}
+	}
+	return site.Env("HUB_KEY", "/root/.ssh/hub_status")
+}
+
+func readable(p string) bool {
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	f.Close()
+	return true
+}
+
+// sshPi is one ssh to the Pi, which runs its forced command with command as the argument. The Pi's
+// identity is remembered in the data folder: the service's account has no home folder.
+func sshPi(ctx context.Context, command string, opts ...string) *exec.Cmd {
+	args := []string{"-i", hubKey(), "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+		"-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=" + site.Data("hub-known-hosts")}
+	args = append(append(args, opts...), piUser+"@"+piAddr())
+	if command != "" {
+		args = append(args, command)
+	}
+	return exec.CommandContext(ctx, "ssh", args...)
+}
+
+// TunnelReading is readWG's answer as the root helper hands it over. What wg prints holds the
+// tunnel's keys; they go no further than the helper.
+type TunnelReading struct {
+	Peer Peer `json:"peer"`
+	Up   bool `json:"up"`
+}
+
+// ReadTunnel is the helper's side of readWG.
+func ReadTunnel() TunnelReading {
+	p, up := showWG()
+	return TunnelReading{p, up}
+}
+
+var seenPeer Peer // the last peer entry the helper gave; only poll's goroutine uses it
+
 // readWG reports the Pi's peer entry, and whether the tunnel is set up at all
 // (the tunnel exists and has the Pi on it).
 func readWG() (Peer, bool) {
+	if !rootjobs.On() {
+		return showWG()
+	}
+	var r TunnelReading
+	if err := rootjobs.Call("tunnel", "", sshTimeout+2*time.Second, &r); err != nil {
+		// Not knowing is no reason to call the tunnel gone: the ssh that follows finds out.
+		log.Printf("pi: tunnel not read: %v", err)
+		return seenPeer, true
+	}
+	seenPeer = r.Peer
+	return r.Peer, r.Up
+}
+
+func showWG() (Peer, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), sshTimeout)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "wg", "show", tunnel, "dump").Output()
@@ -371,9 +433,7 @@ var errTimeout = errors.New("timeout")
 func readPi() (*Status, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), sshTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ssh", "-i", keyPath,
-		"-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new",
-		piUser+"@"+piAddr())
+	cmd := sshPi(ctx, "")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &limited{&stdout, maxReply}, &limited{&stderr, 4 << 10}
 	err := cmd.Run()

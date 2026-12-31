@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os/exec"
 	"sync"
 	"time"
 )
@@ -122,10 +121,7 @@ func liveLoop(ctx context.Context) {
 }
 
 func streamPi(ctx context.Context, emit func([]byte)) error {
-	cmd := exec.CommandContext(ctx, "ssh", "-i", keyPath,
-		"-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new",
-		"-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2",
-		piUser+"@"+piAddr(), "live")
+	cmd := sshPi(ctx, "live", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2")
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return err

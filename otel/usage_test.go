@@ -1,6 +1,15 @@
 package otel
 
-import "testing"
+import (
+	"errors"
+	"net"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/osama-salman99/vps-health/rootjobs"
+)
 
 // The shape the usage address answers with (trimmed, made-up figures): percentages,
 // reset times with fractional seconds, and a pile of null windows we ignore.
@@ -142,5 +151,28 @@ func TestParseUsageModelLimit(t *testing.T) {
 	}
 	if u, _ := parseUsage([]byte(usageReply)); len(u.Models) != 0 {
 		t.Errorf("a plan without model limits should report none: %+v", u.Models)
+	}
+}
+
+// Through the root helper a usage read is the same reading, and being turned away still says for how long.
+func TestUsageThroughTheHelper(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "h.sock")
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	a := usageAnswer{Reading: usageReading{Fetched: 200, FiveH: usageWindow{0.2, 1000}, SevenD: usageWindow{0.4, 5000},
+		Models: []ModelLimit{{Name: "Fable", LimitWindow: LimitWindow{Utilization: 0.4, Status: "allowed", Reset: 9}}}}}
+	go rootjobs.Serve(ln, map[string]rootjobs.Job{"usage": func(string) (any, error) { return a, nil }})
+	t.Setenv("HEALTH_HELPER", path)
+	if u, err := readUsage("ws"); err != nil || !reflect.DeepEqual(u, a.Reading) {
+		t.Errorf("reading: %+v %v", u, err)
+	}
+	a = usageAnswer{Throttled: true, RetryAfter: 7 * time.Minute}
+	_, err = readUsage("ws")
+	var te throttledError
+	if !errors.As(err, &te) || te.retryAfter != 7*time.Minute {
+		t.Errorf("throttled: %v", err)
 	}
 }

@@ -3,6 +3,7 @@ package pi
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -155,5 +156,34 @@ func TestTunnelStates(t *testing.T) {
 	r2 := Latest()
 	if r2.Tunnel != Down || r2.Pi != good || r2.LastOK != r.LastOK || r2.Problem != "The Pi turned the status key away." {
 		t.Fatalf("gone away should keep the last reading: %+v", r2)
+	}
+}
+
+// A helper that does not answer leaves the last peer entry standing: the ssh that follows says whether
+// the Pi is there. And the key systemd hands the service wins over the file in HUB_KEY.
+func TestThePiWithoutRoot(t *testing.T) {
+	t.Setenv("HEALTH_HELPER", filepath.Join(t.TempDir(), "nobody.sock"))
+	old := seenPeer
+	defer func() { seenPeer = old }()
+	seenPeer = Peer{Handshake: 7}
+	if p, up := readWG(); !up || p.Handshake != 7 {
+		t.Errorf("no helper: %+v %v", p, up)
+	}
+
+	dir := t.TempDir()
+	t.Setenv("HUB_KEY", "/some/key")
+	t.Setenv("CREDENTIALS_DIRECTORY", dir)
+	if k := hubKey(); k != "/some/key" {
+		t.Errorf("no credential: %s", k)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "hub-key"), []byte("x"), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if k := hubKey(); k != filepath.Join(dir, "hub-key") {
+		t.Errorf("with a credential: %s", k)
+	}
+	t.Setenv("HUB_ADDR", "10.0.0.2")
+	if got := sshPi(t.Context(), "live").Args; got[len(got)-1] != "live" || got[len(got)-2] != piUser+"@10.0.0.2" {
+		t.Errorf("ssh arguments: %v", got)
 	}
 }

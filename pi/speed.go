@@ -17,7 +17,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -194,9 +193,7 @@ var errNotConnected = errors.New("pi not connected")
 func readSpeed() (*Speed, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), speedTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ssh", "-i", keyPath,
-		"-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new",
-		piUser+"@"+piAddr(), "speedtest")
+	cmd := sshPi(ctx, "speedtest")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &limited{&stdout, 16 << 10}, &limited{&stderr, 4 << 10}
 	err := cmd.Run()

@@ -10,6 +10,7 @@ import (
 	"github.com/osama-salman99/vps-health/collector"
 	"github.com/osama-salman99/vps-health/metrics"
 	"github.com/osama-salman99/vps-health/ntfy"
+	"github.com/osama-salman99/vps-health/rootjobs"
 )
 
 const (
@@ -38,6 +39,7 @@ func Run() {
 		for _, svc := range snap.Services {
 			check(svc, states)
 		}
+		checkHelper(rootjobs.Away())
 	}
 }
 
@@ -99,12 +101,63 @@ func check(svc metrics.ServiceStatus, states map[string]*serviceState) {
 	}
 }
 
+var helperReported bool
+
+// checkHelper says so when the root helper does not answer: without it nothing gets restarted.
+func checkHelper(away time.Duration) {
+	switch {
+	case away >= notifyAfter && !helperReported:
+		helperReported = true
+		log.Printf("watchdog: the root helper has not answered for %v", away.Round(time.Second))
+		ntfy.Send("watchdog", "Health cannot restart services", "Its root helper is not answering, so a service that stops stays down", "rotating_light", "high")
+	case away == 0 && helperReported:
+		helperReported = false
+		log.Print("watchdog: the root helper answers again")
+		ntfy.Send("watchdog", "Health can restart services again", "Its root helper is back", "white_check_mark", "default")
+	}
+}
+
 func restart(unit string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	if err := exec.CommandContext(ctx, "systemctl", "restart", unit).Run(); err != nil {
+	var err error
+	if rootjobs.On() {
+		err = rootjobs.Call("restart", unit, restartTimeout+5*time.Second, nil)
+	} else {
+		err = systemctlRestart(unit)
+	}
+	if err != nil {
 		log.Printf("watchdog: failed to restart %s: %v", unit, err)
 	}
+}
+
+const restartTimeout = 15 * time.Second
+
+func systemctlRestart(unit string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), restartTimeout)
+	defer cancel()
+	return exec.CommandContext(ctx, "systemctl", "restart", unit).Run()
+}
+
+// What RestartDown asks, swappable for tests.
+var (
+	unitDown = metrics.UnitDown
+	doit     = systemctlRestart
+)
+
+// RestartDown is the helper's side of a restart. It trusts nothing it is told: the unit must be one
+// Health watches (watched is the helper's own list), and systemd itself must say that it is switched
+// on and stopped. So the dashboard can bring a dead service back, and never stop or restart a live one.
+func RestartDown(unit string, watched []metrics.ServiceTarget) error {
+	known := false
+	for _, t := range watched {
+		known = known || (t.Unit != "" && t.Unit == unit)
+	}
+	if !known {
+		return fmt.Errorf("%.80q is not a unit Health watches", unit)
+	}
+	if !unitDown(unit) {
+		return fmt.Errorf("%s is not down", unit)
+	}
+	return doit(unit)
 }
 
 // ntfy sending (with the ASCII-Title fold, and the deadline that keeps a hung

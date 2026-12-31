@@ -4,11 +4,14 @@
 //   - what is being installed, failed pushes and each app's release state come from
 //     Deploy's local port, 127.0.0.1:8203/state, which answers this server and nothing else.
 //
-// Nothing here can deploy, retry, change the config or read its secrets.
+// Nothing here can deploy, retry, change the config or read its secrets. The config file is root's
+// alone because of those secrets, so when the dashboard has a root helper, that reads it and hands
+// over the app list only.
 package deploys
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net"
 	"net/http"
@@ -20,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/osama-salman99/vps-health/rootjobs"
 	"github.com/osama-salman99/vps-health/site"
 )
 
@@ -59,22 +63,46 @@ var (
 	stamp   string
 )
 
-// Load reads the app list. A missing or broken file keeps whatever was read before.
-func Load() {
+// UseConfig points Health at another config file, for tests; the result puts the old one back.
+func UseConfig(path string) func() {
+	old := configPath
+	configPath = path
+	return func() { configPath = old }
+}
+
+// ReadConfig reads the app list from Deploy's file.
+func ReadConfig() (Config, error) {
+	var c Config
 	b, err := os.ReadFile(configPath)
 	if err != nil {
-		log.Printf("deploys: cannot read Deploy's config: %v", err)
-		return
+		return c, err
 	}
+	if json.Unmarshal(b, &c) != nil { // its error can quote the file, which holds secrets
+		return Config{}, errors.New("not valid JSON")
+	}
+	return c, nil
+}
+
+// Load reads the app list and reports whether it could. A missing or broken file keeps whatever
+// was read before.
+func Load() bool {
+	at := fileStamp()
 	var c Config
-	if err := json.Unmarshal(b, &c); err != nil {
-		log.Printf("deploys: Deploy's config is not valid JSON: %v", err)
-		return
+	var err error
+	if rootjobs.On() {
+		err = rootjobs.Call("apps", "", 5*time.Second, &c)
+	} else {
+		c, err = ReadConfig()
+	}
+	if err != nil {
+		log.Printf("deploys: cannot read Deploy's config: %v", err)
+		return false
 	}
 	mu.Lock()
-	current, stamp = c, fileStamp()
+	current, stamp = c, at
 	mu.Unlock()
 	log.Printf("deploys: %d services in Deploy's config", len(c.Services))
+	return true
 }
 
 // Get returns the app list, each two-copy app resolved to the copy serving now.

@@ -36,10 +36,16 @@ phone when something goes down. It is one Go binary with no database, served at
 
 - Go standard library only; the pages and scripts in `static/` are built into the binary. Data that
   must survive restarts (outages, seen warnings, when a service ran out of memory, opening times, cached app icons, optional
-  archives) is kept as small JSON and JSON-lines files in its data folder; the phones signed up for
-  alerts and Health's own push key sit in `push.json` in the folder Health is started from.
-- It reads systemd, `/proc` and cgroup files for the numbers, and Docker's unix socket for a
-  workspace container if one is named.
+  archives, the phones signed up for alerts and Health's own push key) is kept as small JSON and
+  JSON-lines files in its data folder.
+- It reads systemd, `/proc` and cgroup files for the numbers.
+- **The dashboard needs no root.** The seven things that do are done by a second process of the same
+  program, `vps-health helper`, which only the dashboard's account can reach, over a unix socket: restarting
+  a watched unit that is down, folder sizes, the workspace container (Docker and its processes), the
+  WireGuard peer, the app list out of Deploy's config file, and the two reads of the Claude account's
+  usage. A request names a job and nothing else (a restart also names the unit), and the secrets the
+  jobs come across stay in the helper. `ops/` has the systemd units; `rootjobs/` is the door, `helper.go`
+  the list of jobs. Without `HEALTH_HELPER` the dashboard does these jobs itself and has to run as root.
 - It reads Deploy's config file (never writes it) and Deploy's loopback port `127.0.0.1:8203/state`.
 - The dashboard listens on `127.0.0.1:8200` only; put Caddy or another reverse proxy in front. A
   second loopback port, `127.0.0.1:8201`, is the alert inbox for local scripts and refuses anything
@@ -74,7 +80,8 @@ BASE_DOMAIN=example.org HEALTH_DIR=./data DEPLOY_DIR=./deploy ./vps-health
 ```
 
 Then `http://127.0.0.1:8200/version` answers at once. The dashboard itself sends you to the sign-in
-service at `auth.<domain>`, so it needs that service running. Restarting failed units needs root.
+service at `auth.<domain>`, so it needs that service running. On a real server run it under an account of
+its own with the root helper beside it (see `ops/`).
 
 ## Settings
 
@@ -85,6 +92,7 @@ Environment variables, for example in an environment file the systemd unit loads
 | `BASE_DOMAIN` | Your domain (required). Health is `health.<domain>`, the sign-in `auth.<domain>`. | none |
 | `PORT` | The dashboard's port. | `8200` |
 | `HEALTH_DIR` | Health's data folder. | a fixed system folder, see `site/site.go` |
+| `HEALTH_HELPER` | The root helper's socket. Empty: the dashboard does the root jobs itself. | empty |
 | `DEPLOY_DIR` | Deploy's data folder, where its app list (`deploy-config.json`) is read. | a fixed system folder, see `deploys/deploys.go` |
 | `AUTH_ME_URL` | Where the sign-in service answers who is signed in. | `http://127.0.0.1:8209/api/me` |
 | `NTFY_URL` | An ntfy topic for alerts no phone took. Empty: such alerts are only logged. | empty |
@@ -95,7 +103,7 @@ Environment variables, for example in an environment file the systemd unit loads
 | `SESSIONS_API` | A session list to read Claude session names from, so the Claude tab shows names, not ids. | `http://127.0.0.1:8221/api/sessions` |
 | `HUB_ADDR` | The home Pi's address on the WireGuard tunnel. Empty: no Pi tab. | empty |
 | `HUB_USER` | The ssh user on the Pi. | `pi` |
-| `HUB_KEY` | The ssh key for the Pi, which the Pi accepts for one status command only. | a key file in root's `.ssh` folder, see `pi/pi.go` |
+| `HUB_KEY` | The ssh key for the Pi, which the Pi accepts for one status command only. A systemd credential named `hub-key` goes first. | a key file in root's `.ssh` folder, see `pi/pi.go` |
 | `HUB_TUNNEL` | The WireGuard interface the Pi is on. | `wg0` |
 | `DEALS_DIR` | Where a server-deal watcher writes `offers.json`. Empty: no deals tab. | empty |
 

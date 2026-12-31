@@ -38,7 +38,7 @@ import (
 
 // Path is the state file: the signing key and the signed-up phones. A var so a
 // test can point it at a temp dir. It holds a private key, hence 0600.
-var Path = "push.json"
+var Path = site.Data("push.json")
 
 // contact() is the VAPID "sub": who the push services can reach about this sender.
 func contact() string { return site.URL("health", "") }

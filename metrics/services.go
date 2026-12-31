@@ -203,6 +203,13 @@ func describe(t ServiceTarget, props map[string]string, bootUptime float64) Serv
 	return s
 }
 
+// UnitDown asks systemd whether a unit that should be running is stopped.
+func UnitDown(unit string) bool {
+	return describe(ServiceTarget{Unit: unit}, showUnits([]string{unit})[unit], 0).stopped()
+}
+
+func (s ServiceStatus) stopped() bool { return s.Enabled && s.Down() }
+
 // unitShouldRun reports whether systemd would start this unit at boot. A unit
 // that is disabled or masked is off because someone meant it to be off, and
 // nothing here should drag it back up.

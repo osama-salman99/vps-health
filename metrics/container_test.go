@@ -1,8 +1,13 @@
 package metrics
 
 import (
+	"net"
 	"os"
+	"path/filepath"
 	"testing"
+	"time"
+
+	"github.com/osama-salman99/vps-health/rootjobs"
 )
 
 func TestClassifyProc(t *testing.T) {
@@ -114,5 +119,31 @@ func TestReadProcCPUSelf(t *testing.T) {
 	}
 	if up := readUptimeTicks(); c.start > up {
 		t.Errorf("started at %d ticks, after the uptime %d", c.start, up)
+	}
+}
+
+// With a root helper every number of the container still arrives, the ones the page never sees included.
+func TestTheContainerReadByTheHelperLosesNothing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "h.sock")
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	want := ContainerReading{Running: true, Started: time.Now().Add(-time.Hour), MemMB: 2400, MemMaxMB: 6144, OOMKills: 3,
+		MemPressure: &Pressure{Level: "light", Some: 2}, CPUNSec: 123456789012, Breakdown: []ProcGroup{{Name: "Java", MemMB: 700, CPUPct: 4, Count: 2}}}
+	go rootjobs.Serve(ln, map[string]rootjobs.Job{"container": func(string) (any, error) { return want, nil }})
+	t.Setenv("HEALTH_HELPER", path)
+	s := ReadContainer(ContainerTarget{Name: "ws", Container: "ws"})
+	if !s.Active || s.State != "active" || s.UptimeSec < 3599 || s.UptimeSec > 3700 {
+		t.Errorf("state: %+v", s)
+	}
+	if s.MemMB != 2400 || s.MemMaxMB != 6144 || s.OOMKills != 3 || s.CPUNSec != 123456789012 ||
+		s.MemPressure == nil || s.MemPressure.Level != "light" || len(s.Breakdown) != 1 || s.Breakdown[0] != want.Breakdown[0] {
+		t.Errorf("numbers: %+v", s)
+	}
+	ln.Close()
+	if s := ReadContainer(ContainerTarget{Name: "ws", Container: "ws"}); s.State != "unknown" || s.Down() {
+		t.Errorf("no helper must read as unknown, not as an outage: %+v", s)
 	}
 }

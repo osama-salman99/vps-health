@@ -68,10 +68,10 @@ func Latest() (Snapshot, bool) {
 	return v.(Snapshot), true
 }
 
-// serviceTargets is the deployer's list of apps plus our infrastructure. Reading
+// Targets is the deployer's list of apps plus our infrastructure. Reading
 // the apps from the deployer config means the dashboard cannot drift out of sync
 // with what actually gets deployed — add a service there and it shows up here.
-func serviceTargets() []metrics.ServiceTarget {
+func Targets() []metrics.ServiceTarget {
 	apps := deploys.Get().Services
 	targets := make([]metrics.ServiceTarget, 0, len(apps)+len(infraServices()))
 	for _, s := range apps {
@@ -134,7 +134,7 @@ func runServices() {
 
 	update := func() {
 		atStart := deploys.DeployingAll()
-		statuses := metrics.ReadServiceStatuses(serviceTargets())
+		statuses := metrics.ReadServiceStatuses(Targets())
 		markDeploying(statuses, atStart)
 		if ws := workspace(); ws.Container != "" {
 			statuses = append(statuses, metrics.ReadContainer(ws))

@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/osama-salman99/vps-health/rootjobs"
 )
 
 // The quota figures can also be read without spending anything: Claude Code's
@@ -69,7 +71,40 @@ func parseRetryAfter(v string, now time.Time) time.Duration {
 	return d
 }
 
+// usageAnswer is a usage read as the root helper hands it over; being turned away is told apart
+// from other failures, because the page then waits as long as it was asked to.
+type usageAnswer struct {
+	Reading    usageReading
+	Throttled  bool
+	RetryAfter time.Duration
+}
+
+// UsageJob is the helper's side of readUsage.
+func UsageJob(container string) (any, error) {
+	u, err := fetchUsage(container)
+	var te throttledError
+	if errors.As(err, &te) {
+		return usageAnswer{Throttled: true, RetryAfter: te.retryAfter}, nil
+	}
+	return usageAnswer{Reading: u}, err
+}
+
+// readUsage is fetchUsage, done by the root helper when there is one (see probeLimits).
 func readUsage(container string) (usageReading, error) {
+	if !rootjobs.On() {
+		return fetchUsage(container)
+	}
+	var a usageAnswer
+	if err := rootjobs.Call("usage", "", 30*time.Second, &a); err != nil {
+		return usageReading{}, err
+	}
+	if a.Throttled {
+		return usageReading{}, throttledError{a.RetryAfter}
+	}
+	return a.Reading, nil
+}
+
+func fetchUsage(container string) (usageReading, error) {
 	token, err := readToken(container)
 	if err != nil {
 		return usageReading{}, err
