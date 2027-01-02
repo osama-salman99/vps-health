@@ -270,7 +270,8 @@ body.scrolling .ring .bar i { transition:none; }
    has landed, so on an iPhone the live figures inside it sit on no layer of their own while you read them
    (elsewhere it keeps its layer for good: osmosis-sheet.js). */
 /* Above the shared version badge (2147483000), so an open sheet covers it instead of the badge covering the sheet. */
-.layer { position:absolute; inset:0; z-index:2147483100; visibility:hidden; pointer-events:none; }
+/* Clipped: a closed sheet waits below the screen, and an iPhone could push the whole page up by as much and leave it there. */
+.layer { position:absolute; inset:0; overflow:clip; z-index:2147483100; visibility:hidden; pointer-events:none; }
 .layer.on { visibility:visible; pointer-events:auto; }
 .scrim { position:absolute; inset:0; background:var(--scrim); opacity:0; will-change:opacity; transition:opacity var(--ms-quick) var(--ease-out); }
 .layer.open .scrim { opacity:1; transition:opacity var(--ms-slide) var(--ease); }

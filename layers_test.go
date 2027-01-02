@@ -85,3 +85,17 @@ func TestTheNumbersThingsMoveByAreRegistered(t *testing.T) {
 		t.Error("usage.js does not register --ur-turn, which Sessions needs too")
 	}
 }
+
+// A closed sheet waits below the screen. Not clipped, it gives the page that much room to slide, and an iPhone can push the
+// whole page up by it and leave it there.
+func TestAClosedSheetGivesThePageNoRoomToSlide(t *testing.T) {
+	for _, rule := range styleRule.FindAllStringSubmatch(readStatic(t, "index.html"), -1) {
+		if strings.TrimSpace(rule[1]) == ".layer" {
+			if !strings.Contains(rule[2], "overflow:clip") {
+				t.Errorf(".layer does not clip the sheet waiting below the screen: %s", rule[2])
+			}
+			return
+		}
+	}
+	t.Error("index.html has no .layer rule")
+}
