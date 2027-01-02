@@ -75,10 +75,8 @@ func MeasureStorage() (StorageBreakdown, error) {
 	if err := syscall.Statfs("/", &st); err != nil {
 		return StorageBreakdown{}, err
 	}
-	bs := int64(st.Bsize)
-	total := int64(st.Blocks) * bs
-	free := int64(st.Bfree) * bs // matches the capacity meter (free, not avail)
-	used := total - free
+	used, free := space(st) // the same count as the capacity meter
+	total := used + free
 
 	// One du call for every path: each is scanned once and printed on its own line.
 	// --block-size=1 reports the actual bytes on disk (not apparent size); -x keeps

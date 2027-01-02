@@ -59,15 +59,15 @@ func ReadDiskCapacity() ([]DiskCapacity, error) {
 		if err := syscall.Statfs(mount, &stat); err != nil {
 			continue
 		}
-		if stat.Blocks == 0 {
+		if stat.Blocks-stat.Bfree+stat.Bavail == 0 {
 			continue
 		}
 
-		bs := float64(stat.Bsize)
-		totalGB := float64(stat.Blocks) * bs / 1e9
-		freeGB := float64(stat.Bfree) * bs / 1e9
-		usedGB := totalGB - freeGB
-		usedPct := 100 * float64(stat.Blocks-stat.Bfree) / float64(stat.Blocks)
+		used, free := space(stat)
+		totalGB := float64(used+free) / 1e9
+		freeGB := float64(free) / 1e9
+		usedGB := float64(used) / 1e9
+		usedPct := 100 * float64(used) / float64(used+free)
 
 		// skip very small pseudo-mounts (< 100 MB)
 		if totalGB < 0.1 {
@@ -84,4 +84,13 @@ func ReadDiskCapacity() ([]DiskCapacity, error) {
 		})
 	}
 	return result, scanner.Err()
+}
+
+// space gives the bytes in use and the bytes an ordinary program can still write.
+// The filesystem holds a few percent back for root (Bfree counts it, Bavail does
+// not). The apps and the database do not run as root, so for them the disk is full
+// while Bfree still shows gigabytes. df counts the same way.
+func space(st syscall.Statfs_t) (used, free int64) {
+	bs := int64(st.Bsize)
+	return int64(st.Blocks-st.Bfree) * bs, int64(st.Bavail) * bs
 }
